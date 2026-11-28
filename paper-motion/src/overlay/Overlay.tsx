@@ -120,10 +120,10 @@ const PreviewTag: React.FC = () => {
 
 // Label anchors are world-space points on the actual objects; boxes are fixed in screen space.
 export const LABELS = [
-  {text: 'Moving mesh', anchor: [-2.2, 0.0, 1.5] as [number, number, number], box: {x: 1400, y: 560}, start: 58, end: 116},
-  {text: 'Fibres settle into a mat', anchor: [-0.55, 0.03, 0.55] as [number, number, number], box: {x: 1250, y: 260}, start: 132, end: 196},
+  {text: 'Moving mesh', anchor: [-2.2, 0.0, 1.5] as [number, number, number], box: {x: 1400, y: 560}, start: 50, end: 96},
+  {text: 'Fibres settle into a mat', anchor: [-0.55, 0.03, 0.55] as [number, number, number], box: {x: 1250, y: 260}, start: 124, end: 170},
   {text: 'Felt carries water away', anchor: [7.4, -0.03, 1.55] as [number, number, number], box: {x: 1320, y: 270}, start: 262, end: 336},
-  {text: 'Roller nip', anchor: [9.0, 0.02, 1.0] as [number, number, number], box: {x: 1480, y: 300}, start: 350, end: 430},
+  {text: 'Roller nip', anchor: [9.0, 0.02, 1.0] as [number, number, number], box: {x: 1480, y: 300}, start: 340, end: 390},
 ];
 
 export const FormingPressingOverlay: React.FC<{showPreviewTag?: boolean}> = ({showPreviewTag = true}) => {

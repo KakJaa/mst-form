@@ -21,7 +21,7 @@ const buildHallEnvironment = () => {
   const hall = new THREE.Mesh(new THREE.BoxGeometry(60, 18, 40), new THREE.MeshBasicMaterial({color: '#a0a6ab', side: THREE.BackSide}));
   hall.position.y = 6;
   env.add(hall);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshBasicMaterial({color: '#2c2f31'}));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshBasicMaterial({color: '#5d6266'}));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -2.9;
   env.add(floor);
@@ -41,6 +41,11 @@ const buildHallEnvironment = () => {
     win.position.set(x, 8, 0);
     env.add(win);
   }
+  // soft bright reflector on the camera side, low: gives rolls a clean lower highlight band
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(40, 3), new THREE.MeshBasicMaterial({color: new THREE.Color('#e8eef4').multiplyScalar(1.8)}));
+  front.rotation.y = Math.PI;
+  front.position.set(0, 1.5, 19.9);
+  env.add(front);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(50, 4), cool);
   back.position.set(0, 9, -19.9);
   env.add(back);
