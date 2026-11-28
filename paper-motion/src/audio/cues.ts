@@ -1,17 +1,10 @@
-// Narration/caption cue sheet for the V2 sample (local frames, 30 fps). Draft timing only:
-// re-time against the actual recorded or authorised synthesized VO before the final mix.
+// Narration/caption cue sheet for the V2 sample (local frames, 30 fps).
+// Captions are generated from the actual synthesized VO (audio_tools/build_audio.py -> vo_timing.json):
+// line onsets come from exact VO placement, the mid-sentence split from Whisper word timestamps.
+import timing from './vo_timing.json';
+
 export type Cue = {from: number; to: number; caption: string};
-export const NARRATION_05 = 'Watery pulp spreads over a moving mesh. Water drains, leaving a wet sheet.';
-export const NARRATION_06 = 'Powerful rollers squeeze out more water and compact the sheet.';
-export const CAPTIONS: Cue[] = [
-  {from: 0, to: 118, caption: 'Pulp spreads across a moving mesh.'},
-  {from: 118, to: 240, caption: 'Water drains. Fibres form a wet sheet.'},
-  {from: 240, to: 345, caption: 'Rollers squeeze out more water.'},
-  {from: 345, to: 450, caption: 'The sheet becomes more compact.'},
-];
-// Planned SFX beds (no files supplied yet): forming water bed 0–240, roller hum + drip 240–450.
-export const SFX_PLAN = [
-  {from: 0, to: 250, id: 'forming_water_bed'},
-  {from: 230, to: 450, id: 'press_rollers_hum'},
-  {from: 300, to: 450, id: 'press_drips'},
-];
+export const CAPTIONS: Cue[] = timing.captions;
+export const VO_LINES = timing.lines;
+export const NARRATION_05 = 'Watery pulp spreads across a moving mesh. As water drains away, the fibres form a wet sheet.';
+export const NARRATION_06 = 'Powerful rollers squeeze out more water, making the sheet thinner and more compact.';

@@ -1,2 +1,6 @@
 node_modules/
 out/
+audio_tools/.venv/
+audio_tools/models/
+audio_tools/*.wav
+tools/blender_bench/*.blend*

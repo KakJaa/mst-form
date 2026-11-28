@@ -1,0 +1,229 @@
+{
+ "voice": "af_heart",
+ "speed": 0.88,
+ "lines": [
+  {
+   "id": "A1",
+   "text": "Watery pulp spreads across a moving mesh.",
+   "start": 0.7,
+   "end": 3.041
+  },
+  {
+   "id": "A2",
+   "text": "As water drains away, the fibres form a wet sheet.",
+   "start": 3.461,
+   "end": 6.749
+  },
+  {
+   "id": "B1",
+   "text": "Powerful rollers squeeze out more water, making the sheet thinner and more compact.",
+   "start": 8.3,
+   "end": 13.176
+  }
+ ],
+ "asr_text": "Watery pulp spreads across a moving mesh. As water drains away, the fibers form a wet sheet. Powerful rollers squeeze out more water, making the sheet thinner and more compact.",
+ "words": [
+  {
+   "w": "Watery",
+   "s": 0.0,
+   "e": 1.12,
+   "p": 0.951
+  },
+  {
+   "w": "pulp",
+   "s": 1.12,
+   "e": 1.26,
+   "p": 0.984
+  },
+  {
+   "w": "spreads",
+   "s": 1.26,
+   "e": 1.68,
+   "p": 0.996
+  },
+  {
+   "w": "across",
+   "s": 1.68,
+   "e": 2.0,
+   "p": 0.999
+  },
+  {
+   "w": "a",
+   "s": 2.0,
+   "e": 2.2,
+   "p": 0.997
+  },
+  {
+   "w": "moving",
+   "s": 2.2,
+   "e": 2.42,
+   "p": 0.999
+  },
+  {
+   "w": "mesh.",
+   "s": 2.42,
+   "e": 2.86,
+   "p": 0.999
+  },
+  {
+   "w": "As",
+   "s": 3.48,
+   "e": 3.64,
+   "p": 0.997
+  },
+  {
+   "w": "water",
+   "s": 3.64,
+   "e": 3.96,
+   "p": 0.998
+  },
+  {
+   "w": "drains",
+   "s": 3.96,
+   "e": 4.26,
+   "p": 1.0
+  },
+  {
+   "w": "away,",
+   "s": 4.26,
+   "e": 4.68,
+   "p": 0.999
+  },
+  {
+   "w": "the",
+   "s": 5.12,
+   "e": 5.22,
+   "p": 0.999
+  },
+  {
+   "w": "fibers",
+   "s": 5.22,
+   "e": 5.58,
+   "p": 0.882
+  },
+  {
+   "w": "form",
+   "s": 5.58,
+   "e": 5.9,
+   "p": 0.997
+  },
+  {
+   "w": "a",
+   "s": 5.9,
+   "e": 6.04,
+   "p": 0.998
+  },
+  {
+   "w": "wet",
+   "s": 6.04,
+   "e": 6.18,
+   "p": 0.995
+  },
+  {
+   "w": "sheet.",
+   "s": 6.18,
+   "e": 6.58,
+   "p": 1.0
+  },
+  {
+   "w": "Powerful",
+   "s": 8.42,
+   "e": 8.74,
+   "p": 0.985
+  },
+  {
+   "w": "rollers",
+   "s": 8.74,
+   "e": 9.26,
+   "p": 0.999
+  },
+  {
+   "w": "squeeze",
+   "s": 9.26,
+   "e": 9.56,
+   "p": 0.998
+  },
+  {
+   "w": "out",
+   "s": 9.56,
+   "e": 9.82,
+   "p": 0.999
+  },
+  {
+   "w": "more",
+   "s": 9.82,
+   "e": 10.02,
+   "p": 0.999
+  },
+  {
+   "w": "water,",
+   "s": 10.02,
+   "e": 10.44,
+   "p": 0.999
+  },
+  {
+   "w": "making",
+   "s": 10.92,
+   "e": 11.08,
+   "p": 0.998
+  },
+  {
+   "w": "the",
+   "s": 11.08,
+   "e": 11.3,
+   "p": 0.999
+  },
+  {
+   "w": "sheet",
+   "s": 11.3,
+   "e": 11.54,
+   "p": 0.998
+  },
+  {
+   "w": "thinner",
+   "s": 11.54,
+   "e": 11.82,
+   "p": 0.999
+  },
+  {
+   "w": "and",
+   "s": 11.82,
+   "e": 12.24,
+   "p": 0.961
+  },
+  {
+   "w": "more",
+   "s": 12.24,
+   "e": 12.44,
+   "p": 0.999
+  },
+  {
+   "w": "compact.",
+   "s": 12.44,
+   "e": 12.86,
+   "p": 1.0
+  }
+ ],
+ "captions": [
+  {
+   "from": 17,
+   "to": 101,
+   "caption": "Pulp spreads across a moving mesh."
+  },
+  {
+   "from": 101,
+   "to": 240,
+   "caption": "Water drains. Fibres form a wet sheet."
+  },
+  {
+   "from": 240,
+   "to": 325,
+   "caption": "Rollers squeeze out more water."
+  },
+  {
+   "from": 325,
+   "to": 450,
+   "caption": "The sheet becomes more compact."
+  }
+ ]
+}
