@@ -3,6 +3,7 @@ import {VesselDef} from '../engine/anatomy';
 import {closedPath, openPath, prng, type P} from '../engine/geometry';
 import {C} from '../theme';
 import {Vessel} from './HeartAnatomy';
+import {useLook} from '../look';
 
 /**
  * Procedural lungs (stand-in for planned `lungs.png`) placed anatomically around the heart in
@@ -77,6 +78,7 @@ export const AIRWAY = {
 };
 
 export const Lungs: React.FC<{opacity: number; detail?: number; slot?: React.ReactNode}> = ({opacity, detail = 1, slot}) => {
+  const LG = useLook().lung;
   if (opacity <= 0.001) return null;
   const rl = closedPath(RIGHT_LUNG);
   const ll = closedPath(LEFT_LUNG);
@@ -84,12 +86,12 @@ export const Lungs: React.FC<{opacity: number; detail?: number; slot?: React.Rea
     <g opacity={opacity}>
       <defs>
         <radialGradient id="lungGrad" cx="0.45" cy="0.4" r="0.7">
-          <stop offset="0" stopColor="#5d6f84" />
-          <stop offset="0.6" stopColor="#34465a" />
-          <stop offset="1" stopColor="#1a2a3b" />
+          <stop offset="0" stopColor={LG.hi} />
+          <stop offset="0.6" stopColor={LG.mid} />
+          <stop offset="1" stopColor={LG.lo} />
         </radialGradient>
         <pattern id="alvTex" width="26" height="26" patternUnits="userSpaceOnUse">
-          <circle cx="13" cy="13" r="9" fill="none" stroke="#9fc4dd" strokeWidth="1.2" opacity="0.14" />
+          <circle cx="13" cy="13" r="9" fill="none" stroke={LG.tex} strokeWidth="1.2" opacity={LG.texOpacity} />
         </pattern>
         <clipPath id="lungClip">
           <path d={rl} />
@@ -97,7 +99,7 @@ export const Lungs: React.FC<{opacity: number; detail?: number; slot?: React.Rea
         </clipPath>
       </defs>
       {/* airways (behind) */}
-      <g fill="none" stroke="#8ea6ba" strokeLinecap="round" opacity={0.35}>
+      <g fill="none" stroke={LG.airway} strokeLinecap="round" opacity={LG.airwayOpacity}>
         <path d={openPath(AIRWAY.trachea)} strokeWidth={70} />
         <path d={openPath(AIRWAY.rBronchus)} strokeWidth={44} />
         <path d={openPath(AIRWAY.lBronchus)} strokeWidth={40} />
@@ -120,14 +122,14 @@ export const Lungs: React.FC<{opacity: number; detail?: number; slot?: React.Rea
           <Tree segs={TREES.lVein2} color={C.oxyRich} opacity={0.45} />
         </g>
         {/* fissures */}
-        <g fill="none" stroke="#0d1a28" strokeWidth={5} opacity={0.6}>
+        <g fill="none" stroke={LG.fissure} strokeWidth={5} opacity={0.6}>
           <path d="M-430,520 C-250,420 -60,330 80,330" />
           <path d="M-440,250 C-260,240 -100,250 40,270" />
           <path d="M1395,300 C1250,420 1080,600 960,820" />
         </g>
       </g>
-      <path d={rl} fill="none" stroke={C.rim} strokeWidth={4} opacity={0.35} />
-      <path d={ll} fill="none" stroke={C.rim} strokeWidth={4} opacity={0.35} />
+      <path d={rl} fill="none" stroke={LG.rim} strokeWidth={4} opacity={LG.rimOpacity} />
+      <path d={ll} fill="none" stroke={LG.rim} strokeWidth={4} opacity={LG.rimOpacity} />
       {LUNG_BRANCHES.map((v) => (
         <Vessel key={v.id} v={v} />
       ))}

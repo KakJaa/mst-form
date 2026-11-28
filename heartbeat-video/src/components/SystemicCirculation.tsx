@@ -3,6 +3,7 @@ import {phiAt, stateAtPhi} from '../engine/CardiacCycleController';
 import {closedPath, openPath, Polyline, prng, sampleSpline, type P} from '../engine/geometry';
 import {C} from '../theme';
 import {RBC} from './BloodParticles';
+import {useLook} from '../look';
 
 /**
  * Body silhouette (stand-in for planned `body_silhouette.png`) and the major systemic
@@ -84,15 +85,16 @@ const arterialDisp = (frame: number): number => {
 };
 
 export const BodySilhouette: React.FC<{opacity: number}> = ({opacity}) => {
+  const B = useLook().body;
   if (opacity <= 0.001) return null;
   const d = closedPath(BODY_OUTLINE, 0.9);
   return (
     <g opacity={opacity}>
       <defs>
         <linearGradient id="bodyGrad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#1d3a52" />
-          <stop offset="0.5" stopColor="#10263a" />
-          <stop offset="1" stopColor="#0c1d2d" />
+          <stop offset="0" stopColor={B.a} />
+          <stop offset="0.5" stopColor={B.b} />
+          <stop offset="1" stopColor={B.c} />
         </linearGradient>
         <linearGradient id="bodyFade" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fff" stopOpacity="1" />
@@ -100,9 +102,9 @@ export const BodySilhouette: React.FC<{opacity: number}> = ({opacity}) => {
           <stop offset="1" stopColor="#fff" stopOpacity="0.2" />
         </linearGradient>
       </defs>
-      <path d={d} fill="url(#bodyGrad)" opacity={0.9} />
-      <path d={d} fill="none" stroke={C.rim} strokeWidth={22} opacity={0.35} />
-      <path d={d} fill="none" stroke={C.rim} strokeWidth={70} opacity={0.05} />
+      <path d={d} fill="url(#bodyGrad)" opacity={B.fillOpacity} />
+      <path d={d} fill="none" stroke={B.rim} strokeWidth={22} opacity={B.rimOpacity} />
+      <path d={d} fill="none" stroke={B.rim} strokeWidth={70} opacity={0.05} />
     </g>
   );
 };
@@ -113,6 +115,7 @@ export const SystemicCirculation: React.FC<{frame: number; opacity: number; part
   particleOpacity,
   zoom,
 }) => {
+  const Y = useLook().systemic;
   if (opacity <= 0.001) return null;
   const disp = arterialDisp(frame) * 2600;
   const venous = (frame - 1500) * 26;
@@ -122,8 +125,8 @@ export const SystemicCirculation: React.FC<{frame: number; opacity: number; part
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {LINES.map((n) => (
           <g key={n.id}>
-            <path d={openPath(n.pts)} stroke={n.oxy === 'rich' ? '#5c1f2b' : '#1e3a5e'} strokeWidth={n.w + 18} opacity={0.9} />
-            <path d={openPath(n.pts)} stroke={n.oxy === 'rich' ? C.oxyRich : C.oxyPoor} strokeWidth={n.w} opacity={0.55} />
+            <path d={openPath(n.pts)} stroke={n.oxy === 'rich' ? Y.richOuter : Y.poorOuter} strokeWidth={n.w + 18} opacity={Y.outerOpacity} />
+            <path d={openPath(n.pts)} stroke={n.oxy === 'rich' ? Y.rich : Y.poor} strokeWidth={n.w} opacity={Y.fillOpacity} />
           </g>
         ))}
       </g>
@@ -144,7 +147,7 @@ export const SystemicCirculation: React.FC<{frame: number; opacity: number; part
                 y={p.y}
                 angle={(Math.atan2(p.ty, p.tx) * 180) / Math.PI}
                 speed={0}
-                color={n.oxy === 'rich' ? C.oxyRich : C.oxyPoor}
+                color={n.oxy === 'rich' ? Y.rich : Y.poor}
                 alpha={a}
                 size={size}
               />

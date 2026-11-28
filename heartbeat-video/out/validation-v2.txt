@@ -1,0 +1,22 @@
+PASS  Labels: no overlap, clipping, HUD-zone collision or off-screen anchor (all 1800 frames) — ok
+PASS  Progressive reveal: at most 2 labels animate in together — max 2
+PASS  Subtitles fit one line in the panel (est.) — widest ≈ 1441 px
+PASS  Subtitle cues are contiguous within each VO slot
+INFO  whip-pan under the 31 s cross-dissolve: max 79.4 px/frame (frames 930–959)
+PASS  Camera continuity: no cuts (max pan per frame < 60 px, zoom change < 8 %/frame) — pan 47.4 px @167, zoom 7.8 %
+PASS  contrast: ink on ivory (S01/S02 darkest bg) — 12.37:1
+PASS  contrast: ink on cool bg (S03) — 12.47:1
+PASS  contrast: ink on blush (S04) — 12.45:1
+PASS  contrast: ink on warm neutral (S05) — 11.51:1
+PASS  contrast: light ink on navy (S06 lightest bg) — 14.61:1
+PASS  contrast: secondary ink on S05 bg — 5.93:1
+PASS  contrast: secondary light ink on S06 bg — 9.31:1
+PASS  contrast: red label on S05 bg — 4.81:1
+PASS  contrast: blue label on S04 bg — 4.93:1
+PASS  contrast: O₂ label on microscope bg — 5.47:1
+PASS  contrast: CO₂ label on microscope bg — 5.54:1
+PASS  contrast: open pill (light scenes) — 5.27:1
+PASS  contrast: open pill (S06) — 9.91:1
+PASS  contrast: ECG trace on panel — 9.91:1
+
+ALL V2 CHECKS PASSED

@@ -105,3 +105,43 @@ AV-plane clip for the conduction tint and the final-title wrapping.
   would sound more premium.
 * The label-overlap check uses estimated text widths (0.56 × font size per character), not
   measured glyph boxes.
+
+
+---
+
+# V2 validation (run 2026-11-28)
+
+* `npm test` runs the V1 suite (38/38 PASS, engine unchanged) and the V2 suite below.
+* `npx remotion render src/index.ts HeartbeatJourneyV2`: ffprobe reports h264 1920×1080, 30 fps,
+  **1800 frames counted**, AAC audio, 60.011 s, 37.5 MB, rendered in 3 m 30 s.
+* V1 still renders pixel-identically: frame 1500 MD5 `d9f218e4785cf86ea9a7a5e05c3d922e`.
+* Phone export `heartbeat-journey-v2-phone.mp4`: 1280×720, 1800 frames, 8.2 MB.
+
+```
+PASS  Labels: no overlap, clipping, HUD-zone collision or off-screen anchor (all 1800 frames) — ok
+PASS  Progressive reveal: at most 2 labels animate in together — max 2
+PASS  Subtitles fit one line in the panel (est.) — widest ≈ 1441 px
+PASS  Subtitle cues are contiguous within each VO slot
+INFO  whip-pan under the 31 s cross-dissolve: max 79.4 px/frame (frames 930–959)
+PASS  Camera continuity: no cuts (max pan per frame < 60 px, zoom change < 8 %/frame) — pan 47.4 px @167, zoom 7.8 %
+PASS  contrast: ink on ivory (S01/S02 darkest bg) — 12.37:1
+PASS  contrast: ink on cool bg (S03) — 12.47:1
+PASS  contrast: ink on blush (S04) — 12.45:1
+PASS  contrast: ink on warm neutral (S05) — 11.51:1
+PASS  contrast: light ink on navy (S06 lightest bg) — 14.61:1
+PASS  contrast: secondary ink on S05 bg — 5.93:1
+PASS  contrast: secondary light ink on S06 bg — 9.31:1
+PASS  contrast: red label on S05 bg — 4.81:1
+PASS  contrast: blue label on S04 bg — 4.93:1
+PASS  contrast: O₂ label on microscope bg — 5.47:1
+PASS  contrast: CO₂ label on microscope bg — 5.54:1
+PASS  contrast: open pill (light scenes) — 5.27:1
+PASS  contrast: open pill (S06) — 9.91:1
+PASS  contrast: ECG trace on panel — 9.91:1
+
+ALL V2 CHECKS PASSED
+```
+
+The label checks use estimated text widths (Manrope at 0.565–0.6 × font size per character), not
+measured glyph boxes. The 930–959 whip-pan comes from V1's camera path. It happens under the
+cross-dissolve out of the microscope view, and it is the only place the per-frame pan exceeds 60 px.

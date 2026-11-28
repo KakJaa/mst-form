@@ -8,6 +8,8 @@ import {createRoot} from 'react-dom/client';
 import manifest from '../src/assets/manifest.json';
 import {SCENES, TOTAL_FRAMES} from '../src/timeline';
 import {HeartbeatJourney} from '../src/Video';
+import '../src/v2/fontsV2';
+import {HeartbeatJourneyV2} from '../src/v2/V2Film';
 
 const FPS = 30;
 const css = `
@@ -35,6 +37,7 @@ const App: React.FC = () => {
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [captions, setCaptions] = useState(true);
+  const [v2, setV2] = useState(true);
 
   useEffect(() => {
     const p = ref.current;
@@ -72,12 +75,13 @@ const App: React.FC = () => {
   return (
     <div className="wrap">
       <style>{css}</style>
-      <h1>The Journey of a Heartbeat — preview</h1>
+      <h1>The Journey of a Heartbeat — preview ({v2 ? 'V2' : 'V1'})</h1>
       <div className="sub">1920×1080 · 30 fps · {TOTAL_FRAMES} frames · now: {String(SCENES.indexOf(cur) + 1).padStart(2, '0')} {cur.title}</div>
       <div className="stage">
         <Player
           ref={ref}
-          component={HeartbeatJourney}
+          key={v2 ? 'v2' : 'v1'}
+          component={v2 ? HeartbeatJourneyV2 : HeartbeatJourney}
           inputProps={{showCaptions: captions}}
           durationInFrames={TOTAL_FRAMES}
           fps={FPS}
@@ -111,6 +115,7 @@ const App: React.FC = () => {
         <button onClick={toggleMute} className={muted ? 'on' : ''}>{muted ? 'Unmute' : 'Mute'}</button>
         <button onClick={() => setCaptions(!captions)} className={captions ? 'on' : ''}>Captions</button>
         <button onClick={() => ref.current?.requestFullscreen()}>Fullscreen</button>
+        <button onClick={() => setV2(!v2)} className={v2 ? 'on' : ''}>{v2 ? 'Showing V2' : 'Showing V1'}</button>
         <button onClick={() => seek(Math.max(0, frame - 1))}>◀ frame</button>
         <button onClick={() => seek(Math.min(TOTAL_FRAMES - 1, frame + 1))}>frame ▶</button>
         <span className="time">{t(frame)} / {t(TOTAL_FRAMES)} · frame {frame}</span>

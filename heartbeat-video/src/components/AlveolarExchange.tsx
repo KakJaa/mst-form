@@ -11,8 +11,8 @@ import {RBC} from './BloodParticles';
  * `lf` = local frame (0 at the start of the magnified view).
  */
 export const MEMBRANE_Y = 640; // alveolar wall / capillary wall interface
-const CAP_TOP = 652;
-const CAP_BOT = 800;
+export const CAP_TOP = 652;
+export const CAP_BOT = 800;
 
 type Mol = {x0: number; y0: number; x1: number; y1: number; t0: number; dur: number; seed: number};
 
@@ -30,7 +30,7 @@ const makeMols = (seed: number, n: number, kind: 'o2' | 'co2'): Mol[] => {
 export const O2 = makeMols(101, 34, 'o2');
 export const CO2 = makeMols(202, 22, 'co2');
 
-const molPos = (m: Mol, lf: number) => {
+export const molPos = (m: Mol, lf: number) => {
   const t = clamp((lf - m.t0) / m.dur);
   const e = easeInOut(t);
   const wob = Math.sin(lf * 0.21 + m.seed * 30) * 7 * (1 - Math.abs(2 * t - 1));

@@ -12,6 +12,7 @@
     "preview:build": "vite build --config preview/vite.config.ts",
     "still": "remotion still src/index.ts HeartbeatJourney out/still.png",
     "render": "remotion render src/index.ts HeartbeatJourney out/heartbeat-journey.mp4",
+    "render:v2": "remotion render src/index.ts HeartbeatJourneyV2 out/heartbeat-journey-v2.mp4",
     "test": "tsx scripts/validate.ts && tsx scripts/validate-v2.ts",
     "typecheck": "tsc --noEmit"
   },

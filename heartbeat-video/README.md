@@ -12,7 +12,8 @@ npm install
 npm run audio          # synthesise original heart-sound / music / FX stems + refresh asset manifest
 npm test               # automated QC (valves, particles, labels, determinism…) → out/validation.txt
 npm run preview        # interactive preview at http://localhost:5173
-npm run render         # → out/heartbeat-journey.mp4 (H.264, CRF 18, AAC audio)
+npm run render         # V1 → out/heartbeat-journey.mp4
+npx remotion render src/index.ts HeartbeatJourneyV2 out/heartbeat-journey-v2.mp4   # V2 (current)
 ```
 
 Other commands:
