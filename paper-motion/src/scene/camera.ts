@@ -7,17 +7,20 @@ import {SAMPLE_FRAMES} from '../timeline';
 type Key = {f: number; pos: [number, number, number]; look: [number, number, number]; fov: number};
 
 const KEYS: Key[] = [
-  // matches keyframe 05: low 3/4 view, headbox near-left, wire receding right, drainage foreground
-  {f: 0, pos: [-4.0, 1.45, 3.6], look: [-4.3, 0.0, -0.8], fov: 44},
-  {f: 85, pos: [-3.3, 1.0, 3.0], look: [-2.0, -0.15, -0.5], fov: 40},
-  // close: individual fibres settling into a mat, water draining below
-  {f: 160, pos: [-1.95, 0.42, 1.95], look: [-0.2, -0.06, 0.2], fov: 34},
-  // track along the sheet toward the press
-  {f: 225, pos: [0.9, 0.85, 3.05], look: [4.6, -0.1, 0.0], fov: 38},
-  // matches keyframe 06: wet sheet entering the nip, roll ends facing camera
-  {f: 290, pos: [5.7, 1.15, 4.4], look: [8.8, 0.1, 0.0], fov: 40},
-  {f: 372, pos: [7.05, 0.42, 3.55], look: [8.95, -0.08, 0.3], fov: 38},
-  {f: SAMPLE_FRAMES - 1, pos: [6.2, 2.1, 7.6], look: [9.9, -0.15, 0.0], fov: 38},
+  // V2 — wide establishing: headbox, jet landing on the wire, wire receding, trays (ref. keyframe 05)
+  {f: 0, pos: [-2.9, 2.35, 5.7], look: [-3.6, -0.05, -0.6], fov: 42},
+  // medium forming detail: water layer, mesh at the sheet edge, drainage below
+  {f: 88, pos: [-3.05, 0.95, 2.85], look: [-1.7, -0.12, -0.3], fov: 38},
+  // close: individual fibres settling into the mat under a thin film of water
+  {f: 165, pos: [-1.3, 0.3, 1.5], look: [-0.45, 0.0, 0.45], fov: 32},
+  // continuous track along the wet sheet toward the press
+  {f: 228, pos: [1.6, 0.85, 3.1], look: [4.9, -0.05, 0.0], fov: 38},
+  // medium press: felt, sheet and both rolls (ref. keyframe 06)
+  {f: 292, pos: [6.05, 0.9, 3.95], look: [8.85, 0.0, 0.2], fov: 38},
+  // close-up on the nip: contact, bead of squeezed water, compaction
+  {f: 372, pos: [7.15, 0.42, 3.45], look: [9.0, -0.06, 0.55], fov: 33},
+  // follow the thinner sheet as it leaves the nip and lifts off the felt
+  {f: SAMPLE_FRAMES - 1, pos: [10.2, 0.95, 4.1], look: [11.6, 0.1, 0.2], fov: 35},
 ];
 
 const posCurve = new THREE.CatmullRomCurve3(KEYS.map((k) => new THREE.Vector3(...k.pos)), false, 'centripetal');
