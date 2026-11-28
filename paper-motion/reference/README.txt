@@ -1,0 +1,1 @@
+OPEN START_HERE.txt first. Images/00_Storyboard_All_8.jpg is a design overview only. Images/01–06 are six clean original keyframes, converted to high-quality JPEG for mobile transfer. Scenes 07 and 08 have storyboard panels only; no individual full-size originals, 3D models, separated layers, or audio were delivered. The package is a planning handoff, not a rendered video.

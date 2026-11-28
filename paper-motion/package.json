@@ -1,0 +1,33 @@
+{
+  "name": "paper-motion",
+  "private": true,
+  "version": "0.1.0",
+  "description": "From Tree to Paper \u2014 MotionDirector OS L2/L3 cinematic animation (Remotion + Three.js)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:sample": "remotion render src/index.ts SampleFormingPressing out/sample_forming_pressing_SILENT.mp4 --codec=h264 --pixel-format=yuv420p --crf=18 --concurrency=4 --gl=angle --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
+    "still": "remotion still src/index.ts SampleFormingPressing out/still.png",
+    "finalize:sample": "ffmpeg -y -i out/sample_forming_pressing_SILENT.mp4 -vf \"scale=in_range=full:out_range=tv,format=yuv420p\" -c:v libx264 -preset slow -crf 18 -profile:v high -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an out/sample_05-06_forming_pressing_SILENT_PREVIEW.mp4",
+    "verify:sample": "ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate,nb_frames:format=duration -of compact out/sample_05-06_forming_pressing_SILENT_PREVIEW.mp4",
+    "anchors": "tsx tools/project-anchors.ts"
+  },
+  "dependencies": {
+    "@fontsource/manrope": "^5.3.0",
+    "@react-three/fiber": "^8.18.0",
+    "@react-three/postprocessing": "^2.16.6",
+    "@remotion/cli": "^4.0.547",
+    "@remotion/three": "^4.0.547",
+    "postprocessing": "^6.36.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.547",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
