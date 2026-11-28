@@ -6,3 +6,9 @@ preview/dist
 out/*.log
 out/render.time
 out/mp4_sheet.png
+out/frames_*
+out/cmp
+out/v1chk_*
+out/v1mp4_*
+out/det_*
+out/review_*

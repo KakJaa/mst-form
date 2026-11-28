@@ -5,6 +5,7 @@ import type {Layer} from '../engine/flowRoutes';
 import {closedPath, polyPath, tubePolygon, type P} from '../engine/geometry';
 import type {ParticleFrame} from '../engine/particles';
 import {C} from '../theme';
+import {useLook} from '../look';
 import {AORTA_ARCH, AORTA_DESC} from './HeartAnatomy';
 import {LUNG_BRANCHES} from './PulmonaryCirculation';
 
@@ -46,13 +47,16 @@ export const RBC: React.FC<{x: number; y: number; angle: number; speed: number; 
   alpha,
   size = 1,
 }) => {
+  const LK = useLook();
   const trail = Math.min(26, speed * 1.6) * size;
+  const ow = LK.particle.outlineWidth;
+  const outline = color === LK.particle.rich || color === C.oxyRich ? LK.particle.outlineRich : LK.particle.outlinePoor;
   return (
     <g transform={`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${size})`} opacity={alpha}>
-      {trail > 2 && <line x1={-trail - 6} y1={0} x2={-5} y2={0} stroke={color} strokeWidth={3.2} strokeLinecap="round" opacity={0.28} />}
-      <ellipse rx={7.2} ry={4.6} fill={color} />
+      {trail > 2 && <line x1={-trail - 6} y1={0} x2={-5} y2={0} stroke={color} strokeWidth={3.2} strokeLinecap="round" opacity={LK.particle.trail} />}
+      <ellipse rx={7.2} ry={4.6} fill={color} stroke={ow ? outline : undefined} strokeWidth={ow || undefined} />
       <ellipse rx={3.6} ry={2.1} fill="#000" opacity={0.22} />
-      <ellipse cx={-1.5} cy={-2.2} rx={3.4} ry={1.1} fill="#fff" opacity={0.28} />
+      <ellipse cx={-1.5} cy={-2.2} rx={3.4} ry={1.1} fill="#fff" opacity={LK.particle.highlight} />
     </g>
   );
 };
@@ -92,3 +96,4 @@ export const BloodParticles: React.FC<{
 };
 
 export const oxyColor = (oxy: 'poor' | 'rich') => (oxy === 'poor' ? C.oxyPoor : C.oxyRich);
+export const oxyColorLook = (oxy: 'poor' | 'rich', id: 'v1' | 'v2') => (id === 'v1' ? oxyColor(oxy) : oxy === 'poor' ? '#2F7FD6' : '#D23246');

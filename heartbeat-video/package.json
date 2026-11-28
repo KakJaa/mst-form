@@ -12,12 +12,13 @@
     "preview:build": "vite build --config preview/vite.config.ts",
     "still": "remotion still src/index.ts HeartbeatJourney out/still.png",
     "render": "remotion render src/index.ts HeartbeatJourney out/heartbeat-journey.mp4",
-    "test": "tsx scripts/validate.ts",
+    "test": "tsx scripts/validate.ts && tsx scripts/validate-v2.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.1.0",
     "@fontsource/inter": "^5.1.0",
+    "@fontsource/manrope": "^5.1.0",
     "@remotion/cli": "^4.0.547",
     "@remotion/player": "^4.0.547",
     "react": "^18.3.1",

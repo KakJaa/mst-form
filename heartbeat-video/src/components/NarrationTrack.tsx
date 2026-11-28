@@ -74,17 +74,17 @@ export const Captions: React.FC<{frame: number}> = ({frame}) => {
 const vo = manifest.vo as Record<string, boolean>;
 const au = manifest.audio as Record<string, boolean>;
 
-export const NarrationTrack: React.FC<{muteMusic?: boolean}> = ({muteMusic}) => (
+export const NarrationTrack: React.FC<{muteMusic?: boolean; offset?: number}> = ({muteMusic, offset = 0}) => (
   <>
     {SCENES.map((s) =>
       vo[`audio/vo/${s.id}.wav`] ? (
-        <Sequence key={s.id} from={s.from + s.voStart} durationInFrames={s.to - s.from - s.voStart + 1} layout="none">
+        <Sequence key={s.id} from={s.from + s.voStart - offset} durationInFrames={s.to - s.from - s.voStart + 1} layout="none">
           <Audio src={staticFile(`audio/vo/${s.id}.wav`)} volume={1} />
         </Sequence>
       ) : null,
     )}
-    {au['audio/music.wav'] && !muteMusic && <Audio src={staticFile('audio/music.wav')} volume={0.8} />}
-    {au['audio/heart_sounds.wav'] && <Audio src={staticFile('audio/heart_sounds.wav')} volume={0.9} />}
-    {au['audio/sfx.wav'] && <Audio src={staticFile('audio/sfx.wav')} volume={0.7} />}
+    {au['audio/music.wav'] && !muteMusic && <Audio src={staticFile('audio/music.wav')} startFrom={offset} volume={0.8} />}
+    {au['audio/heart_sounds.wav'] && <Audio src={staticFile('audio/heart_sounds.wav')} startFrom={offset} volume={0.9} />}
+    {au['audio/sfx.wav'] && <Audio src={staticFile('audio/sfx.wav')} startFrom={offset} volume={0.7} />}
   </>
 );
