@@ -1,8 +1,81 @@
 {
- "01": {"captions": [{"from": 20, "to": 180, "caption": "How does a tree become paper?"}]},
- "02": {"captions": [{"from": 10, "to": 110, "caption": "Logs are stripped of their bark..."}, {"from": 110, "to": 210, "caption": "...then cut into small chips."}]},
- "03": {"captions": [{"from": 10, "to": 130, "caption": "Heat and chemicals release fibres."}, {"from": 130, "to": 240, "caption": "This fibrous material is pulp."}]},
- "04": {"captions": [{"from": 10, "to": 110, "caption": "The pulp is washed and screened."}, {"from": 110, "to": 210, "caption": "It may be bleached for white paper."}]},
- "07": {"captions": [{"from": 10, "to": 125, "caption": "Heated cylinders dry the paper."}, {"from": 125, "to": 240, "caption": "Smoothing rollers even the surface."}]},
- "08": {"captions": [{"from": 10, "to": 150, "caption": "The paper is rolled and cut into sheets."}, {"from": 150, "to": 270, "caption": "From tree to paper!"}]}
+ "01": {
+  "captions": [
+   {
+    "from": 20,
+    "to": 180,
+    "caption": "How does a tree become paper?"
+   }
+  ]
+ },
+ "02": {
+  "captions": [
+   {
+    "from": 10,
+    "to": 100,
+    "caption": "Wood is stripped of its bark..."
+   },
+   {
+    "from": 100,
+    "to": 210,
+    "caption": "...and cut into small chips."
+   }
+  ]
+ },
+ "03": {
+  "captions": [
+   {
+    "from": 10,
+    "to": 126,
+    "caption": "Heat and chemicals release fibres."
+   },
+   {
+    "from": 126,
+    "to": 240,
+    "caption": "This fibrous material is pulp."
+   }
+  ]
+ },
+ "04": {
+  "captions": [
+   {
+    "from": 11,
+    "to": 56,
+    "caption": "The pulp is washed and screened."
+   },
+   {
+    "from": 56,
+    "to": 210,
+    "caption": "It may be bleached for white paper."
+   }
+  ]
+ },
+ "07": {
+  "captions": [
+   {
+    "from": 13,
+    "to": 83,
+    "caption": "Heated cylinders dry the paper."
+   },
+   {
+    "from": 83,
+    "to": 240,
+    "caption": "Smoothing rollers even the surface."
+   }
+  ]
+ },
+ "08": {
+  "captions": [
+   {
+    "from": 13,
+    "to": 160,
+    "caption": "The paper is rolled and cut into sheets."
+   },
+   {
+    "from": 160,
+    "to": 270,
+    "caption": "From tree to paper!"
+   }
+  ]
+ }
 }
