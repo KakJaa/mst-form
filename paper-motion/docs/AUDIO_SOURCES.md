@@ -9,3 +9,10 @@
 
 No paid APIs, purchases or credentials were used, and there are no third-party recordings. Stems and mix are 48 kHz, 24-bit stereo WAV. The MP4 audio is AAC-LC, 48 kHz stereo.
 Rebuild with `HF_HUB_DISABLE_XET=1 audio_tools/.venv/bin/python -I audio_tools/build_audio.py`. QC: `audio_tools/audio_qc.py`.
+
+## Full film (60 s)
+| Element | Source | Licence | Path |
+|---|---|---|---|
+| Narration (10 lines, all 8 scenes) | Kokoro-82M `af_heart`, speed 0.88. Every line fits its scene without speed changes | Apache-2.0 | `out/audio_film/vo.wav` |
+| Music | **Original 60 s score** (`audio_tools/build_film_audio.py`, `out/audio_film/film_score.mid`): D major, 90 bpm, a per-scene texture, the same motif as the approved sample in the forest and the finale. Rendered with FluidSynth + FluidR3_GM | Original / MIT soundfont | `out/audio_film/music.wav` |
+| SFX | Procedural and original. Timing rules: drum thumps at the rib rate of the visual drum, chipper hits at 4 knives × the visual disc speed, cutter snips and sheet landings at the exact visual cut/landing times. Scenes 05–06 reuse the approved sample's emitter-synced bed | Original | `out/audio_film/sfx.wav` |

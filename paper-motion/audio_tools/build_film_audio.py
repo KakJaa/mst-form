@@ -345,17 +345,18 @@ def main():
     mix = vo + music * dm[:, None] + sfx * ds[:, None]
     mix *= curve([0, 0.3, DUR - 0.8, DUR], [0, 1, 1, 0])[:, None]
     mix *= db(-16 - meter.integrated_loudness(mix))
-    if BA.true_peak_dbtp(mix) > -1.2:
+    if BA.true_peak_dbtp(mix) > -2.0:
         from scipy.ndimage import minimum_filter1d
         up = resample_poly(mix, 4, 1, axis=0)
-        gr = np.minimum(1, db(-1.3) / np.maximum(np.max(np.abs(up), 1), 1e-9))
+        gr = np.minimum(1, db(-2.1) / np.maximum(np.max(np.abs(up), 1), 1e-9))
         gr = minimum_filter1d(gr, size=4 * int(0.003 * SR))
         a = math.exp(-1 / (0.08 * 4 * SR))
         for i in range(1, len(gr)):
             gr[i] = min(gr[i], a * gr[i - 1] + (1 - a))
         mix = resample_poly(up * gr[:, None], 1, 4, axis=0)[:N]
         mix *= db(-16 - meter.integrated_loudness(mix))
-    while BA.true_peak_dbtp(mix) > -1.0:
+    # AAC encoding can overshoot by ~0.5 dB: keep the WAV master's true peak at or below -1.8 dBTP
+    while BA.true_peak_dbtp(mix) > -1.8:
         mix *= db(-0.1)
     for name, x in [('vo', vo), ('music', music * dm[:, None]), ('sfx', sfx * ds[:, None]), ('mix', mix)]:
         sf.write(os.path.join(OUT, f'{name}.wav'), x.astype(np.float32), SR, subtype='PCM_24')
