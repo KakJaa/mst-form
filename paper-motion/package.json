@@ -5,12 +5,12 @@
   "description": "From Tree to Paper \u2014 MotionDirector OS L2/L3 cinematic animation (Remotion + Three.js)",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render:sample": "remotion render src/index.ts SampleFormingPressing out/sample_forming_pressing_SILENT.mp4 --codec=h264 --pixel-format=yuv420p --crf=18 --concurrency=4 --gl=angle --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
+    "render:sample": "remotion render src/index.ts SampleFormingPressing out/sample_forming_pressing_SILENT.mp4 --codec=h264 --pixel-format=yuv420p --crf=18 --concurrency=4 --timeout=300000 --gl=angle --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
     "still": "remotion still src/index.ts SampleFormingPressing out/still.png",
     "finalize:sample": "ffmpeg -y -i out/sample_forming_pressing_SILENT.mp4 -vf \"scale=in_range=full:out_range=tv,format=yuv420p\" -c:v libx264 -preset slow -crf 18 -profile:v high -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an out/sample_05-06_forming_pressing_SILENT_PREVIEW.mp4",
     "verify:sample": "ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate,nb_frames:format=duration -of compact out/sample_05-06_forming_pressing_SILENT_PREVIEW.mp4",
     "anchors": "tsx tools/project-anchors.ts",
-    "render:v2": "remotion render src/index.ts SampleFormingPressingV2Clean out/v2_raw.mp4 --codec=h264 --crf=16 --concurrency=4 --gl=angle --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
+    "render:v2": "remotion render src/index.ts SampleFormingPressingV2Clean out/v2_raw.mp4 --codec=h264 --crf=16 --concurrency=4 --timeout=300000 --gl=angle --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
     "finalize:v2": "ffmpeg -y -i out/v2_raw.mp4 -vf \"scale=in_range=full:out_range=tv,format=yuv420p\" -c:v libx264 -preset slow -crf 18 -profile:v high -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an out/V2_REVIEW_SILENT_sample_05-06_forming_pressing.mp4",
     "verify:v2": "bash tools/verify.sh out/V2_REVIEW_SILENT_sample_05-06_forming_pressing.mp4"
   },
