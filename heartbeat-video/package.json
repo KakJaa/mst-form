@@ -1,0 +1,35 @@
+{
+  "name": "heartbeat-journey",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Journey of a Heartbeat — 60 s educational Remotion animation",
+  "type": "module",
+  "scripts": {
+    "assets:scan": "node scripts/scan-assets.mjs",
+    "audio": "tsx scripts/generate-audio.ts && node scripts/scan-assets.mjs",
+    "studio": "remotion studio src/index.ts",
+    "preview": "vite --config preview/vite.config.ts",
+    "preview:build": "vite build --config preview/vite.config.ts",
+    "still": "remotion still src/index.ts HeartbeatJourney out/still.png",
+    "render": "remotion render src/index.ts HeartbeatJourney out/heartbeat-journey.mp4",
+    "test": "tsx scripts/validate.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.1.0",
+    "@fontsource/inter": "^5.1.0",
+    "@remotion/cli": "^4.0.547",
+    "@remotion/player": "^4.0.547",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

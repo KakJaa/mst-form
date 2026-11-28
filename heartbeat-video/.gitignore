@@ -1,0 +1,8 @@
+node_modules
+out/*.png
+out/frames
+preview/dist
+.cache
+out/*.log
+out/render.time
+out/mp4_sheet.png

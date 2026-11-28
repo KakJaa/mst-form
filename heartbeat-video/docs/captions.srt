@@ -1,0 +1,39 @@
+1
+00:00:00,500 --> 00:00:05,667
+Inside your chest, a remarkable muscular pump keeps blood moving throughout your body.
+
+2
+00:00:06,500 --> 00:00:08,733
+The heart contains four chambers.
+
+3
+00:00:08,733 --> 00:00:13,500
+Two upper atria receive blood, while two lower ventricles pump it out.
+
+4
+00:00:14,500 --> 00:00:23,500
+Oxygen-poor blood returns from the body, enters the right atrium and flows through the tricuspid valve into the right ventricle.
+
+5
+00:00:24,500 --> 00:00:31,500
+The right ventricle pumps blood to the lungs, where it releases carbon dioxide and receives oxygen.
+
+6
+00:00:32,500 --> 00:00:41,500
+Oxygen-rich blood returns to the left atrium, passes into the left ventricle, and is pumped through the aorta to the body.
+
+7
+00:00:42,500 --> 00:00:45,700
+Electrical signals coordinate each heartbeat.
+
+8
+00:00:45,700 --> 00:00:49,500
+The atria contract first, followed by the ventricles.
+
+9
+00:00:49,500 --> 00:00:53,500
+Four valves keep blood flowing in the correct direction.
+
+10
+00:00:54,333 --> 00:00:59,500
+This coordinated cycle repeats continuously, delivering oxygen and nutrients throughout your body.

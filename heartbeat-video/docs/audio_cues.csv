@@ -1,0 +1,58 @@
+time_s,frame,track,cue,notes
+0,0,music,ambient pad,Dm9 → B♭maj7 → Fmaj7 → Cadd9 → Dm9 (12 s each); 3 s fade in/out
+0.5,15,voice-over,s01 VO slot start,"slot ends 5.67 s — Inside your chest, a remarkable muscular pump keeps blood moving throughout your body."
+1.000,30.0,heart sounds,S1,AV (tricuspid+mitral) closure
+1.444,43.3,heart sounds,S2,semilunar (pulmonary+aortic) closure
+2.479,74.4,heart sounds,S1,AV (tricuspid+mitral) closure
+2.923,87.7,heart sounds,S2,semilunar (pulmonary+aortic) closure
+3.959,118.8,heart sounds,S1,AV (tricuspid+mitral) closure
+4.402,132.1,heart sounds,S2,semilunar (pulmonary+aortic) closure
+5.000,150,sfx,whoosh,camera move / transition
+5.438,163.1,heart sounds,S1,AV (tricuspid+mitral) closure
+5.882,176.4,heart sounds,S2,semilunar (pulmonary+aortic) closure
+6.167,185,sfx,whoosh,camera move / transition
+6.5,195,voice-over,s02 VO slot start,"slot ends 13.50 s — The heart contains four chambers. Two upper atria receive blood, while two lower ventricles pump it out."
+7.033,211.0,heart sounds,S1,AV (tricuspid+mitral) closure
+7.533,226.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+8.700,261.0,heart sounds,S1,AV (tricuspid+mitral) closure
+9.200,276.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+10.367,311.0,heart sounds,S1,AV (tricuspid+mitral) closure
+10.867,326.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+12.033,361.0,heart sounds,S1,AV (tricuspid+mitral) closure
+12.533,376.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+13.700,411.0,heart sounds,S1,AV (tricuspid+mitral) closure
+14.5,435,voice-over,s03 VO slot start,"slot ends 23.50 s — Oxygen-poor blood returns from the body, enters the right atrium and flows through the tricuspid valve into the right ventricle."
+15.800,474.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+22.000,660.0,heart sounds,S1,AV (tricuspid+mitral) closure
+24.067,722,sfx,whoosh,camera move / transition
+24.5,735,voice-over,s04 VO slot start,"slot ends 31.50 s — The right ventricle pumps blood to the lungs, where it releases carbon dioxide and receives oxygen."
+24.960,748.8,heart sounds,S2,semilunar (pulmonary+aortic) closure
+26.667,800,sfx,whoosh,camera move / transition
+27.267,818,sfx,whoosh,camera move / transition
+30.560,916.8,heart sounds,S1,AV (tricuspid+mitral) closure
+31.167,935,sfx,whoosh,camera move / transition
+32.5,975,voice-over,s05 VO slot start,"slot ends 41.50 s — Oxygen-rich blood returns to the left atrium, passes into the left ventricle, and is pumped through the aorta to the body."
+33.800,1014.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+37.000,1110.0,heart sounds,S1,AV (tricuspid+mitral) closure
+42.000,1260.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+42.333,1270,sfx,electrical pulse,SA node fires
+42.5,1275,voice-over,s06 VO slot start,"slot ends 53.50 s — Electrical signals coordinate each heartbeat. The atria contract first, followed by the ventricles. Four valves keep blood flowing in the correct direction."
+44.000,1320,sfx,electrical pulse,atrial wave
+46.000,1380,sfx,electrical pulse,AV node
+47.000,1410,sfx,electrical pulse,bundle of His
+48.200,1446,sfx,electrical pulse,Purkinje
+49.000,1470.0,heart sounds,S1,AV (tricuspid+mitral) closure
+51.500,1545.0,heart sounds,S2,semilunar (pulmonary+aortic) closure
+54.167,1625,sfx,whoosh,camera move / transition
+54.324,1629.7,heart sounds,S1,AV (tricuspid+mitral) closure
+54.333333333333336,1630,voice-over,s07 VO slot start,"slot ends 59.50 s — This coordinated cycle repeats continuously, delivering oxygen and nutrients throughout your body."
+54.684,1640.5,heart sounds,S2,semilunar (pulmonary+aortic) closure
+55.524,1665.7,heart sounds,S1,AV (tricuspid+mitral) closure
+55.884,1676.5,heart sounds,S2,semilunar (pulmonary+aortic) closure
+56.333,1690,sfx,whoosh,camera move / transition
+56.724,1701.7,heart sounds,S1,AV (tricuspid+mitral) closure
+57.084,1712.5,heart sounds,S2,semilunar (pulmonary+aortic) closure
+57.924,1737.7,heart sounds,S1,AV (tricuspid+mitral) closure
+58.284,1748.5,heart sounds,S2,semilunar (pulmonary+aortic) closure
+59.124,1773.7,heart sounds,S1,AV (tricuspid+mitral) closure
+59.484,1784.5,heart sounds,S2,semilunar (pulmonary+aortic) closure

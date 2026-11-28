@@ -1,0 +1,24 @@
+{
+  "generatedAt": "static",
+  "art": {
+    "heart_exterior.png": false,
+    "lungs.png": false,
+    "red_blood_cell.png": false,
+    "alveoli.png": false,
+    "body_silhouette.png": false
+  },
+  "vo": {
+    "audio/vo/s01.wav": false,
+    "audio/vo/s02.wav": false,
+    "audio/vo/s03.wav": false,
+    "audio/vo/s04.wav": false,
+    "audio/vo/s05.wav": false,
+    "audio/vo/s06.wav": false,
+    "audio/vo/s07.wav": false
+  },
+  "audio": {
+    "audio/music.wav": true,
+    "audio/heart_sounds.wav": true,
+    "audio/sfx.wav": true
+  }
+}

@@ -1,0 +1,38 @@
+PASS  Total frames = 1800 (60 s @ 30 fps) — 1800
+PASS  Scene frame ranges match brief and are contiguous — s01:0-179 s02:180-419 s03:420-719 s04:720-959 s05:960-1259 s06:1260-1619 s07:1620-1799
+PASS  AV and semilunar valves of a side are never open together — 0 violating frames
+PASS  S06 isovolumetric contraction: all four valves closed (49–49.5 s) — 16 frames
+PASS  S06 isovolumetric relaxation: all four valves closed (51.5–52 s) — 16 frames
+PASS  S03 17–20 s: tricuspid open, pulmonary closed (filling)
+PASS  S03 22–24 s: tricuspid closed, pulmonary opens (ejection)
+PASS  S05 35–37 s: mitral open, aortic closed
+PASS  S05 37–38 s: mitral closed (isovolumetric), 38–42 s aortic open
+PASS  Ventricles contract together (shared activation for RV and LV)
+PASS  S1 cues at AV-valve closure, S2 at semilunar closure — 36 heart-sound events
+PASS  Conduction order SA → atria → AV delay → His → branches → Purkinje — 20 < 60 < 120 < 150 < 166 < 186 < 210
+PASS  Atrial contraction follows atrial depolarisation — depol 1320, contraction 1368
+PASS  Ventricular contraction follows Purkinje activation — Purkinje done 1470, contraction 1471
+PASS  Right-heart routes pass tricuspid then pulmonary
+PASS  Left-heart routes pass mitral then aortic
+PASS  Pulmonary arteries oxygen-poor, pulmonary veins oxygen-rich (route indicators)
+PASS  [right] particles never move backward — 0 backward steps
+PASS  [right] valve planes crossed only while that valve is open — 171 crossings, 0 through closed valves
+PASS  [right] particle centres inside their chamber/vessel mask — 21566 samples; 29 within 6 px of a wall (glyph clipped by mask), 0 further out
+PASS  [right] no particles inside the interventricular septum — 0
+PASS  [lung] particles never move backward — 0 backward steps
+PASS  [lung] valve planes crossed only while that valve is open — 18 crossings, 0 through closed valves
+PASS  [lung] particle centres inside their chamber/vessel mask — 6949 samples; 12 within 6 px of a wall (glyph clipped by mask), 0 further out
+PASS  [lung] no particles inside the interventricular septum — 0
+PASS  [left] particles never move backward — 0 backward steps
+PASS  [left] valve planes crossed only while that valve is open — 126 crossings, 0 through closed valves
+PASS  [left] particle centres inside their chamber/vessel mask — 22171 samples; 48 within 6 px of a wall (glyph clipped by mask), 0 further out
+PASS  [left] no particles inside the interventricular septum — 0
+PASS  [all] particles never move backward — 0 backward steps
+PASS  [all] valve planes crossed only while that valve is open — 279 crossings, 0 through closed valves
+PASS  [all] particle centres inside their chamber/vessel mask — 31198 samples; 67 within 6 px of a wall (glyph clipped by mask), 0 further out
+PASS  [all] no particles inside the interventricular septum — 0
+PASS  O₂ molecules travel alveolus → capillary
+PASS  CO₂ molecules travel capillary → alveolus
+PASS  No overlapping / clipped anatomical labels — checked every 2nd frame 180–1619
+PASS  Particle simulation deterministic (hash stable) — 1df411421dd6613e
+PASS  No Math.random / Date.now / setTimeout / setInterval in render code
