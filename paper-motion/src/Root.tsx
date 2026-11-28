@@ -7,6 +7,8 @@ import {PlateContext} from './scene/Machinery';
 import {FormingPressingOverlay} from './overlay/Overlay';
 import {FPS, HEIGHT, SAMPLE_FRAMES, WIDTH} from './timeline';
 import {SampleFormingPressing as SampleV1} from './v1/SampleV1';
+import {FullFilm} from './film/FullFilm';
+import {TOTAL_FRAMES} from './timeline';
 
 const PLATES = ['plate_forming.jpg', 'plate_press.jpg'];
 
@@ -65,6 +67,8 @@ export const Root: React.FC = () => (
     <Composition id="SampleFormingPressingClean" component={SampleV1} durationInFrames={SAMPLE_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{showPreviewTag: false}} />
     {/* V2 */}
     <Composition id="SampleFormingPressingV2" component={SampleFormingPressingV2} durationInFrames={SAMPLE_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{showPreviewTag: true}} />
+    {/* Full film: 8 scenes, 60 s */}
+    <Composition id="FullFilm" component={FullFilm} durationInFrames={TOTAL_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{}} />
     <Composition id="SampleFormingPressingV2Clean" component={SampleFormingPressingV2} durationInFrames={SAMPLE_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{showPreviewTag: false}} />
   </>
 );
