@@ -34,7 +34,8 @@ var USER_PROP = Object.freeze({
 /** Script Properties keys (admin-managed via Project Settings; never exposed to client). */
 var SCRIPT_PROP = Object.freeze({
   ACCESS_MODE: 'ACCESS_MODE',       // 'invite_only' (default) | 'any_signed_in'
-  ALLOWED_EMAILS: 'ALLOWED_EMAILS'  // comma/newline separated Google account emails
+  ALLOWED_EMAILS: 'ALLOWED_EMAILS',  // comma/newline separated Google account emails
+  ALLOWED_DOMAINS: 'ALLOWED_DOMAINS' // e.g. 'gov.my' admits moh.gov.my, hkl.gov.my, ... (domain or any subdomain)
 });
 
 var ACCESS_MODES = Object.freeze(['invite_only', 'any_signed_in']);

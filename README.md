@@ -65,7 +65,8 @@ The browser checks run against `dist/preview/index.html`. That page uses a **syn
    - Set **Time zone** to `(GMT+08:00) Kuala Lumpur`.
    - Under **Script Properties**, add:
      - `ACCESS_MODE` = `invite_only`
-     - `ALLOWED_EMAILS` = your Google email, plus any colleague emails, separated by commas
+     - `ALLOWED_DOMAINS` = `gov.my` (lets in **any** `…gov.my` Google account: moh.gov.my, hkl.gov.my and so on; everyone else is refused)
+     - `ALLOWED_EMAILS` = (optional) extra individual emails outside gov.my, separated by commas
 3. In the editor, create every file in `personal/` with the **same name**: `.gs` files as **Script** and `.html` files as **HTML**, without the extension (for example `Styles`). Paste in each file's full contents. Replace the default `Code.gs` and `appsscript.json` contents.
 4. Choose **Deploy → Test deployments → Web app**, open the `/dev` URL and approve the Google permission screen. Google will list three permissions:
    - see your email address
@@ -85,8 +86,8 @@ clasp push                                    # ONLY after confirming .clasp.jso
 Then follow steps 2 and 4–6 above. Never run `clasp push` against a script ID you have not checked yourself.
 
 ### Sharing with colleagues
-- Share the `/exec` link only with people listed in `ALLOWED_EMAILS`. **Sharing the link does not share any data.** Each colleague gets their own blank workspace in their own Drive.
-- To revoke access, remove the email from `ALLOWED_EMAILS`. Revoking stops app access but does not delete that person's own files.
+- Anyone signed in with a `…gov.my` Google account (or listed in `ALLOWED_EMAILS`) can open the `/exec` link. **Sharing the link does not share any data.** Each colleague gets their own blank workspace in their own Drive.
+- Colleagues must sign in with a **Google account** that uses their gov.my email. Their hospital may use Google Workspace, or they can create a free Google account with their existing gov.my email. To revoke access, remove the email from `ALLOWED_EMAILS` (or narrow `ALLOWED_DOMAINS`). Revoking stops app access but does not delete that person's own files.
 - If Google shows "This app isn't verified", or the organization blocks the app, see Troubleshooting.
 
 ---

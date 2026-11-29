@@ -126,6 +126,19 @@ function parseAllowlist_(raw) {
   });
 }
 
+/** Parse admin-entered allowed domains ("gov.my, @hkl.gov.my"). Rejects bare TLDs like "my" or "com". */
+function parseDomainList_(raw) {
+  if (!raw || typeof raw !== 'string') return [];
+  var seen = {};
+  return raw.split(/[\s,;]+/).map(function (d) {
+    return d.trim().toLowerCase().replace(/^@/, '').replace(/^\./, '');
+  }).filter(function (d) {
+    if (!d || seen[d] || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return false;
+    seen[d] = true;
+    return true;
+  });
+}
+
 /**
  * Tag normalization (R3), documented exactly:
  *  1. Unicode NFKC  2. trim  3. remove ONE leading '#'  4. collapse whitespace to single space

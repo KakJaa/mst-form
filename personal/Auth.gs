@@ -36,15 +36,29 @@ function getAccessConfig_() {
   if (ACCESS_MODES.indexOf(mode) === -1) mode = 'invite_only'; // unknown value => safest mode
   return {
     mode: mode,
-    allowed: parseAllowlist_(props.getProperty(SCRIPT_PROP.ALLOWED_EMAILS) || '')
+    allowed: parseAllowlist_(props.getProperty(SCRIPT_PROP.ALLOWED_EMAILS) || ''),
+    domains: parseDomainList_(props.getProperty(SCRIPT_PROP.ALLOWED_DOMAINS) || '')
   };
 }
 
-/** Pure decision function (unit-tested). */
+/** Pure decision function (unit-tested). invite_only admits listed emails OR allowed domains. */
 function isAllowed_(email, config) {
-  if (!email) return false;
+  var e = normalizeEmail_(email);
+  if (!e || !looksLikeEmail_(e)) return false;
   if (config.mode === 'any_signed_in') return true;
-  return config.allowed.indexOf(normalizeEmail_(email)) !== -1;
+  if (config.allowed.indexOf(e) !== -1) return true;
+  return emailInDomains_(e, config.domains || []);
+}
+
+/** True if the email's domain equals an allowed domain or is a subdomain of it (gov.my admits hkl.gov.my, not evilgov.my). */
+function emailInDomains_(email, domains) {
+  var at = email.lastIndexOf('@');
+  if (at < 1) return false;
+  var d = email.slice(at + 1);
+  for (var i = 0; i < domains.length; i++) {
+    if (d === domains[i] || d.slice(-(domains[i].length + 1)) === '.' + domains[i]) return true;
+  }
+  return false;
 }
 
 function checkAllowlist_(email) {

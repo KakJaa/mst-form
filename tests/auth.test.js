@@ -97,3 +97,23 @@ test('unknown internal errors are reported generically and logged without person
   assert.ok(!res.error.message.includes('Alice'));
   assert.ok(fakes.globals.console.errors.every((m) => !m.includes('Alice')));
 });
+
+test('ALLOWED_DOMAINS=gov.my admits every gov.my hospital domain, nothing else', () => {
+  const { app, world } = loadApp({ user: 'staff@hkl.gov.my', allowed: '' });
+  world.scriptProps.ALLOWED_DOMAINS = 'gov.my';
+  for (const ok of ['staff@hkl.gov.my', 'a@moh.gov.my', 'b@hospital.sabah.gov.my', 'C@HTAR.GOV.MY', 'd@gov.my']) {
+    world.currentUser = ok;
+    assert.equal(app.requireIdentity_().email, ok.toLowerCase(), ok);
+  }
+  for (const bad of ['x@evilgov.my', 'x@gov.my.attacker.com', 'x@gmail.com', 'x@moh.gov.my.example.com', 'x@govmy']) {
+    world.currentUser = bad;
+    assert.throws(() => app.requireIdentity_(), (e) => ['ACCESS_DENIED', 'AUTH_REQUIRED'].includes(e.code), bad);
+  }
+});
+
+test('domain list parsing rejects bare TLDs and junk; emails list still works alongside', () => {
+  const { app, world } = loadApp({ user: 'guest@gmail.com', allowed: 'guest@gmail.com' });
+  assert.deepEqual(JSON.parse(JSON.stringify(app.parseDomainList_(' @Gov.MY, .gov.my ; my, com, *.x, hkl.gov.my'))), ['gov.my', 'hkl.gov.my']);
+  world.scriptProps.ALLOWED_DOMAINS = 'gov.my';
+  assert.equal(app.requireIdentity_().email, 'guest@gmail.com', 'explicit invite still honoured');
+});

@@ -3,6 +3,7 @@ New decisions are added at the top. The baseline requirements (v1.4) are unchang
 
 | ID | Date | Decision | Why | Approved by | Impact / status |
 |---|---|---|---|---|---|
+| D-012 | 2026-11-29 | **Owner decision:** only gov.my accounts may use the app. Hospitals use different domains (not all contain "moh"), so the Google "DOMAIN" setting (single organization only) is not used. Instead the web app stays on "Anyone with a Google account" and the server checks `ALLOWED_DOMAINS=gov.my` on every call: the exact domain or any subdomain (hkl.gov.my yes, evilgov.my no). `ALLOWED_EMAILS` remains for individual exceptions. There is no previous build, so the app starts with a fresh workspace and there is no migration. | Owner requirement; this works across different hospital domains. | **User (29 Nov 2026)** | Tested locally (79/79). Real check: a colleague from a non-moh gov.my domain signs in. Their organization's admin policy may still block the consent screen. |
 | D-011 | 2026-11-29 | **Owner decision:** deploy and run LifePlanner from the owner's institutional (MOH) Google Workspace account, the same account that holds patient data. Safeguards kept: the `drive.file` scope (D-007) means the app can only open files it created itself, so it cannot list, search or read the existing patient sheets. The app never searches Drive and only uses its own "LifePlanner OS (private)" folder. The personal schema has no patient fields, and a test enforces this. Owner rule: **never type patient names, IC/MRN numbers or clinical details into the personal planner.** | Owner's choice; the owner has created earlier versions in this account. | **User (29 Nov 2026)** | Supersedes open item 1. New open items: (a) whether to adopt an earlier LifePlanner workbook (needs a backup and explicit approval) or start fresh; (b) whether all users are moh.gov.my (if so, use web app access `DOMAIN` instead of `ANYONE`); (c) MOH Workspace admin policy may block Apps Script web apps or the consent screen, which is a real-account check. |
 | D-010 | 2026-11-29 | The existing repo file `Index HTML.txt` (an iframe of a Google Sheet titled "MST form") is left untouched and its sheet was **not** opened. | It predates this project. "MST" may mean Malnutrition Screening Tool, which could involve patient data. | Pending owner review | Owner should confirm the sheet holds no patient data. Embedding a sheet in an iframe needs that sheet to be shared, which conflicts with the privacy rules if it contains clinical data. |
 | D-009 | 2026-11-29 | Sprint 1 Save button is visibly **disabled** and labeled "saving arrives in Sprint 2". | Rule: no placeholder may be presented as working; no fake success. | Proposed (dev) | Removed in Sprint 2. |
@@ -17,8 +18,8 @@ New decisions are added at the top. The baseline requirements (v1.4) are unchang
 
 ## Open decisions for the owner
 1. ~~Which Google account deploys the app?~~ Decided in D-011: the MOH account.
-1a. Adopt an earlier LifePlanner workbook or start fresh? (Default: start fresh, so the old data is left untouched.)
-1b. Are all users moh.gov.my? If so, switch web app access to `DOMAIN`.
+1a. ~~Adopt an earlier workbook?~~ No previous build: start fresh (D-012).
+1b. ~~User domains~~ Decided in D-012: gov.my only, enforced server-side.
 2. Confirm the invite list (`ALLOWED_EMAILS`) for colleague testing.
 3. Confirm that `drive.file` is acceptable, or approve the full `drive` scope if V-01 fails.
 4. Confirm whether an existing personal workbook needs to be adopted. None was supplied, so the default is a new blank workspace.
