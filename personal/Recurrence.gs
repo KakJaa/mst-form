@@ -192,7 +192,7 @@ function templateFromRec_(rec) {
       Date.UTC(+rec.start_date.slice(0, 4), +rec.start_date.slice(5, 7) - 1, +rec.start_date.slice(8, 10))) / 86400000) : 0;
   var t = {};
   ['title', 'item_type', 'category_id', 'project', 'horizon', 'all_day', 'start_time', 'end_time', 'venue', 'meeting_url',
-    'priority', 'estimated_minutes', 'notes', 'parent_goal_id', 'tag_ids_json'].forEach(function (k) { if (k in rec) t[k] = rec[k]; });
+    'priority', 'estimated_minutes', 'notes', 'parent_goal_id', 'tag_ids_json', 'description', 'due_time', 'project_id'].forEach(function (k) { if (k in rec) t[k] = rec[k]; });
   t.span_days = span;
   return t;
 }
@@ -254,12 +254,14 @@ function generateOccurrences_(ss, target) {
       inserts.push({
         task_id: newId_(), series_id: s.series_id, original_slot_key: key, parent_goal_id: tpl.parent_goal_id || '',
         title: tpl.title || s.title || 'Repeating activity', item_type: tpl.item_type || 'task', category_id: tpl.category_id || '',
-        project: tpl.project || '', horizon: tpl.horizon || 'daily', start_date: d,
+        project: tpl.project || '', horizon: tpl.horizon || '', start_date: '',
         due_date: tpl.span_days ? addDaysIso_(d, tpl.span_days) : d, all_day: parseBool_(tpl.all_day),
         start_time: tpl.start_time || '', end_time: tpl.end_time || '', venue: tpl.venue || '', meeting_url: tpl.meeting_url || '',
         priority: tpl.priority || 'normal', status: 'pending', estimated_minutes: tpl.estimated_minutes === undefined ? null : tpl.estimated_minutes,
         actual_minutes: null, tag_ids_json: tpl.tag_ids_json || '[]', notes: tpl.notes || '', completion_notes: '', completed_at: '',
-        reminder_offset_minutes: null, created_at: now, updated_at: now, archived_at: '', version: 1
+        reminder_offset_minutes: null, created_at: now, updated_at: now, archived_at: '', version: 1,
+        description: tpl.description || '', due_time: tpl.due_time || '', project_id: tpl.project_id || '', project_task_id: '',
+        activity_id: '', migrated_to: '', deleted_at: ''
       });
     });
     budget -= dates.length;

@@ -14,7 +14,7 @@ function ready() {
   const ctx = loadApp();
   const r = wire(ctx.app.provisionWorkspace(wire({ displayName: 'Aisyah' }), rid()));
   assert.equal(r.ok, true, JSON.stringify(r.error));
-  const trip = wire(ctx.app.saveTask(wire({ title: 'Travel to Penang', itemType: 'event', startDate: '2027-02-15', endDate: '2027-02-17', allDay: true }), rid())).data.task;
+  const trip = wire(ctx.app.saveActivity(wire({ title: 'Travel to Penang', startDate: '2027-02-15', endDate: '2027-02-17', allDay: true }), rid())).data.activity;
   return Object.assign(ctx, { trip });
 }
 const up = (app, name, buf, extra, id) => wire(app.uploadDocument(meta(name, buf, extra && extra.mimeType, extra), buf.toString('base64'), id || rid()));
@@ -41,7 +41,7 @@ test('pure: filename sanitizing, extensions, signatures, money parsing', () => {
 
 test('upload PDF linked to an activity: private Drive file in Documents/YYYY-MM, metadata row, open link', () => {
   const { app, world, trip } = ready();
-  const r = up(app, 'Surat_Mesyuarat.pdf', PDF, { linkType: 'task', linkId: trip.id, documentType: 'Meeting letter', referenceNo: 'KKM/2027/01' });
+  const r = up(app, 'Surat_Mesyuarat.pdf', PDF, { linkType: 'activity', linkId: trip.id, documentType: 'Meeting letter', referenceNo: 'KKM/2027/01' });
   assert.equal(r.ok, true, JSON.stringify(r.error));
   const d = r.data.document;
   assert.equal(d.filename, 'Surat_Mesyuarat.pdf');
@@ -58,19 +58,19 @@ test('upload PDF linked to an activity: private Drive file in Documents/YYYY-MM,
   assert.equal(open.kind, 'file');
   assert.match(open.url, /^https:\/\/drive\.google\.com\//);
   assert.ok(!JSON.stringify(r).includes(file.id), 'Drive file ID never sent to the browser');
-  const list = wire(app.listTasks({ view: 'month', date: '2027-02-01' })).data;
-  assert.equal(list.items[0].attachments, 1);
+  const list = wire(app.listActivities(wire({ month: '2027-02' }))).data;
+  assert.equal(list.items[0].attachments.length, 1);
 });
 
 test('30 attachments across batches on one trip; duplicate filenames kept separately', () => {
   const { app, world, trip } = ready();
   for (let batch = 0; batch < 3; batch++) {
     for (let i = 0; i < 10; i++) {
-      const r = up(app, i === 0 ? 'receipt.pdf' : 'grab_' + batch + '_' + i + '.pdf', PDF, { linkType: 'task', linkId: trip.id });
+      const r = up(app, i === 0 ? 'receipt.pdf' : 'grab_' + batch + '_' + i + '.pdf', PDF, { linkType: 'activity', linkId: trip.id });
       assert.equal(r.ok, true, JSON.stringify(r.error));
     }
   }
-  const att = wire(app.listAttachments('task', trip.id)).data;
+  const att = wire(app.listAttachments('activity', trip.id)).data;
   assert.equal(att.length, 30);
   assert.equal(att.filter((d) => d.filename === 'receipt.pdf').length, 3, 'identical filenames do not overwrite');
   assert.equal(world.calls.uploads, 30);
@@ -79,25 +79,25 @@ test('30 attachments across batches on one trip; duplicate filenames kept separa
 test('retry with the same request ID: one file, one row; Drive failure then retry: no duplicate', () => {
   const { app, world, trip } = ready();
   const id = rid();
-  const a = up(app, 'invoice.pdf', PDF, { linkType: 'task', linkId: trip.id }, id);
-  const b = up(app, 'invoice.pdf', PDF, { linkType: 'task', linkId: trip.id }, id);
+  const a = up(app, 'invoice.pdf', PDF, { linkType: 'activity', linkId: trip.id }, id);
+  const b = up(app, 'invoice.pdf', PDF, { linkType: 'activity', linkId: trip.id }, id);
   assert.equal(a.data.document.id, b.data.document.id);
   assert.equal(world.calls.uploads, 1);
   const id2 = rid();
   world.failNext.driveUpload = true;
-  const fail = up(app, 'hotel.pdf', PDF, { linkType: 'task', linkId: trip.id }, id2);
+  const fail = up(app, 'hotel.pdf', PDF, { linkType: 'activity', linkId: trip.id }, id2);
   assert.equal(fail.ok, false);
   assert.equal(fail.error.retryable, true);
-  const retry = up(app, 'hotel.pdf', PDF, { linkType: 'task', linkId: trip.id }, id2);
+  const retry = up(app, 'hotel.pdf', PDF, { linkType: 'activity', linkId: trip.id }, id2);
   assert.equal(retry.ok, true, JSON.stringify(retry.error));
-  assert.equal(wire(app.listAttachments('task', trip.id)).data.length, 2, 'staged row reused, no duplicate');
+  assert.equal(wire(app.listAttachments('activity', trip.id)).data.length, 2, 'staged row reused, no duplicate');
   assert.equal(world.calls.uploads, 2);
 });
 
 test('orphan reconciliation: file created but row not updated -> retry adopts the existing Drive file', () => {
   const { app, world, trip } = ready();
   const id = rid();
-  up(app, 'toll.pdf', PDF, { linkType: 'task', linkId: trip.id }, id);
+  up(app, 'toll.pdf', PDF, { linkType: 'activity', linkId: trip.id }, id);
   // Simulate crash after Drive create: blank the drive_file_id and mark journal stale-pending.
   const ss = app.SpreadsheetApp.openById(world.userProps['alice@example.com'].LP_SPREADSHEET_ID);
   const docs = app.openTable_(ss, 'Documents');
@@ -106,7 +106,7 @@ test('orphan reconciliation: file created but row not updated -> retry adopts th
   const ops = app.openTable_(ss, 'Operations');
   const op = app.readAll_(ops).find((o) => o.request_id === id);
   app.updateRecordCells_(ops, op._row, { state: 'failed' });
-  const again = up(app, 'toll.pdf', PDF, { linkType: 'task', linkId: trip.id }, id);
+  const again = up(app, 'toll.pdf', PDF, { linkType: 'activity', linkId: trip.id }, id);
   assert.equal(again.ok, true, JSON.stringify(again.error));
   assert.equal(again.data.document.state, 'ready');
   assert.equal(world.calls.uploads, 1, 'no second Drive file');
@@ -124,19 +124,19 @@ test('rejections: wrong type, disguised executable, MIME mismatch, too large, tr
   assert.equal(up(app, 'photo.png', PNG, { mimeType: 'image/png' }).ok, true);
 });
 
-test('one document linked to two activities without copying; unlink one keeps the other', () => {
+test('one document linked to an activity and a task without copying; unlink one keeps the other', () => {
   const { app, world, trip } = ready();
-  const other = wire(app.saveTask(wire({ title: 'Claim submission', startDate: '2027-02-20' }), rid())).data.task;
-  const d = up(app, 'approval.pdf', PDF, { linkType: 'task', linkId: trip.id }).data.document;
+  const other = wire(app.saveTask(wire({ title: 'Claim submission', dueDate: '2027-02-20' }), rid())).data.task;
+  const d = up(app, 'approval.pdf', PDF, { linkType: 'activity', linkId: trip.id }).data.document;
   const l = wire(app.linkDocument(d.id, 'task', other.id, rid())).data;
   assert.equal(l.document.links.length, 2);
   assert.equal(wire(app.linkDocument(d.id, 'task', other.id, rid())).data.document.links.length, 2, 'no duplicate active link');
   assert.equal(world.calls.uploads, 1);
-  const u = wire(app.unlinkDocument(d.id, 'task', trip.id, rid())).data;
+  const u = wire(app.unlinkDocument(d.id, 'activity', trip.id, rid())).data;
   assert.equal(u.document.links.length, 1);
   assert.equal(wire(app.listAttachments('task', other.id)).data.length, 1);
-  assert.equal(wire(app.listAttachments('task', trip.id)).data.length, 0);
-  assert.equal(wire(app.unlinkDocument(d.id, 'task', trip.id, rid())).error.code, 'NOT_FOUND');
+  assert.equal(wire(app.listAttachments('activity', trip.id)).data.length, 0);
+  assert.equal(wire(app.unlinkDocument(d.id, 'activity', trip.id, rid())).error.code, 'NOT_FOUND');
 });
 
 test('document-only entry (no activity) and links to any web address', () => {
@@ -144,8 +144,8 @@ test('document-only entry (no activity) and links to any web address', () => {
   const solo = up(app, 'Certificate.pdf', PDF, { documentType: 'Certificate', documentDate: '2027-03-01' });
   assert.equal(solo.ok, true);
   assert.equal(solo.data.document.links.length, 0);
-  assert.equal(wire(app.getBootstrap()).data.summary.total, 1, 'document-only entry is not a task');
-  const link = wire(app.addLinkDocument(wire({ url: 'https://forms.gle/abc123', title: 'Registration form', linkType: 'task', linkId: trip.id }), rid())).data;
+  assert.equal(wire(app.getBootstrap()).data.workspace.taskCount, 0, 'document-only entry is not a task');
+  const link = wire(app.addLinkDocument(wire({ url: 'https://forms.gle/abc123', title: 'Registration form', linkType: 'activity', linkId: trip.id }), rid())).data;
   assert.equal(link.document.isLink, true);
   assert.equal(link.document.title, 'Registration form');
   assert.equal(wire(app.getDocumentOpenUrl(link.document.id)).data.url, 'https://forms.gle/abc123');
@@ -155,7 +155,7 @@ test('document-only entry (no activity) and links to any web address', () => {
 
 test('receipt metadata: minor units, null vs zero, currencies kept separate, claim status manual', () => {
   const { app, trip } = ready();
-  const d = up(app, 'grab.pdf', PDF, { linkType: 'task', linkId: trip.id, documentType: 'Receipt', receiptAmount: '23.40', receiptCategory: 'transport' }).data.document;
+  const d = up(app, 'grab.pdf', PDF, { linkType: 'activity', linkId: trip.id, documentType: 'Receipt', receiptAmount: '23.40', receiptCategory: 'transport' }).data.document;
   assert.equal(d.receiptAmountMinor, 2340);
   assert.equal(d.receiptCurrency, 'MYR');
   assert.equal(d.claimStatus, '', 'uploading a receipt never implies a claim');
@@ -173,7 +173,7 @@ test('receipt metadata: minor units, null vs zero, currencies kept separate, cla
 
 test('archive/restore document; tags on documents validated', () => {
   const { app } = ready();
-  const tag = wire(app.listTags({})).data.find((t) => t.name === 'Receipt');
+  const tag = wire(app.createTag(wire({ name: 'Receipt' }), rid())).data.tag;
   const d = up(app, 'meal.pdf', PDF, { tagIds: [tag.id] }).data.document;
   assert.deepEqual(d.tagIds, [tag.id]);
   assert.equal(up(app, 'x.pdf', PDF, { tagIds: ['not-a-tag'] }).error.code, 'VALIDATION');
@@ -192,13 +192,13 @@ test('missing Drive file is reported, not faked', () => {
 
 test('TWO-ACCOUNT ISOLATION: B cannot open, link, edit or attach to A documents/tasks', () => {
   const { app, world, trip } = ready();
-  const d = up(app, 'private.pdf', PDF, { linkType: 'task', linkId: trip.id }).data.document;
+  const d = up(app, 'private.pdf', PDF, { linkType: 'activity', linkId: trip.id }).data.document;
   world.currentUser = 'bob@example.com';
   wire(app.provisionWorkspace(wire({ displayName: 'Bob' }), rid()));
   assert.equal(wire(app.getDocumentOpenUrl(d.id)).error.code, 'NOT_FOUND');
   assert.equal(wire(app.updateDocument(d.id, wire({ title: 'x' }), 1, rid())).error.code, 'NOT_FOUND');
-  assert.equal(wire(app.listAttachments('task', trip.id)).error.code, 'NOT_FOUND');
-  assert.equal(up(app, 'b.pdf', PDF, { linkType: 'task', linkId: trip.id }).error.code, 'NOT_FOUND');
+  assert.equal(wire(app.listAttachments('activity', trip.id)).error.code, 'NOT_FOUND');
+  assert.equal(up(app, 'b.pdf', PDF, { linkType: 'activity', linkId: trip.id }).error.code, 'NOT_FOUND');
 });
 
 test('hand-edited javascript: link in the Sheet is refused on open', () => {

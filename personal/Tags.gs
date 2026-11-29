@@ -66,12 +66,60 @@ function toClientTag_(t, usage) {
   };
 }
 
+var TAG_REF_TABLES = Object.freeze([['Tasks', 'tasks'], ['Activities', 'activities'], ['Projects', 'projects'],
+  ['ProjectTasks', 'projectTasks'], ['Documents', 'documents']]);
+
 function tagUsage_(ss) {
   var u = {};
-  var bump = function (id, k) { if (!u[id]) u[id] = { tasks: 0, documents: 0 }; u[id][k] += 1; };
-  readAll_(openTable_(ss, 'Tasks')).forEach(function (t) { if (!t.archived_at) parseJsonArray_(t.tag_ids_json).forEach(function (id) { bump(id, 'tasks'); }); });
-  readAll_(openTable_(ss, 'Documents')).forEach(function (d) { if (!d.archived_at) parseJsonArray_(d.tag_ids_json).forEach(function (id) { bump(id, 'documents'); }); });
+  TAG_REF_TABLES.forEach(function (pair) {
+    readAll_(openTable_(ss, pair[0])).forEach(function (r) {
+      if (r.archived_at || r.deleted_at || r.migrated_to) return;
+      parseJsonArray_(r.tag_ids_json).forEach(function (id) {
+        if (!u[id]) u[id] = { tasks: 0, activities: 0, projects: 0, projectTasks: 0, documents: 0, total: 0 };
+        u[id][pair[1]] += 1; u[id].total += 1;
+      });
+    });
+  });
   return u;
+}
+
+/**
+ * Merge tag `sourceId` into `targetId`: every record's tag list is rewritten
+ * (de-duplicated), the source name becomes an alias of the target, and the
+ * source is kept as an archived redirect (merged_into_tag_id). Idempotent.
+ */
+function mergeTags_(ctx, sourceId, targetId, requestId) {
+  if (sourceId === targetId) fail_(ERR.VALIDATION, 'Choose two different tags.');
+  var ref = withUserLock_(function () {
+    return runJournaled_(ctx.ss, requestId, 'mergeTags', { s: sourceId, t: targetId }, function () {
+      var data = loadTags_(ctx.ss);
+      var src = findTagRow_(data.rows, sourceId);
+      var tgt = findTagRow_(data.rows, targetId);
+      if (tgt.merged_into_tag_id || !tgt.active) fail_(ERR.VALIDATION, 'Merge into an active tag.');
+      var moved = 0;
+      var now = nowIso_();
+      TAG_REF_TABLES.forEach(function (pair) {
+        var t = openTable_(ctx.ss, pair[0]);
+        readAll_(t).forEach(function (r) {
+          var ids = parseJsonArray_(r.tag_ids_json);
+          if (ids.indexOf(sourceId) === -1) return;
+          var next = [];
+          ids.forEach(function (x) { var y = x === sourceId ? targetId : x; if (next.indexOf(y) === -1) next.push(y); });
+          updateRecordCells_(t, r._row, { tag_ids_json: JSON.stringify(next) });
+          moved += 1;
+        });
+      });
+      var aliases = parseJsonArray_(tgt.aliases_json);
+      [src.name].concat(parseJsonArray_(src.aliases_json)).forEach(function (a) {
+        if (normalizeTagName_(a) !== tgt.normalized_name && aliases.map(normalizeTagName_).indexOf(normalizeTagName_(a)) === -1) aliases.push(a);
+      });
+      updateRecordCells_(data.table, tgt._row, { aliases_json: JSON.stringify(aliases), updated_at: now, version: (tgt.version || 1) + 1 });
+      updateRecordCells_(data.table, src._row, { merged_into_tag_id: targetId, active: false, archived_at: now, aliases_json: '[]', updated_at: now, version: (src.version || 1) + 1 });
+      auditLog_(ctx.ss, 'tag', sourceId, 'merge', { name: src.name }, { into: tgt.name, records: moved }, requestId);
+      return { entityId: sourceId, result: { moved: moved } };
+    });
+  });
+  return { moved: ref.moved, tags: listTags_(ctx, { includeArchived: true, withUsage: true }) };
 }
 
 function listTags_(ctx, query) {

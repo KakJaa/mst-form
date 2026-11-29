@@ -1,0 +1,947 @@
+<script>
+/* LifePlanner OS v2 — ClientShared.html
+ * Shared form components (tag picker, category picker, reference URL editor),
+ * record files + links (all record types), Category Manager, Tag Manager,
+ * Archive & deleted, Migration review and Backups. Uses window.LP (Client.html).
+ * textContent-only rendering; success shown only after server confirmation. */
+(function () {
+  'use strict';
+  var LP = window.LP;
+  if (!LP) return;
+  var el = LP.el, icon = LP.icon, $ = LP.$, clear = LP.clear, api = LP.api, toast = LP.toast, uuid = LP.uuid;
+
+  var MAX_BYTES = 10 * 1024 * 1024;
+  var MAX_BATCH = 10;
+  var MAX_PER_RECORD = 30;
+  var EXT_MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  var DOC_TYPES = ['Meeting letter', 'Invitation', 'Agenda', 'Minutes', 'Course material', 'Certificate', 'Receipt', 'Report', 'Link', 'Other'];
+  var RECEIPT_CATS = ['transport', 'hotel', 'meals', 'toll', 'parking', 'other'];
+  var CLAIMS = [['', 'Not recorded'], ['not_applicable', 'Not applicable'], ['pending', 'Pending'], ['submitted', 'Submitted'], ['reimbursed', 'Reimbursed']];
+  var PARENT_LABEL = { task: 'task', activity: 'activity', project: 'project', project_task: 'project task' };
+
+  function ext(name) { var m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
+  function sizeText(b) { if (b === null || b === undefined || b === '') return ''; return b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+  function typeIcon(d) { return d.isLink ? 'link' : d.isImage ? 'image' : d.documentType === 'Receipt' ? 'wallet' : 'file'; }
+  function tagsLib() { return (LP.state.boot && LP.state.boot.tags) || []; }
+  function catsLib() { return (LP.state.boot && LP.state.boot.categories) || []; }
+  function setBootTags(tags) { if (LP.state.boot && Array.isArray(tags)) LP.state.boot.tags = tags; }
+  function setBootCategories(cats) { if (LP.state.boot && Array.isArray(cats)) LP.state.boot.categories = cats.map(function (c) { var x = Object.assign({}, c); delete x.usage; return x; }); }
+  function safeUrl(u) { return /^https?:\/\/[^\s<>"']+$/i.test(String(u || '')) ? String(u) : ''; }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  function field(label, input, hint) {
+    var id = input.id || ('f' + uuid().slice(0, 8));
+    input.id = id;
+    return el('div', { className: 'field' }, [el('label', { 'for': id, text: label }), input, hint ? el('span', { className: 'hint', text: hint }) : null]);
+  }
+  function select(options, value) {
+    var s = el('select');
+    options.forEach(function (o) { var v = Array.isArray(o) ? o[0] : o; var t = Array.isArray(o) ? o[1] : o; s.appendChild(el('option', { value: v, text: t })); });
+    s.value = value || '';
+    return s;
+  }
+  function errorBox() { return el('div', { className: 'banner banner-danger', role: 'alert', hidden: true }, [icon('alert'), el('p')]); }
+  function showErr(box, msg) { box.querySelector('p').textContent = msg || ''; box.hidden = !msg; }
+  function btn(text, cls, ico, attrs) { return el('button', Object.assign({ type: 'button', className: 'btn ' + (cls || 'btn-secondary') }, attrs || {}), [ico ? icon(ico) : null, text]); }
+  /** Run an action with a stable request ID that is renewed only on a definite (non-network) failure. */
+  function runAction(key, fn) {
+    var rid = LP.requestIdFor(key);
+    return fn(rid).then(function (r) { LP.settle(key); return r; }, function (e) {
+      if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') LP.settle(key);
+      throw e;
+    });
+  }
+
+  /* ======================= Tag picker ======================= */
+  function tagPicker(opts) {
+    opts = opts || {};
+    var chosen = (opts.selected || []).slice();
+    var wrap = el('div', { className: 'field tag-picker' });
+    var lid = 'tp' + uuid().slice(0, 8);
+    var input = el('input', { type: 'text', id: lid, placeholder: 'Type to find or create a tag', autocomplete: 'off', maxlength: '40', 'aria-describedby': lid + '-h' });
+    var chips = el('div', { className: 'chip-list' });
+    var sugg = el('div', { className: 'chip-list tag-suggest', role: 'listbox', 'aria-label': 'Tag suggestions' });
+    var msg = el('span', { className: 'hint', id: lid + '-h', text: 'Press Enter to add. Tags are reused — duplicates are prevented.' });
+    var busy = false;
+    function byId(id) { var l = tagsLib(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+    function renderChips() {
+      clear(chips);
+      chosen.forEach(function (id) {
+        var t = byId(id);
+        var rm = el('button', { type: 'button', className: 'chip is-on', 'aria-label': 'Remove tag ' + (t ? t.name : '') }, [icon('tag'), t ? t.name : '(tag)', icon('x')]);
+        rm.addEventListener('click', function () { chosen = chosen.filter(function (x) { return x !== id; }); renderChips(); renderSugg(); });
+        chips.appendChild(rm);
+      });
+    }
+    function norm(s) { return String(s || '').trim().replace(/^#/, '').toLowerCase().replace(/\s+/g, ' '); }
+    function renderSugg() {
+      clear(sugg);
+      var q = norm(input.value);
+      var matches = tagsLib().filter(function (t) {
+        if (t.archived || chosen.indexOf(t.id) !== -1) return false;
+        if (!q) return true;
+        return t.name.toLowerCase().indexOf(q) !== -1 || (t.aliases || []).some(function (a) { return a.toLowerCase().indexOf(q) !== -1; });
+      }).slice(0, q ? 8 : 12);
+      matches.forEach(function (t) {
+        var b = el('button', { type: 'button', className: 'chip', role: 'option' }, [icon('plus'), t.name]);
+        b.addEventListener('click', function () { chosen.push(t.id); input.value = ''; renderChips(); renderSugg(); input.focus(); });
+        sugg.appendChild(b);
+      });
+      var exact = tagsLib().some(function (t) { return !t.archived && t.name.toLowerCase() === q; });
+      if (q && !exact) {
+        var c = el('button', { type: 'button', className: 'chip chip-new' }, [icon('plus'), 'Create "' + input.value.trim().replace(/^#/, '') + '"']);
+        c.addEventListener('click', function () { create(input.value, false); });
+        sugg.appendChild(c);
+      }
+      if (!tagsLib().length && !q) sugg.appendChild(el('span', { className: 'hint', text: 'Your tag library is empty. Type a name to create your first tag.' }));
+    }
+    function create(name, confirmSimilar) {
+      var clean = String(name || '').trim().replace(/^#/, '');
+      if (!clean || busy) return;
+      busy = true; msg.textContent = 'Saving tag…';
+      runAction('tag:create:' + clean.toLowerCase() + (confirmSimilar ? ':c' : ''), function (rid) {
+        return api('createTag', { name: clean, confirmSimilar: !!confirmSimilar }, rid);
+      }).then(function (r) {
+        setBootTags(r.tags);
+        if (r.status === 'similar') {
+          msg.textContent = 'Similar tag exists: ' + r.similar.map(function (t) { return t.name; }).join(', ') + '. Choose it below, or press Create again to make a new one.';
+          clear(sugg);
+          r.similar.forEach(function (t) {
+            var b = el('button', { type: 'button', className: 'chip' }, [icon('check'), 'Use ' + t.name]);
+            b.addEventListener('click', function () { if (chosen.indexOf(t.id) === -1) chosen.push(t.id); input.value = ''; renderChips(); renderSugg(); msg.textContent = ''; });
+            sugg.appendChild(b);
+          });
+          var force = el('button', { type: 'button', className: 'chip chip-new' }, [icon('plus'), 'Create "' + clean + '" anyway']);
+          force.addEventListener('click', function () { create(clean, true); });
+          sugg.appendChild(force);
+          return;
+        }
+        if (r.status === 'archived_match') { msg.textContent = 'A tag with this name is archived. Reactivate it in Tag Manager to use it again.'; return; }
+        if (r.tag && chosen.indexOf(r.tag.id) === -1) chosen.push(r.tag.id);
+        msg.textContent = r.status === 'existing' ? 'Existing tag "' + r.tag.name + '" reused.' : 'Tag "' + r.tag.name + '" created.';
+        input.value = ''; renderChips(); renderSugg();
+      }).catch(function (e) { msg.textContent = e.message || 'Could not create the tag.'; })
+        .then(function () { busy = false; });
+    }
+    input.addEventListener('input', renderSugg);
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        var q = norm(input.value); if (!q) return;
+        var hit = tagsLib().filter(function (t) { return !t.archived && (t.name.toLowerCase() === q || (t.aliases || []).some(function (a) { return a.toLowerCase() === q; })); })[0];
+        if (hit) { if (chosen.indexOf(hit.id) === -1) chosen.push(hit.id); input.value = ''; renderChips(); renderSugg(); }
+        else create(input.value, false);
+      }
+    });
+    wrap.appendChild(el('label', { 'for': lid, text: opts.label || 'Tags' }));
+    wrap.appendChild(chips); wrap.appendChild(input); wrap.appendChild(msg); wrap.appendChild(sugg);
+    renderChips(); renderSugg();
+    return { node: wrap, ids: function () { return chosen.slice(); }, set: function (ids) { chosen = (ids || []).slice(); renderChips(); renderSugg(); } };
+  }
+
+  /* ======================= Category picker ======================= */
+  function categoryPicker(opts) {
+    opts = opts || {};
+    var s = el('select');
+    var current = opts.value || '';
+    function render() {
+      clear(s);
+      if (opts.allowEmpty !== false) s.appendChild(el('option', { value: '', text: opts.emptyText || 'No category' }));
+      catsLib().forEach(function (c) {
+        if (c.archived && c.id !== current) return;
+        s.appendChild(el('option', { value: c.id, text: c.name + (c.archived ? ' (archived)' : '') }));
+      });
+      s.value = current;
+    }
+    render();
+    s.addEventListener('change', function () { current = s.value; });
+    var node = field(opts.label || 'Category', s);
+    return { node: node, select: s, value: function () { return s.value; }, set: function (id) { current = id || ''; render(); } };
+  }
+
+  /* ======================= Reference URL editor (forms) ======================= */
+  function referencesEditor(list, opts) {
+    opts = opts || {};
+    var wrap = el('div', { className: 'field refs-editor' });
+    var rows = el('div', { className: 'refs-rows' });
+    function addRow(r) {
+      var label = el('input', { type: 'text', maxlength: '120', placeholder: 'Label (optional)', 'aria-label': 'Link label', value: (r && r.label) || '' });
+      var url = el('input', { type: 'url', inputmode: 'url', maxlength: '500', placeholder: 'https://…', 'aria-label': 'Web address', value: (r && r.url) || '' });
+      var rm = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Remove this link' }, [icon('x')]);
+      var row = el('div', { className: 'ref-row' }, [label, url, rm]);
+      rm.addEventListener('click', function () { rows.removeChild(row); });
+      rows.appendChild(row);
+      return row;
+    }
+    (list || []).forEach(addRow);
+    var add = btn('Add a web link', 'btn-ghost btn-sm', 'link');
+    add.addEventListener('click', function () { var r = addRow(null); r.querySelector('input[type=url]').focus(); });
+    wrap.appendChild(el('span', { className: 'field-label', text: opts.label || 'Reference links' }));
+    wrap.appendChild(rows); wrap.appendChild(add);
+    wrap.appendChild(el('span', { className: 'hint', text: 'Any https:// link: Google Drive, website, form, meeting link, MyGov… Up to 30.' }));
+    return {
+      node: wrap,
+      value: function () {
+        var out = [];
+        Array.prototype.forEach.call(rows.children, function (row) {
+          var ins = row.querySelectorAll('input');
+          var u = ins[1].value.trim();
+          if (u) out.push({ label: ins[0].value.trim(), url: /^[a-z]+:\/\//i.test(u) ? u : 'https://' + u });
+        });
+        return out;
+      }
+    };
+  }
+
+  /* ======================= Record links (detail drawers) ======================= */
+  function recordLinks(parentType, parentId, refs) {
+    var box = el('section', { className: 'card drawer-section record-links' });
+    var list = el('div', { className: 'doc-list' });
+    var head = el('div', { className: 'section-row' }, [el('h3', { text: 'Reference links' }), el('span', { className: 'muted small' })]);
+    var current = (refs || []).slice();
+    function render() {
+      clear(list);
+      head.lastChild.textContent = current.length ? String(current.length) : '';
+      if (!current.length) list.appendChild(el('p', { className: 'hint', text: 'No links yet.' }));
+      current.forEach(function (r) {
+        var u = safeUrl(r.url);
+        var a = u ? el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', className: 'ref-link' }, [icon('link'), r.label || u]) : el('span', { text: r.label || '(invalid link)' });
+        var rm = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-label': 'Remove link ' + (r.label || '') }, ['Remove']);
+        rm.addEventListener('click', function () {
+          LP.confirm('Remove this link from the ' + PARENT_LABEL[parentType] + '?', { okText: 'Remove', danger: true }).then(function (ok) {
+            if (!ok) return;
+            rm.disabled = true;
+            runAction('ref:rm:' + r.id, function (rid) { return api('removeReference', r.id, rid); })
+              .then(function (l) { current = l; render(); toast('Link removed.'); })
+              .catch(function (e) { rm.disabled = false; toast(e.message || 'Could not remove the link.', true); });
+          });
+        });
+        list.appendChild(el('div', { className: 'doc-row' }, [el('div', { className: 'doc-main' }, [a, u && r.label ? el('div', { className: 'muted small', text: u.replace(/^https?:\/\//, '').slice(0, 60) }) : null]), el('div', { className: 'doc-actions' }, [rm])]));
+      });
+    }
+    var label = el('input', { type: 'text', maxlength: '120', placeholder: 'Label (optional)', 'aria-label': 'Link label' });
+    var url = el('input', { type: 'url', inputmode: 'url', maxlength: '500', placeholder: 'https://…', 'aria-label': 'Web address' });
+    var add = btn('Add link', 'btn-secondary btn-sm', 'plus');
+    var err = errorBox();
+    add.addEventListener('click', function () {
+      showErr(err, '');
+      var u = url.value.trim();
+      if (!u) { showErr(err, 'Enter a web address.'); url.focus(); return; }
+      if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
+      add.disabled = true;
+      runAction('ref:add:' + parentId + ':' + u, function (rid) { return api('addReference', parentType, parentId, { label: label.value.trim(), url: u }, rid); })
+        .then(function (l) { current = l; label.value = ''; url.value = ''; render(); toast('Link saved.'); })
+        .catch(function (e) { showErr(err, e.message || 'Could not save the link.'); })
+        .then(function () { add.disabled = false; });
+    });
+    box.appendChild(head); box.appendChild(list);
+    box.appendChild(el('div', { className: 'ref-row' }, [label, url, add])); box.appendChild(err);
+    render();
+    box.refresh = function () { api('listReferences', parentType, parentId).then(function (l) { current = l; render(); }).catch(function () { /* keep */ }); };
+    return box;
+  }
+
+  /* ======================= Record files (all record types) ======================= */
+  var queue = [];
+  var pumping = false;
+  var fileBoxes = [];
+
+  function receiptSummary(docs) {
+    var r = docs.filter(function (d) { return d.documentType === 'Receipt'; });
+    if (!r.length) return '';
+    var tot = {}, missing = 0;
+    r.forEach(function (d) {
+      if (d.receiptAmountMinor === null || d.receiptAmountMinor === undefined || d.receiptAmountMinor === '') { missing += 1; return; }
+      tot[d.receiptCurrency || 'MYR'] = (tot[d.receiptCurrency || 'MYR'] || 0) + d.receiptAmountMinor;
+    });
+    var parts = Object.keys(tot).sort().map(function (c) { return c + ' ' + (tot[c] / 100).toFixed(c === 'JPY' || c === 'KRW' ? 0 : 2); });
+    return plural(r.length, 'receipt') + (parts.length ? ' · ' + parts.join(' + ') : '') + (missing ? ' · ' + missing + ' without amount' : '');
+  }
+
+  function openDoc(d, b) {
+    var w = window.open('', '_blank'); // synchronous for popup blockers
+    if (b) b.disabled = true;
+    api('getDocumentOpenUrl', d.id).then(function (r) {
+      if (!safeUrl(r.url)) { if (w) w.close(); toast('This link is not a valid web address.', true); return; }
+      if (w) { try { w.opener = null; } catch (e) { /* ignore */ } w.location.href = r.url; } else toast('Allow pop-ups to open files.', true);
+    }).catch(function (e) { if (w) w.close(); toast(e.message || 'Could not open the file.', true); })
+      .then(function () { if (b) b.disabled = false; });
+  }
+
+  function docRow(d, ctx) {
+    var meta = [d.documentType || (d.isLink ? 'Link' : ''), d.documentDate ? LP.fmtDate(d.documentDate) : '', sizeText(d.sizeBytes),
+      d.receiptAmountText ? (d.receiptCurrency + ' ' + d.receiptAmountText) : '', d.claimStatus ? 'claim: ' + d.claimStatus.replace('_', ' ') : '']
+      .filter(Boolean).join(' · ');
+    var tagText = (d.tagIds || []).map(LP.tagName).filter(Boolean).map(function (n) { return '#' + n; }).join(' ');
+    var open = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', 'aria-label': 'Open ' + (d.title || '') }, ['Open']);
+    open.addEventListener('click', function () { openDoc(d, open); });
+    var actions = [open];
+    if (ctx && ctx.editable) {
+      var ed = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-label': 'Edit details of ' + (d.title || '') }, ['Details']);
+      ed.addEventListener('click', function () { openDocEditor(d, ctx); });
+      actions.push(ed);
+    }
+    return el('div', { className: 'doc-row' }, [
+      el('span', { className: 'kpi-icon tone-accent' }, [icon(typeIcon(d))]),
+      el('div', { className: 'doc-main' }, [
+        el('div', { className: 'agenda-title', text: d.title || d.filename || d.url }),
+        meta ? el('div', { className: 'muted small', text: meta }) : null,
+        d.description ? el('div', { className: 'small', text: d.description }) : null,
+        tagText ? el('div', { className: 'small', text: tagText }) : null,
+        ctx && ctx.showLinks && d.links && d.links.length ? el('div', { className: 'muted small', text: 'Linked: ' + d.links.map(function (l) { return l.title || l.type; }).join('; ') }) : null
+      ]),
+      el('div', { className: 'doc-actions' }, actions)
+    ]);
+  }
+
+  function recordFiles(parentType, parentId, opts) {
+    opts = opts || {};
+    var ctx = { type: parentType, id: parentId, docs: [], editable: true, receipt: !!opts.receipt };
+    var count = el('span', { className: 'muted small', text: 'Loading…' });
+    var list = el('div', { className: 'doc-list' });
+    var qbox = el('div', { className: 'doc-list upload-queue' });
+    var fid = 'rf' + uuid().slice(0, 8);
+    var input = el('input', { type: 'file', id: fid, multiple: true, accept: '.pdf,.jpg,.jpeg,.png,.heic,.heif,.docx,.xlsx,application/pdf,image/*', className: 'sr-only' });
+    var cam = el('input', { type: 'file', id: fid + 'c', accept: 'image/*', capture: 'environment', className: 'sr-only' });
+    var linkBtn = btn('Add link as document', 'btn-secondary', 'link');
+    var existBtn = btn('Attach existing', 'btn-secondary', 'file');
+    var box = el('section', { className: 'card drawer-section record-files' }, [
+      el('div', { className: 'section-row' }, [el('h3', { text: 'Files & attachments' }), count]),
+      list, qbox,
+      el('div', { className: 'save-row' }, [
+        el('label', { className: 'btn btn-primary', 'for': fid }, [icon('plus'), 'Add files']),
+        el('label', { className: 'btn btn-secondary', 'for': fid + 'c' }, [icon('image'), 'Take photo'])
+      ]),
+      el('div', { className: 'save-row' }, [linkBtn, existBtn]),
+      el('p', { className: 'hint', text: 'PDF, JPG, PNG, HEIC, DOCX or XLSX, up to 10 MB each and 10 per selection (' + MAX_PER_RECORD + ' per record). Files upload one by one — keep this page open. Everything stays private in your Google Drive.' }),
+      input, cam
+    ]);
+    ctx.box = box; ctx.list = list; ctx.count = count; ctx.qbox = qbox;
+    ctx.render = function () {
+      clear(list);
+      var s = receiptSummary(ctx.docs);
+      count.textContent = plural(ctx.docs.length, 'item') + (s ? ' · ' + s : '');
+      if (!ctx.docs.length) list.appendChild(el('p', { className: 'hint', text: 'No files yet.' }));
+      ctx.docs.forEach(function (d) { list.appendChild(docRow(d, ctx)); });
+      if (opts.onChange) opts.onChange(ctx.docs);
+    };
+    ctx.reload = function () {
+      api('listAttachments', parentType, parentId).then(function (docs) { ctx.docs = docs; ctx.render(); })
+        .catch(function (e) { count.textContent = e.message || 'Could not load files.'; });
+    };
+    input.addEventListener('change', function () { enqueue(Array.prototype.slice.call(input.files), ctx); input.value = ''; });
+    cam.addEventListener('change', function () { enqueue(Array.prototype.slice.call(cam.files), ctx); cam.value = ''; });
+    linkBtn.addEventListener('click', function () { openLinkForm(ctx); });
+    existBtn.addEventListener('click', function () { openAttachExisting(ctx); });
+    fileBoxes = fileBoxes.filter(function (c) { return document.body.contains(c.box); });
+    fileBoxes.push(ctx);
+    ctx.reload();
+    renderQueue();
+    box.reload = ctx.reload;
+    return box;
+  }
+
+  function enqueue(files, ctx) {
+    var room = MAX_PER_RECORD - ctx.docs.length - queue.filter(function (q) { return q.ctx === ctx && q.state !== 'failed'; }).length;
+    if (files.length > MAX_BATCH) { toast('Choose up to ' + MAX_BATCH + ' files at a time.', true); files = files.slice(0, MAX_BATCH); }
+    if (files.length > room) { toast('This record can hold ' + MAX_PER_RECORD + ' files. ' + Math.max(room, 0) + ' more allowed.', true); files = files.slice(0, Math.max(room, 0)); }
+    files.forEach(function (f) {
+      var name = f.name || ('photo-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '') + '.jpg');
+      var item = { file: f, name: name, state: 'queued', error: '', requestId: uuid(), ctx: ctx };
+      if (!EXT_MIME[ext(name)]) { item.state = 'failed'; item.error = 'Type not allowed. Use PDF, JPG, PNG, HEIC, DOCX or XLSX.'; item.fatal = true; }
+      else if (f.size > MAX_BYTES) { item.state = 'failed'; item.error = 'Larger than 10 MB.'; item.fatal = true; }
+      else if (!f.size) { item.state = 'failed'; item.error = 'This file is empty.'; item.fatal = true; }
+      queue.push(item);
+    });
+    renderQueue();
+    pump();
+  }
+  function readBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { var s = String(r.result); resolve(s.slice(s.indexOf(',') + 1)); };
+      r.onerror = function () { reject({ code: 'READ', message: 'Could not read this file. Please choose it again.' }); };
+      r.readAsDataURL(file);
+    });
+  }
+  function pump() {
+    if (pumping) return;
+    var next = queue.filter(function (q) { return q.state === 'queued'; })[0];
+    if (!next) return;
+    pumping = true; next.state = 'uploading'; renderQueue();
+    readBase64(next.file).then(function (b64) {
+      var mime = (next.file.type || EXT_MIME[ext(next.name)] || '').toLowerCase();
+      var meta = { filename: next.name, mimeType: mime, size: next.file.size, linkType: next.ctx.type, linkId: next.ctx.id };
+      if (next.ctx.receipt) meta.documentType = 'Receipt';
+      return api('uploadDocument', meta, b64, next.requestId);
+    }).then(function (res) {
+      next.state = 'done';
+      if (res.attachments) { next.ctx.docs = res.attachments; next.ctx.render(); }
+    }).catch(function (e) {
+      next.state = 'failed'; next.error = e.message || 'Upload failed.';
+      next.fatal = e.code === 'VALIDATION' && !e.retryable;
+      if (next.fatal) next.requestId = uuid();
+    }).then(function () {
+      pumping = false;
+      var left = queue.filter(function (q) { return q.state === 'queued'; }).length;
+      if (!left) {
+        var done = queue.filter(function (q) { return q.state === 'done'; }).length;
+        var failed = queue.filter(function (q) { return q.state === 'failed'; }).length;
+        if (done || failed) toast(done + ' uploaded' + (failed ? ', ' + failed + ' need attention' : '') + '.', !!failed);
+        queue = queue.filter(function (q) { return q.state !== 'done'; });
+      }
+      renderQueue();
+      pump();
+    });
+  }
+  function renderQueue() {
+    fileBoxes.forEach(function (ctx) {
+      clear(ctx.qbox);
+      queue.filter(function (q) { return q.ctx === ctx; }).forEach(function (q) {
+        var label = { queued: 'Waiting…', uploading: 'Uploading…', done: 'Uploaded', failed: q.error }[q.state];
+        var actions = [];
+        if (q.state === 'failed' && !q.fatal) {
+          var retry = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, ['Retry']);
+          retry.addEventListener('click', function () { q.state = 'queued'; q.error = ''; renderQueue(); pump(); });
+          actions.push(retry);
+        }
+        if (q.state === 'queued' || q.state === 'failed') {
+          var rm = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, [q.state === 'queued' ? 'Cancel' : 'Remove']);
+          rm.addEventListener('click', function () { queue = queue.filter(function (x) { return x !== q; }); renderQueue(); });
+          actions.push(rm);
+        }
+        ctx.qbox.appendChild(el('div', { className: 'doc-row queue-' + q.state, role: 'status' }, [
+          q.state === 'uploading' ? el('span', { className: 'spinner spinner-sm', 'aria-hidden': 'true' }) : el('span', { className: 'kpi-icon ' + (q.state === 'failed' ? 'tone-danger' : 'tone-lavender') }, [icon(q.state === 'failed' ? 'alert' : 'clock')]),
+          el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: q.name }), el('div', { className: 'muted small', text: label + ' · ' + sizeText(q.file.size) })]),
+          el('div', { className: 'doc-actions' }, actions)
+        ]));
+      });
+    });
+  }
+
+  function openLinkForm(ctx) {
+    var d = LP.drawer('link-drawer', 'Add a link as a document');
+    clear(d.body);
+    var url = el('input', { type: 'url', inputmode: 'url', placeholder: 'https://…', maxlength: '500', autocomplete: 'off' });
+    var title = el('input', { type: 'text', maxlength: '200', placeholder: 'e.g. Registration form' });
+    var type = select(DOC_TYPES, 'Link');
+    var err = errorBox();
+    var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save link']);
+    var form = el('form', { className: 'entry-form', novalidate: true }, [field('Web address', url, 'Any web link: Google Drive, website, form, meeting…'), field('Title (optional)', title), field('Type', type), err, save]);
+    var rid = uuid();
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); showErr(err, '');
+      var u = url.value.trim();
+      if (u && !/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
+      var payload = { url: u, documentType: type.value, linkType: ctx.type, linkId: ctx.id };
+      if (title.value.trim()) payload.title = title.value.trim();
+      save.disabled = true;
+      api('addLinkDocument', payload, rid).then(function (res) {
+        toast('Link saved.'); d.close();
+        if (res.attachments) { ctx.docs = res.attachments; ctx.render(); }
+      }).catch(function (e) { if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') rid = uuid(); showErr(err, e.message || 'Could not save the link.'); })
+        .then(function () { save.disabled = false; });
+    });
+    d.body.appendChild(form);
+    d.open();
+  }
+
+  function openAttachExisting(ctx) {
+    var d = LP.drawer('attach-drawer', 'Attach an existing document');
+    clear(d.body);
+    var q = el('input', { type: 'search', placeholder: 'Search title, file name, reference…', autocomplete: 'off', 'aria-label': 'Search documents' });
+    var list = el('div', { className: 'doc-list' });
+    var timer = null, seq = 0;
+    function run() {
+      var my = ++seq;
+      api('searchDocuments', { search: q.value.trim() }).then(function (rows) {
+        if (my !== seq) return;
+        clear(list);
+        var have = {};
+        ctx.docs.forEach(function (x) { have[x.id] = true; });
+        rows.filter(function (x) { return !have[x.id]; }).forEach(function (doc) {
+          var b = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, ['Attach']);
+          b.addEventListener('click', function () {
+            b.disabled = true;
+            runAction('link:' + doc.id + ':' + ctx.id, function (rid) { return api('linkDocument', doc.id, ctx.type, ctx.id, rid); }).then(function (r) {
+              ctx.docs = r.attachments; ctx.render(); toast('Attached (no copy made).'); d.close();
+            }).catch(function (e) { toast(e.message || 'Could not attach.', true); b.disabled = false; });
+          });
+          var row = docRow(doc, { showLinks: true });
+          row.querySelector('.doc-actions').appendChild(b);
+          list.appendChild(row);
+        });
+        if (!list.childNodes.length) list.appendChild(el('p', { className: 'hint', text: 'No other documents found.' }));
+      }).catch(function (e) { clear(list); list.appendChild(el('p', { className: 'hint', text: e.message || 'Could not search.' })); });
+    }
+    q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(run, 300); });
+    d.body.appendChild(q); d.body.appendChild(list);
+    d.open();
+    run();
+  }
+
+  function openDocEditor(doc, ctx) {
+    var d = LP.drawer('doc-drawer', 'Document details');
+    clear(d.body);
+    var title = el('input', { type: 'text', maxlength: '200', value: doc.title || '' });
+    var type = select([['', 'Choose type']].concat(DOC_TYPES.map(function (t) { return [t, t]; })), doc.documentType || '');
+    var date = el('input', { type: 'date', value: doc.documentDate || '' });
+    var ref = el('input', { type: 'text', maxlength: '100', value: doc.referenceNo || '' });
+    var sender = el('input', { type: 'text', maxlength: '200', value: doc.sender || '' });
+    var desc = el('textarea', { maxlength: '1000', rows: '2' }); desc.value = doc.description || '';
+    var notes = el('textarea', { maxlength: '5000', rows: '3' }); notes.value = doc.notes || '';
+    var tags = tagPicker({ selected: doc.tagIds || [] });
+    var amount = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'e.g. 23.40', value: doc.receiptAmountText ? doc.receiptAmountText.replace(/,/g, '') : '' });
+    var currency = el('input', { type: 'text', maxlength: '3', value: doc.receiptCurrency || 'MYR', autocapitalize: 'characters' });
+    var vendor = el('input', { type: 'text', maxlength: '200', value: doc.receiptVendor || '' });
+    var rcat = select([['', 'Choose']].concat(RECEIPT_CATS.map(function (c) { return [c, c.charAt(0).toUpperCase() + c.slice(1)]; })), doc.receiptCategory || '');
+    var claim = select(CLAIMS, doc.claimStatus || '');
+    var receiptBox = el('div', { className: 'repeat-box' }, [
+      el('div', { className: 'field-label', text: 'Receipt (optional)' }),
+      el('div', { className: 'field-row' }, [field('Amount', amount, 'Leave blank if unknown'), field('Currency', currency)]),
+      el('div', { className: 'field-row' }, [field('Vendor', vendor), field('Category', rcat)]),
+      field('Claim status', claim, 'Recorded by you — uploading never marks a claim as submitted or paid.')
+    ]);
+    var syncReceipt = function () { receiptBox.hidden = type.value !== 'Receipt'; };
+    type.addEventListener('change', syncReceipt); syncReceipt();
+    var err = errorBox();
+    var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save details']);
+    var actions = el('div', { className: 'save-row' });
+    var unlink = btn('Remove from this ' + PARENT_LABEL[ctx.type], 'btn-secondary');
+    unlink.addEventListener('click', function () {
+      LP.confirm('Remove this file from the ' + PARENT_LABEL[ctx.type] + '? The file itself is kept in your Drive and stays linked anywhere else.', { okText: 'Remove' }).then(function (ok) {
+        if (!ok) return;
+        runAction('unlink:' + doc.id + ':' + ctx.id, function (rid) { return api('unlinkDocument', doc.id, ctx.type, ctx.id, rid); }).then(function (r) {
+          ctx.docs = r.attachments; ctx.render(); toast('Removed from this ' + PARENT_LABEL[ctx.type] + '.'); d.close();
+        }).catch(function (e) { showErr(err, e.message); });
+      });
+    });
+    actions.appendChild(unlink);
+    var arch = btn(doc.archived ? 'Restore document' : 'Archive document', 'btn-secondary');
+    arch.addEventListener('click', function () {
+      var go = doc.archived ? Promise.resolve(true) : LP.confirm('Archive this document? It is hidden from lists but kept in your Drive and Sheet.', { okText: 'Archive' });
+      go.then(function (ok) {
+        if (!ok) return;
+        runAction('docarch:' + doc.id + ':' + doc.version, function (rid) { return api(doc.archived ? 'restoreDocument' : 'archiveDocument', doc.id, doc.version, rid); }).then(function () {
+          toast(doc.archived ? 'Restored.' : 'Archived.'); d.close(); ctx.reload();
+        }).catch(function (e) { showErr(err, e.message); });
+      });
+    });
+    actions.appendChild(arch);
+    var linkedText = doc.links && doc.links.length ? 'Linked to: ' + doc.links.map(function (l) { return l.title || l.type; }).join('; ') : '';
+    var form = el('form', { className: 'entry-form', novalidate: true }, [
+      field('Title', title), el('div', { className: 'field-row' }, [field('Type', type), field('Document date', date)]),
+      el('div', { className: 'field-row' }, [field('Reference no.', ref), field('Sender / organisation', sender)]),
+      field('Description', desc), tags.node, receiptBox, field('Notes', notes),
+      linkedText ? el('p', { className: 'muted small', text: linkedText }) : null, err, save, actions
+    ]);
+    var rid = uuid();
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); showErr(err, '');
+      var payload = { title: title.value.trim(), documentType: type.value, documentDate: date.value, referenceNo: ref.value.trim(),
+        sender: sender.value.trim(), description: desc.value, notes: notes.value, tagIds: tags.ids() };
+      if (type.value === 'Receipt') {
+        payload.receiptAmount = amount.value.trim(); payload.receiptCurrency = currency.value.trim().toUpperCase() || 'MYR';
+        payload.receiptVendor = vendor.value.trim(); payload.receiptCategory = rcat.value; payload.claimStatus = claim.value;
+      }
+      save.disabled = true;
+      api('updateDocument', doc.id, payload, doc.version, rid).then(function () {
+        toast('Details saved.'); d.close(); ctx.reload();
+      }).catch(function (e) { if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') rid = uuid(); showErr(err, e.message || 'Could not save.'); })
+        .then(function () { save.disabled = false; });
+    });
+    d.body.appendChild(form);
+    d.open();
+  }
+
+  /* ======================= Category Manager ======================= */
+  var ICONS = ['users', 'mic', 'presentation', 'stethoscope', 'book', 'monitor', 'cap', 'building', 'utensils', 'clipcheck', 'cliplist', 'hospital', 'palm', 'chef', 'tag', 'folder', 'calendar', 'star', 'sparkle'];
+  function openCategoryManager() {
+    var d = LP.drawer('cat-drawer', 'Category Manager');
+    var cats = [];
+    var showArchived = false;
+    function load() {
+      clear(d.body);
+      d.body.appendChild(el('p', { className: 'muted', text: 'Loading categories…' }));
+      api('listCategories', { includeArchived: true, withUsage: true }).then(function (l) { cats = l; setBootCategories(l); render(); })
+        .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not load categories.' })); });
+    }
+    function after(r, message) { cats = r.categories; setBootCategories(r.categories); render(); if (message) toast(message); refreshModule(); }
+    function render() {
+      clear(d.body);
+      // create form
+      var name = el('input', { type: 'text', maxlength: '40', placeholder: 'New category name' });
+      var color = el('input', { type: 'color', value: '#597DBA', 'aria-label': 'Colour' });
+      var add = el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, [icon('plus'), 'Add']);
+      var err = errorBox();
+      var form = el('form', { className: 'cat-create', novalidate: true }, [el('div', { className: 'ref-row' }, [name, color, add]), err]);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault(); showErr(err, '');
+        var n = name.value.trim(); if (!n) { showErr(err, 'Enter a name.'); return; }
+        add.disabled = true;
+        runAction('cat:create:' + n.toLowerCase(), function (rid) { return api('createCategory', { name: n, color: color.value.toUpperCase(), icon: 'tag' }, rid); }).then(function (r) {
+          if (r.status === 'existing') showErr(err, 'A category with this name already exists.');
+          else if (r.status === 'archived_match') showErr(err, 'This category is archived. Show archived and reactivate it.');
+          else { name.value = ''; }
+          after(r, r.status === 'created' ? 'Category added.' : '');
+        }).catch(function (e) { showErr(err, e.message || 'Could not add the category.'); }).then(function () { add.disabled = false; });
+      });
+      d.body.appendChild(form);
+      var toggle = el('label', { className: 'check-row' }, [el('input', { type: 'checkbox' }), el('span', { text: 'Show archived and merged' })]);
+      toggle.firstChild.checked = showArchived;
+      toggle.firstChild.addEventListener('change', function () { showArchived = toggle.firstChild.checked; render(); });
+      d.body.appendChild(toggle);
+      var active = cats.filter(function (c) { return !c.archived; });
+      var list = el('div', { className: 'manager-list' });
+      cats.filter(function (c) { return showArchived || !c.archived; }).forEach(function (c) {
+        var idx = active.indexOf(c);
+        var dot = el('span', { className: 'cat-dot' }); dot.style.background = c.color;
+        var u = typeof c.usage === 'number' ? c.usage : 0;
+        var up = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Move ' + c.name + ' up', disabled: c.archived || idx <= 0 }, [icon('arrow', 'rot-up')]);
+        var down = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Move ' + c.name + ' down', disabled: c.archived || idx === -1 || idx >= active.length - 1 }, [icon('arrow', 'rot-down')]);
+        up.addEventListener('click', function () { move(idx, -1); });
+        down.addEventListener('click', function () { move(idx, 1); });
+        var edit = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Edit']);
+        edit.addEventListener('click', function () { editCategory(c); });
+        list.appendChild(el('div', { className: 'manager-row' + (c.archived ? ' is-archived' : '') }, [
+          dot, icon(c.icon || 'tag'),
+          el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: c.name + (c.archived ? ' (archived)' : '') }),
+            el('div', { className: 'muted small', text: typeof c.usage === 'number' ? plural(u, 'record') : '' })]),
+          el('div', { className: 'doc-actions' }, [up, down, edit])
+        ]));
+      });
+      d.body.appendChild(list);
+      d.body.appendChild(el('p', { className: 'hint', text: 'Renaming or recolouring updates every record because records store the category ID. Archiving hides a category from new entries but keeps history. Merging moves all records to another category.' }));
+    }
+    function move(idx, delta) {
+      var active = cats.filter(function (c) { return !c.archived; }).map(function (c) { return c.id; });
+      var j = idx + delta; if (j < 0 || j >= active.length) return;
+      var t = active[idx]; active[idx] = active[j]; active[j] = t;
+      runAction('cat:order:' + active.join(','), function (rid) { return api('reorderCategories', active, rid); })
+        .then(function (r) { after(r); }).catch(function (e) { toast(e.message || 'Could not reorder.', true); });
+    }
+    function editCategory(c) {
+      var e = LP.drawer('cat-edit-drawer', 'Edit category');
+      clear(e.body);
+      var name = el('input', { type: 'text', maxlength: '40', value: c.name });
+      var color = el('input', { type: 'color', value: /^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : '#597DBA' });
+      var iconSel = select(ICONS.map(function (i) { return [i, i]; }), c.icon || 'tag');
+      var err = errorBox();
+      var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save']);
+      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), el('div', { className: 'field-row' }, [field('Colour', color), field('Icon', iconSel)]), err, save]);
+      var rid = uuid();
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault(); showErr(err, '');
+        save.disabled = true;
+        api('updateCategory', c.id, { name: name.value.trim(), color: color.value.toUpperCase(), icon: iconSel.value }, c.version, rid).then(function (r) {
+          e.close(); after(r, 'Category saved.');
+        }).catch(function (x) { if (x.code !== 'NETWORK' && x.code !== 'TIMEOUT') rid = uuid(); showErr(err, x.message || 'Could not save.'); })
+          .then(function () { save.disabled = false; });
+      });
+      e.body.appendChild(form);
+      var lifecycle = el('section', { className: 'card drawer-section' }, [el('h3', { text: c.archived ? 'Reactivate' : 'Archive or merge' })]);
+      var arch = btn(c.archived ? 'Reactivate category' : 'Archive category', 'btn-secondary', 'archive');
+      arch.addEventListener('click', function () {
+        var go = c.archived ? Promise.resolve(true) : LP.confirm('Archive "' + c.name + '"? Existing records keep it; it is hidden from new entries.', { okText: 'Archive' });
+        go.then(function (ok) {
+          if (!ok) return;
+          runAction('cat:arch:' + c.id + ':' + c.version, function (rid2) { return api(c.archived ? 'reactivateCategory' : 'archiveCategory', c.id, c.version, rid2); })
+            .then(function (r) { e.close(); after(r, c.archived ? 'Category reactivated.' : 'Category archived.'); })
+            .catch(function (x) { showErr(err, x.message); });
+        });
+      });
+      lifecycle.appendChild(arch);
+      if (!c.archived) {
+        var target = select([['', 'Merge into…']].concat(cats.filter(function (o) { return !o.archived && o.id !== c.id; }).map(function (o) { return [o.id, o.name]; })), '');
+        var merge = btn('Merge', 'btn-danger btn-sm');
+        merge.addEventListener('click', function () {
+          if (!target.value) { showErr(err, 'Choose the category to merge into.'); return; }
+          var tname = target.options[target.selectedIndex].text;
+          LP.confirm('Move every task, activity and project from "' + c.name + '" to "' + tname + '"? "' + c.name + '" will be archived. This cannot be undone automatically.', { okText: 'Merge', danger: true }).then(function (ok) {
+            if (!ok) return;
+            runAction('cat:merge:' + c.id + ':' + target.value, function (rid3) { return api('mergeCategories', c.id, target.value, rid3); })
+              .then(function (r) { e.close(); after(r, plural(r.moved || 0, 'record') + ' moved to ' + tname + '.'); })
+              .catch(function (x) { showErr(err, x.message); });
+          });
+        });
+        lifecycle.appendChild(el('div', { className: 'ref-row' }, [target, merge]));
+      }
+      e.body.appendChild(lifecycle);
+      e.open();
+    }
+    d.open();
+    load();
+  }
+
+  /* ======================= Tag Manager ======================= */
+  function openTagManager() {
+    var d = LP.drawer('tag-drawer', 'Tag Manager');
+    var tags = [];
+    var filter = '';
+    function load() {
+      clear(d.body);
+      d.body.appendChild(el('p', { className: 'muted', text: 'Loading tags…' }));
+      api('listTags', { includeArchived: true, withUsage: true }).then(function (l) { tags = l; render(); })
+        .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not load tags.' })); });
+    }
+    function refreshLib(r) {
+      if (r && r.tags) setBootTags(r.tags);
+      api('listTags', { includeArchived: true, withUsage: true }).then(function (l) { tags = l; render(); }).catch(function () { /* keep */ });
+      refreshModule();
+    }
+    function usageText(t) {
+      var u = t.usage || {};
+      var parts = [['tasks', 'task'], ['activities', 'activity'], ['projects', 'project'], ['projectTasks', 'project task'], ['documents', 'document']]
+        .filter(function (p) { return u[p[0]]; }).map(function (p) { return plural(u[p[0]], p[1]).replace('activitys', 'activities'); });
+      return parts.length ? parts.join(' · ') : 'Not used yet';
+    }
+    function render() {
+      clear(d.body);
+      var name = el('input', { type: 'text', maxlength: '40', placeholder: 'New tag name' });
+      var add = el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, [icon('plus'), 'Add']);
+      var err = errorBox();
+      var form = el('form', { novalidate: true }, [el('div', { className: 'ref-row' }, [name, add]), err]);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault(); showErr(err, '');
+        var n = name.value.trim().replace(/^#/, ''); if (!n) { showErr(err, 'Enter a tag name.'); return; }
+        add.disabled = true;
+        runAction('tag:create:' + n.toLowerCase(), function (rid) { return api('createTag', { name: n }, rid); }).then(function (r) {
+          if (r.status === 'existing') showErr(err, 'Tag "' + r.tag.name + '" already exists.');
+          else if (r.status === 'archived_match') showErr(err, 'This tag is archived — reactivate it below.');
+          else if (r.status === 'similar') showErr(err, 'Similar tag exists: ' + r.similar.map(function (t) { return t.name; }).join(', ') + '. Use it, or merge later.');
+          else { name.value = ''; toast('Tag created.'); }
+          refreshLib(r);
+        }).catch(function (e) { showErr(err, e.message || 'Could not create.'); }).then(function () { add.disabled = false; });
+      });
+      d.body.appendChild(form);
+      var search = el('input', { type: 'search', placeholder: 'Filter tags', 'aria-label': 'Filter tags', value: filter });
+      search.addEventListener('input', function () { filter = search.value; renderList(); });
+      d.body.appendChild(search);
+      var list = el('div', { className: 'manager-list' });
+      d.body.appendChild(list);
+      function renderList() {
+        clear(list);
+        var q = filter.trim().toLowerCase();
+        var shown = tags.filter(function (t) { return !q || t.name.toLowerCase().indexOf(q) !== -1 || (t.aliases || []).join(' ').toLowerCase().indexOf(q) !== -1; });
+        if (!tags.length) list.appendChild(el('p', { className: 'hint', text: 'Your tag library is empty. Tags you create in any form appear here.' }));
+        shown.forEach(function (t) {
+          var edit = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Edit']);
+          edit.addEventListener('click', function () { editTag(t); });
+          list.appendChild(el('div', { className: 'manager-row' + (t.archived ? ' is-archived' : '') }, [icon('tag'),
+            el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: t.name + (t.archived ? ' (archived)' : '') }),
+              el('div', { className: 'muted small', text: usageText(t) + ((t.aliases || []).length ? ' · also: ' + t.aliases.join(', ') : '') })]),
+            el('div', { className: 'doc-actions' }, [edit])]));
+        });
+      }
+      renderList();
+      d.body.appendChild(el('p', { className: 'hint', text: 'Renaming keeps the old name as an alias so search still finds it. Archiving keeps history. Merging moves every use to another tag.' }));
+    }
+    function editTag(t) {
+      var e = LP.drawer('tag-edit-drawer', 'Edit tag');
+      clear(e.body);
+      var name = el('input', { type: 'text', maxlength: '40', value: t.name });
+      var desc = el('input', { type: 'text', maxlength: '200', value: t.description || '' });
+      var err = errorBox();
+      var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save']);
+      var rid = uuid();
+      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), field('Description', desc), err, save]);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault(); showErr(err, ''); save.disabled = true;
+        api('updateTag', t.id, { name: name.value.trim(), description: desc.value.trim() }, t.version, rid).then(function (r) { e.close(); toast('Tag saved.'); refreshLib(r); })
+          .catch(function (x) { if (x.code !== 'NETWORK' && x.code !== 'TIMEOUT') rid = uuid(); showErr(err, x.message || 'Could not save.'); })
+          .then(function () { save.disabled = false; });
+      });
+      e.body.appendChild(form);
+      var sec = el('section', { className: 'card drawer-section' }, [el('h3', { text: t.archived ? 'Reactivate' : 'Archive or merge' })]);
+      var arch = btn(t.archived ? 'Reactivate tag' : 'Archive tag', 'btn-secondary', 'archive');
+      arch.addEventListener('click', function () {
+        runAction('tag:arch:' + t.id + ':' + t.version, function (r2) { return api(t.archived ? 'reactivateTag' : 'archiveTag', t.id, t.version, r2); })
+          .then(function (r) { e.close(); toast(t.archived ? 'Tag reactivated.' : 'Tag archived.'); refreshLib(r); })
+          .catch(function (x) { showErr(err, x.message); });
+      });
+      sec.appendChild(arch);
+      if (!t.archived) {
+        var target = select([['', 'Merge into…']].concat(tags.filter(function (o) { return !o.archived && o.id !== t.id; }).map(function (o) { return [o.id, o.name]; })), '');
+        var merge = btn('Merge', 'btn-danger btn-sm');
+        merge.addEventListener('click', function () {
+          if (!target.value) { showErr(err, 'Choose the tag to merge into.'); return; }
+          var tname = target.options[target.selectedIndex].text;
+          LP.confirm('Replace "' + t.name + '" with "' + tname + '" on every record? "' + t.name + '" becomes an alias of "' + tname + '".', { okText: 'Merge', danger: true }).then(function (ok) {
+            if (!ok) return;
+            runAction('tag:merge:' + t.id + ':' + target.value, function (r3) { return api('mergeTags', t.id, target.value, r3); })
+              .then(function (r) { e.close(); toast('Tags merged.'); refreshLib(r); })
+              .catch(function (x) { showErr(err, x.message); });
+          });
+        });
+        sec.appendChild(el('div', { className: 'ref-row' }, [target, merge]));
+      }
+      e.body.appendChild(sec);
+      e.open();
+    }
+    d.open();
+    load();
+  }
+
+  /* ======================= Archive & deleted ======================= */
+  function openArchive() {
+    var d = LP.drawer('archive-drawer', 'Archive & deleted');
+    var kind = 'tasks';
+    function load() {
+      clear(d.body);
+      var tabs = el('div', { className: 'radio-row', role: 'tablist' });
+      [['tasks', 'My Tasks'], ['activities', 'Activities'], ['projects', 'Projects']].forEach(function (k) {
+        var b = el('button', { type: 'button', className: 'chip' + (kind === k[0] ? ' is-on' : ''), role: 'tab', 'aria-selected': kind === k[0] ? 'true' : 'false' }, [k[1]]);
+        b.addEventListener('click', function () { kind = k[0]; load(); });
+        tabs.appendChild(b);
+      });
+      d.body.appendChild(tabs);
+      var list = el('div', { className: 'manager-list' }, [el('p', { className: 'muted', text: 'Loading…' })]);
+      d.body.appendChild(list);
+      d.body.appendChild(el('p', { className: 'hint', text: 'Archived and deleted records are kept until you remove them permanently. Files always stay in your Google Drive.' }));
+      fetchItems().then(function (items) {
+        clear(list);
+        if (!items.length) { list.appendChild(el('p', { className: 'hint', text: 'Nothing archived or deleted.' })); return; }
+        items.forEach(function (it) { list.appendChild(row(it)); });
+      }).catch(function (e) { clear(list); list.appendChild(el('p', { className: 'hint', text: e.code === 'UPDATE' ? 'Not available in this version.' : (e.message || 'Could not load.') })); });
+    }
+    function fetchItems() {
+      if (kind === 'tasks') return api('listArchivedTasks', {}).then(function (r) { return r.items.map(function (t) { return { id: t.id, title: t.title, date: t.dueDate, deleted: t.deleted, version: t.version }; }); });
+      if (kind === 'activities') return Promise.all([api('listActivities', { state: 'archived', pageSize: 200 }), api('listActivities', { state: 'deleted', pageSize: 200 })])
+        .then(function (rs) { return rs[0].items.concat(rs[1].items).map(function (a) { return { id: a.id, title: a.title, date: a.startDate, deleted: a.deleted, version: a.version }; }); });
+      return Promise.all([api('listProjects', { state: 'archived' }), api('listProjects', { state: 'deleted' })])
+        .then(function (rs) { return [].concat(rs[0].items || rs[0], rs[1].items || rs[1]).map(function (p) { return { id: p.id, title: p.name, date: p.startDate, deleted: p.deleted, version: p.version }; }); });
+    }
+    var M = {
+      tasks: { restore: 'restoreTask', undelete: 'undeleteTask', purge: 'deleteTaskPermanently' },
+      activities: { restore: 'restoreActivity', undelete: 'undeleteActivity', purge: 'deleteActivityPermanently' },
+      projects: { restore: 'restoreProject', undelete: 'undeleteProject', purge: 'deleteProjectPermanently' }
+    };
+    function row(it) {
+      var m = M[kind];
+      var restore = btn(it.deleted ? 'Undelete' : 'Restore', 'btn-secondary btn-sm');
+      restore.addEventListener('click', function () {
+        restore.disabled = true;
+        runAction(kind + ':restore:' + it.id + ':' + it.version, function (rid) { return api(it.deleted ? m.undelete : m.restore, it.id, it.version, rid); })
+          .then(function () { toast('Restored.'); load(); refreshModule(); })
+          .catch(function (e) { restore.disabled = false; toast(e.message || 'Could not restore.', true); });
+      });
+      var purge = btn('Delete permanently', 'btn-ghost btn-sm');
+      purge.addEventListener('click', function () {
+        LP.confirm('Permanently delete "' + it.title + '"? This removes the row from your Sheet and cannot be undone. Attached files stay in your Drive.', { okText: 'Delete permanently', danger: true }).then(function (ok) {
+          if (!ok) return;
+          purge.disabled = true;
+          runAction(kind + ':purge:' + it.id, function (rid) { return api(m.purge, it.id, it.version, rid); })
+            .then(function () { toast('Permanently deleted.'); load(); })
+            .catch(function (e) { purge.disabled = false; toast(e.message || 'Could not delete.', true); });
+        });
+      });
+      return el('div', { className: 'manager-row' }, [icon(it.deleted ? 'trash' : 'archive'),
+        el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: it.title }), el('div', { className: 'muted small', text: (it.deleted ? 'Deleted' : 'Archived') + (it.date ? ' · ' + LP.fmtDate(it.date) : '') })]),
+        el('div', { className: 'doc-actions' }, [restore, purge])]);
+    }
+    d.open();
+    load();
+  }
+
+  /* ======================= Migration review (v1 → v2) ======================= */
+  function openMigrationReview() {
+    var d = LP.drawer('migration-drawer', 'Review records from the previous version');
+    clear(d.body);
+    d.body.appendChild(el('p', { className: 'muted', text: 'Loading…' }));
+    d.open();
+    api('getMigrationReview').then(function (r) {
+      clear(d.body);
+      if (!r.items.length) { d.body.appendChild(el('p', { className: 'hint', text: 'Nothing to review. All records are already in My Tasks or Activities.' })); return; }
+      d.body.appendChild(el('div', { className: 'banner banner-info' }, [icon('info'), el('p', { text: 'Choose where each record belongs. A backup copy of your workbook is saved before anything moves. Record IDs, files, tags and links are kept. Nothing is deleted.' })]));
+      var choices = {};
+      var list = el('div', { className: 'manager-list' });
+      r.items.forEach(function (it) {
+        choices[it.id] = it.proposed;
+        var name = 'mig-' + it.id;
+        var opt = function (v, label) {
+          var i = el('input', { type: 'radio', name: name, value: v }); i.checked = it.proposed === v;
+          i.addEventListener('change', function () { choices[it.id] = v; });
+          return el('label', { className: 'radio-pill' }, [i, el('span', { text: label })]);
+        };
+        var meta = [it.date ? LP.fmtDate(it.date) : 'No date', it.category, it.venue, it.attachments ? plural(it.attachments, 'file') : '', it.link ? 'has link' : '', it.tags ? plural(it.tags, 'tag') : '', 'was: ' + (it.legacyType || 'task')].filter(Boolean).join(' · ');
+        list.appendChild(el('div', { className: 'manager-row mig-row' }, [
+          el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: it.title }), el('div', { className: 'muted small', text: meta })]),
+          el('div', { className: 'radio-row', role: 'radiogroup', 'aria-label': 'Destination for ' + it.title }, [opt('task', 'My Task'), opt('activity', 'Activity')])
+        ]));
+      });
+      d.body.appendChild(list);
+      var err = errorBox();
+      var apply = btn('Back up and apply ' + plural(r.items.length, 'decision'), 'btn-primary', 'check');
+      apply.addEventListener('click', function () {
+        LP.confirm('Save a backup, then move ' + plural(r.items.length, 'record') + ' as chosen? You can re-run this review any time; already-moved records are skipped.', { okText: 'Back up and apply' }).then(function (ok) {
+          if (!ok) return;
+          apply.disabled = true; showErr(err, '');
+          var decisions = r.items.map(function (it) { return { id: it.id, module: choices[it.id] }; });
+          runAction('migrate:' + JSON.stringify(decisions), function (rid) { return api('applyMigration', decisions, rid); }).then(function (res) {
+            toast('Done: ' + plural(res.counts.activities, 'activity').replace('activitys', 'activities') + ', ' + plural(res.counts.tasks, 'task') + '. Backup saved.');
+            d.close();
+            LP.reloadBoot().then(refreshModule);
+          }).catch(function (e) { showErr(err, e.message || 'Migration failed. Nothing was half-applied; you can retry.'); apply.disabled = false; });
+        });
+      });
+      d.body.appendChild(err);
+      d.body.appendChild(el('div', { className: 'save-row' }, [apply]));
+    }).catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'hint', text: e.message || 'Could not load the review.' })); });
+  }
+
+  /* ======================= Backups (Settings) ======================= */
+  function showBackups(list) {
+    var box = $('#s-backup-list');
+    if (!box) return;
+    clear(box);
+    if (!list.length) { box.appendChild(el('span', { text: 'No backups yet. Saves a dated copy of your workbook in your private Backups folder.' })); return; }
+    box.appendChild(el('span', { text: 'Recent backups (newest first):' }));
+    var ul = el('ul', { className: 'plain-list' });
+    list.slice(0, 5).forEach(function (b) {
+      var u = safeUrl(b.url);
+      ul.appendChild(el('li', null, [u ? el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: b.name }) : el('span', { text: b.name })]));
+    });
+    box.appendChild(ul);
+  }
+  function renderBackups() { api('listBackups').then(showBackups).catch(function () { /* optional */ }); }
+  function bindBackups() {
+    var bk = $('#s-backup-now');
+    if (!bk) return;
+    bk.addEventListener('click', function () {
+      bk.disabled = true;
+      runAction('backup:now', function (rid) { return api('createBackup', rid); })
+        .then(function (r) { toast('Backup saved: ' + r.name); showBackups(r.backups); })
+        .catch(function (e) { toast(e.message || 'Backup failed.', true); })
+        .then(function () { bk.disabled = false; });
+    });
+    var mig = $('#s-migration-open');
+    if (mig) mig.addEventListener('click', openMigrationReview);
+  }
+
+  function refreshModule() {
+    var mod = LP.state.modules[LP.state.view];
+    if (mod && mod.show) { try { mod.show(); } catch (e) { /* module shows its own error */ } }
+  }
+
+  LP.tagPicker = tagPicker;
+  LP.categoryPicker = categoryPicker;
+  LP.referencesEditor = referencesEditor;
+  LP.recordLinks = recordLinks;
+  LP.recordFiles = recordFiles;
+  LP.openCategoryManager = openCategoryManager;
+  LP.openTagManager = openTagManager;
+  LP.openArchive = openArchive;
+  LP.openMigrationReview = openMigrationReview;
+  LP.renderBackups = renderBackups;
+  LP.field = field;
+  LP.select = select;
+  LP.errorBox = errorBox;
+  LP.showErr = showErr;
+  LP.btn = btn;
+  LP.runAction = runAction;
+  LP.refreshModule = refreshModule;
+  bindBackups();
+})();
+</script>

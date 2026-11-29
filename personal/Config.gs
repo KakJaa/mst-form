@@ -8,8 +8,8 @@
 var APP = Object.freeze({
   NAME: 'LifePlanner',
   TAGLINE: 'Make time for what matters.',
-  VERSION: '1.0.0-rc5',
-  SCHEMA_VERSION: 2,
+  VERSION: '2.0.0',
+  SCHEMA_VERSION: 3,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   LOCALE: 'en-MY',
   WEEK_START: 'monday',
@@ -83,20 +83,28 @@ var ERR = Object.freeze({
 
 /** Default categories (Section B). Seeded once per workspace. */
 var DEFAULT_CATEGORIES = Object.freeze([
-  { name: 'Work', icon: 'briefcase', color: '#456B55' },
-  { name: 'Personal', icon: 'user', color: '#7A8F6E' },
-  { name: 'Family', icon: 'home', color: '#B07D62' },
-  { name: 'Learning', icon: 'book', color: '#5B7896' },
-  { name: 'Health & Fitness', icon: 'heart', color: '#A3586B' },
-  { name: 'Finance', icon: 'wallet', color: '#8A7A3D' },
-  { name: 'Spiritual', icon: 'sun', color: '#9A7AA8' },
-  { name: 'Creative Projects', icon: 'sparkle', color: '#C0855A' },
-  { name: 'Travel', icon: 'plane', color: '#3F7F86' },
-  { name: 'Home', icon: 'home', color: '#6F6A5E' }
+  // v2.0 official work categories (exact English names; seeded once, de-duplicated by name)
+  { name: 'Meeting', icon: 'users', color: '#597DBA' },
+  { name: 'Talk', icon: 'mic', color: '#9575CD' },
+  { name: 'Briefing', icon: 'presentation', color: '#00897B' },
+  { name: 'Ward Round', icon: 'stethoscope', color: '#E57373' },
+  { name: 'Workshop', icon: 'book', color: '#D99342' },
+  { name: 'Online CME', icon: 'monitor', color: '#5C6BC0' },
+  { name: 'Online Class', icon: 'cap', color: '#26A69A' },
+  { name: 'Conference', icon: 'building', color: '#8E548D' },
+  { name: 'Food Tasting', icon: 'utensils', color: '#E58B49' },
+  { name: 'Pantry Audit', icon: 'clipcheck', color: '#78909C' },
+  { name: 'Enteral Nutrition Audit', icon: 'cliplist', color: '#558B2F' },
+  { name: 'Hospital Coverage', icon: 'hospital', color: '#C75B7A' },
+  { name: 'On Leave', icon: 'palm', color: '#90A4AE' },
+  { name: 'Catering', icon: 'chef', color: '#A1887F' }
 ]);
+/** v1 lifestyle defaults: archived on migration ONLY when unreferenced. */
+var LEGACY_DEFAULT_CATEGORIES = Object.freeze(['Work', 'Personal', 'Family', 'Learning', 'Health & Fitness', 'Finance',
+  'Spiritual', 'Creative Projects', 'Travel', 'Home']);
+var CATEGORY_ICONS = Object.freeze(['users', 'mic', 'presentation', 'stethoscope', 'book', 'monitor', 'cap', 'building',
+  'utensils', 'clipcheck', 'cliplist', 'hospital', 'palm', 'chef', 'briefcase', 'calendar', 'tag', 'target', 'plane',
+  'wallet', 'sparkle', 'heart', 'home', 'user', 'clock', 'leaf']);
 
 /** Optional starter tags (R3). Seeded once only when the user opts in. */
-var STARTER_TAGS = Object.freeze([
-  'Meeting', 'Course', 'Audit', 'Research', 'Official Travel',
-  'Receipt', 'Certificate', 'Claim Pending', 'Online', 'Personal Project'
-]);
+var STARTER_TAGS = Object.freeze([]); // v2.0: new users start with an empty tag library

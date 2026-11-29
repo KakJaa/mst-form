@@ -112,8 +112,9 @@ function requireWorkspace_() {
 function migrateWorkspace_(ss) {
   return withUserLock_(function () {
     var current = readSettings_(ss);
-    if ((parseInt(current.schema_version, 10) || 0) >= APP.SCHEMA_VERSION) return current;
-    ensureSchema_(ss);
+    var from = parseInt(current.schema_version, 10) || 0;
+    if (from >= APP.SCHEMA_VERSION) return current;
+    if (from < 3) upgradeToV3_(ss, from); else ensureSchema_(ss);
     verifySchema_(ss);
     writeSettings_(ss, { schema_version: String(APP.SCHEMA_VERSION), migrated_at: nowIso_() });
     return readSettings_(ss);
@@ -128,7 +129,7 @@ function validateOnboarding_(input) {
     selectedYear: intInRange_(p.selectedYear === undefined ? APP.DEFAULT_YEAR : p.selectedYear, APP.MIN_YEAR, APP.MAX_YEAR, 'Planning year'),
     theme: oneOf_(p.theme === undefined ? 'system' : p.theme, THEMES, 'Theme'),
     accent: oneOf_(p.accent === undefined ? 'forest' : p.accent, Object.keys(ACCENTS), 'Accent'),
-    starterTags: p.starterTags === undefined ? true : p.starterTags === true
+    starterTags: p.starterTags === true
   };
 }
 
@@ -252,28 +253,6 @@ function provisionSteps_(identity, profile, mark) {
 
 function verifySchema_(ss) {
   SCHEMA_TAB_ORDER.forEach(function (tab) { openTable_(ss, tab); });
-}
-
-function seedCategories_(ss) {
-  var table = openTable_(ss, 'Categories');
-  var rows = readAll_(table);
-  var have = {};
-  rows.forEach(function (r) { have[r.normalized_name || normalizeCategoryName_(r.name)] = true; });
-  var now = nowIso_();
-  var order = rows.length;
-  var inserts = [];
-  DEFAULT_CATEGORIES.forEach(function (c) {
-    var key = normalizeCategoryName_(c.name);
-    if (have[key]) return;
-    order += 1;
-    inserts.push({
-      category_id: newId_(), name: c.name, icon: c.icon, color: c.color, sort_order: order, active: true,
-      normalized_name: key, created_at: now, updated_at: now, version: 1
-    });
-    have[key] = true;
-  });
-  appendRecords_(table, inserts);
-  return inserts.length;
 }
 
 function seedStarterTags_(ss) {

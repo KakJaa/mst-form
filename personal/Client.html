@@ -1,31 +1,18 @@
 <script>
-/* LifePlanner OS — Client.html
- * Vanilla JS. Rules: render user/server text with textContent only (no HTML string injection);
- * show success only after the server confirms; keep input on failure; reuse the same
- * request ID when retrying the same change. */
+/* LifePlanner OS v2 — Client.html (core)
+ * Helpers + module registry + navigation + theme + onboarding + settings.
+ * Rules: textContent only; success shown only after the server confirms; the
+ * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
+  var CLIENT_VERSION = '2.0.0';
+  var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
-  // Must equal APP.VERSION in Code.gs; a mismatch means only one file was updated.
-  var CLIENT_VERSION = '1.0.0-rc5';
+  var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
 
-  var state = {
-    boot: null,          // last bootstrap payload
-    view: 'planner',
-    horizon: 'day',      // day | week | month | year
-    anchor: null,        // ISO date the list is centred on
-    list: null,          // last listTasks payload
-    editing: null,       // {id, version, title} while editing
-    detail: null,        // task shown in the details drawer
-    pending: {},         // in-flight request IDs keyed by action (reused on retry)
-    yearBannerDismissed: false,
-    listSeq: 0
-  };
-
-  /* ---------------- Utilities ---------------- */
+  /* ---------------- DOM + util ---------------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
-
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
@@ -37,11 +24,10 @@
     });
     (children || []).forEach(function (c) {
       if (c === null || c === undefined || c === false) return;
-      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      node.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
     });
     return node;
   }
-
   function icon(name, cls) {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
@@ -52,93 +38,61 @@
     svg.appendChild(use);
     return svg;
   }
-
-  function setText(sel, value, root) {
-    $all(sel, root).forEach(function (n) { n.textContent = value === null || value === undefined ? '' : String(value); });
-  }
-
-  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
-
+  function setText(sel, value, root) { $all(sel, root).forEach(function (n) { n.textContent = value === null || value === undefined ? '' : String(value); }); }
+  function clear(node) { while (node && node.firstChild) node.removeChild(node.firstChild); }
   function uuid() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
-    var b = new Uint8Array(16);
-    window.crypto.getRandomValues(b);
+    var b = new Uint8Array(16); window.crypto.getRandomValues(b);
     b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
     var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
-
-  /** Request ID for an action; stays the same until that action succeeds (safe retries). */
-  function requestIdFor(action) {
-    if (!state.pending[action]) state.pending[action] = uuid();
-    return state.pending[action];
-  }
+  function requestIdFor(action) { if (!state.pending[action]) state.pending[action] = uuid(); return state.pending[action]; }
   function settle(action) { delete state.pending[action]; }
 
-  /** Promise wrapper over google.script.run with a client-side timeout. */
   function api(method) {
     var args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (resolve, reject) {
       var done = false;
       var timer = setTimeout(function () {
-        if (done) return;
-        done = true;
+        if (done) return; done = true;
         reject({ code: 'TIMEOUT', message: 'The server is taking too long. Your change may not have been saved — please retry.', retryable: true });
-      }, 45000);
+      }, 60000);
       var runner = google.script.run
         .withSuccessHandler(function (res) {
-          if (done) return;
-          done = true; clearTimeout(timer);
+          if (done) return; done = true; clearTimeout(timer);
           if (res && res.ok) resolve(res.data);
           else reject((res && res.error) || { code: 'UNKNOWN', message: 'Unexpected response from server.', retryable: true });
         })
         .withFailureHandler(function () {
-          if (done) return;
-          done = true; clearTimeout(timer);
+          if (done) return; done = true; clearTimeout(timer);
           reject({ code: 'NETWORK', message: 'Could not reach Google. Check your internet connection and retry.', retryable: true });
         });
+      if (typeof runner[method] !== 'function') { done = true; clearTimeout(timer); reject({ code: 'UPDATE', message: 'This feature needs the latest Code.gs. Paste both files from the same update.' }); return; }
       runner[method].apply(runner, args);
     });
   }
 
   function toast(message, isError) {
     var region = $('#toasts');
-    var t = el('div', { className: 'toast' + (isError ? ' toast-error' : ''), role: isError ? 'alert' : 'status' },
-      [icon(isError ? 'alert' : 'check'), el('span', { text: message })]);
+    var t = el('div', { className: 'toast' + (isError ? ' toast-error' : ''), role: isError ? 'alert' : 'status' }, [icon(isError ? 'alert' : 'check'), el('span', { text: message })]);
     region.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 3500);
+    while (region.children.length > 3) region.removeChild(region.firstChild);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 3200);
   }
 
-  /* ---------------- Dates (Asia/Kuala_Lumpur, from server "today") ---------------- */
+  /* ---------------- Dates (Asia/Kuala_Lumpur via server "today"; display DD/MM/YYYY) ---------------- */
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  function parseIso(iso) {
-    var p = iso.split('-');
-    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
-  }
-  function toIso(d) {
-    return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
-  }
+  var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function parseIso(iso) { var p = String(iso).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12)); }
+  function toIso(d) { return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
   function addDays(iso, n) { var d = parseIso(iso); d.setUTCDate(d.getUTCDate() + n); return toIso(d); }
-  function addMonths(iso, n) {
-    var d = parseIso(iso.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n); return toIso(d);
-  }
-  function longDate(iso) {
-    try {
-      return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    } catch (e) { return iso; }
-  }
-  function shortDate(iso) {
-    try {
-      return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    } catch (e) { return iso; }
-  }
-  function dayMonth(iso) { var d = parseIso(iso); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3); }
-  function greetingFor(hhmm) {
-    var h = parseInt(String(hhmm || '12:00').slice(0, 2), 10);
-    if (h < 12) return 'Good morning';
-    if (h < 18) return 'Good afternoon';
-    return 'Good evening';
-  }
+  function addMonths(iso, n) { var d = parseIso(iso.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n); return toIso(d); }
+  function fmtDate(iso) { return iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; }
+  function weekdayIdx(iso) { var d = parseIso(iso).getUTCDay(); return d === 0 ? 6 : d - 1; }
+  function shortDate(iso) { if (!iso) return ''; var d = parseIso(iso); return DAYS[weekdayIdx(iso)] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3); }
+  function longDate(iso) { if (!iso) return ''; var d = parseIso(iso); return ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][weekdayIdx(iso)] + ', ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+  function greetingFor(hhmm) { var h = parseInt(String(hhmm || '12:00').slice(0, 2), 10); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
 
   /* ---------------- Theme ---------------- */
   var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -150,47 +104,109 @@
     document.documentElement.setAttribute('data-accent', accent || 'forest');
   }
   if (mql && mql.addEventListener) mql.addEventListener('change', function () { if (themePref === 'system') applyTheme('system', document.documentElement.getAttribute('data-accent')); });
-
   function accentPills(container, name, accents, selected) {
     clear(container);
     Object.keys(accents).forEach(function (key) {
       var input = el('input', { type: 'radio', name: name, value: key });
       input.checked = key === selected;
-      var sw = el('span', { className: 'swatch' });
-      sw.style.background = accents[key];
+      var sw = el('span', { className: 'swatch' }); sw.style.background = accents[key];
       container.appendChild(el('label', { className: 'radio-pill' }, [input, el('span', null, [sw, key.charAt(0).toUpperCase() + key.slice(1)])]));
     });
   }
 
-  /* ---------------- Boot ---------------- */
-  function showOnly(id) {
-    ['#boot', '#view-onboarding', '#shell'].forEach(function (s) { $(s).hidden = s !== id; });
+  /* ---------------- Lookups + small shared renderers ---------------- */
+  function category(id) { var l = (state.boot && state.boot.categories) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function tagName(id) { var l = (state.boot && state.boot.tags) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name; return ''; }
+  function categoryChip(id) {
+    var c = category(id);
+    if (!c) return el('span', { className: 'cat-chip muted', text: 'No category' });
+    var dot = el('span', { className: 'cat-dot' }); dot.style.background = c.color;
+    return el('span', { className: 'cat-chip' }, [dot, icon(c.icon || 'tag'), c.name]);
+  }
+  var STATUS_LABELS = {
+    task: { pending: 'Pending', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled', overdue: 'Overdue' },
+    attendance: { scheduled: 'Scheduled', attended: 'Attended', not_attended: 'Not attended', cancelled: 'Cancelled', not_applicable: 'Not applicable' },
+    completion: { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled', not_applicable: 'Not applicable' },
+    project: { planned: 'Planned', active: 'Active', on_hold: 'On hold', completed: 'Completed', cancelled: 'Cancelled' },
+    ptask: { pending: 'Pending', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' }
+  };
+  var STATUS_TONE = { completed: 'ok', attended: 'ok', in_progress: 'info', active: 'info', scheduled: 'neutral', pending: 'neutral', planned: 'neutral',
+    not_started: 'neutral', not_attended: 'bad', overdue: 'bad', cancelled: 'muted', not_applicable: 'muted', on_hold: 'warn' };
+  function statusLabel(kind, v) { return (STATUS_LABELS[kind] && STATUS_LABELS[kind][v]) || String(v || '').replace(/_/g, ' '); }
+  function statusChip(kind, v) { return el('span', { className: 'status-chip tone-' + (STATUS_TONE[v] || 'neutral'), text: statusLabel(kind, v) }); }
+
+  /* ---------------- Confirm dialog + drawer factory ---------------- */
+  var confirmResolve = null;
+  function confirmDialog(text, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      confirmResolve = resolve;
+      setText('#confirm-text', text);
+      var yes = $('#confirm-yes');
+      yes.textContent = opts.okText || 'OK';
+      yes.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
+      $('#confirm-backdrop').hidden = false; $('#confirm-dialog').hidden = false;
+      yes.focus();
+    });
+  }
+  function closeConfirm(v) {
+    $('#confirm-backdrop').hidden = true; $('#confirm-dialog').hidden = true;
+    var r = confirmResolve; confirmResolve = null; if (r) r(v);
+  }
+  var openDrawers = [];
+  function drawer(id, title) {
+    var root = document.getElementById(id);
+    if (root && root._api) return root._api;
+    var bd = el('div', { id: id + '-bd', className: 'drawer-backdrop', hidden: true });
+    var closeBtn = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Close' }, [icon('x')]);
+    root = el('aside', { id: id, className: 'drawer drawer-top', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, hidden: true },
+      [el('div', { className: 'drawer-head' }, [el('h2', { text: title, 'data-title': '' }), closeBtn]), el('div', { className: 'drawer-body' })]);
+    document.body.appendChild(bd); document.body.appendChild(root);
+    var api_ = {
+      root: root, body: root.querySelector('.drawer-body'), onClose: null,
+      open: function (t) {
+        if (t) root.querySelector('[data-title]').textContent = t;
+        var z = 70 + openDrawers.length * 4;
+        root.style.zIndex = z; bd.style.zIndex = z - 1;
+        root.hidden = false; bd.hidden = false;
+        if (openDrawers.indexOf(id) === -1) openDrawers.push(id);
+        var f = root.querySelector('.drawer-body input:not([type=hidden]):not([type=file]), .drawer-body select, .drawer-body textarea');
+        if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* ignore */ } }, 30);
+      },
+      close: function () {
+        root.hidden = true; bd.hidden = true;
+        openDrawers = openDrawers.filter(function (x) { return x !== id; });
+        if (api_.onClose) api_.onClose();
+      }
+    };
+    closeBtn.addEventListener('click', function () { api_.close(); });
+    bd.addEventListener('click', function () { api_.close(); });
+    root._api = api_;
+    return api_;
   }
 
+  /* ---------------- Boot ---------------- */
+  function showOnly(id) { ['#boot', '#view-onboarding', '#shell'].forEach(function (s) { $(s).hidden = s !== id; }); }
   function boot() {
     showOnly('#boot');
-    $('#boot-error').hidden = true;
-    $('.spinner').hidden = false;
-    setText('#boot-message', 'Opening your private planner…');
+    $('#boot-error').hidden = true; $('.spinner').hidden = false;
+    setText('#boot-message', 'Opening your private workspace…');
     api('getBootstrap').then(function (data) {
       state.boot = data;
       checkVersion(data.app && data.app.version);
-      if (data.state === 'needs_onboarding') renderOnboarding(data);
-      else renderShell(data);
+      if (data.state === 'needs_onboarding') renderOnboarding(data); else renderShell(data);
     }).catch(function (err) {
-      $('.spinner').hidden = true;
-      setText('#boot-message', '');
-      setText('#boot-error-text', err.message || 'Could not open LifePlanner.');
-      $('#boot-error').hidden = false;
+      $('.spinner').hidden = true; setText('#boot-message', '');
+      setText('#boot-error-text', err.message || 'Could not open LifePlanner.'); $('#boot-error').hidden = false;
     });
   }
-
+  function reloadBoot() {
+    return api('getBootstrap').then(function (data) { if (data.state === 'ready') { state.boot = data; renderChrome(data); } return data; });
+  }
   function checkVersion(serverVersion) {
     if (window.__LP_DEMO__ || !serverVersion || serverVersion === CLIENT_VERSION) return;
-    var b = $('#version-banner');
-    setText('#version-banner-text', 'Update incomplete: Code.gs is version ' + serverVersion + ' but Index.html is version ' +
-      CLIENT_VERSION + '. In the Apps Script editor, paste BOTH files from the same update link, click Save, then reload this page.');
-    b.hidden = false;
+    setText('#version-banner-text', 'Update incomplete: Code.gs is version ' + serverVersion + ' but Index.html is version ' + CLIENT_VERSION + '. In the Apps Script editor, paste BOTH files from the same update link, click Save, then reload this page.');
+    $('#version-banner').hidden = false;
   }
 
   /* ---------------- Onboarding ---------------- */
@@ -199,971 +215,93 @@
     setText('#ob-email', data.identity.email);
     $('#ob-year').value = data.defaults.selectedYear;
     accentPills($('#ob-accent'), 'accent', data.accents, data.defaults.accent);
-    var list = $('#ob-starter-list');
-    clear(list);
-    data.defaults.starterTags.forEach(function (t) { list.appendChild(el('span', { className: 'chip' }, [icon('tag'), t])); });
     setText('#ob-categories', data.defaults.categories.join(', '));
-    if (data.provisionState === 'in_progress') {
-      showObError('A previous setup was interrupted. Press the button again to safely finish it — nothing will be duplicated.');
-    }
+    if (data.provisionState === 'in_progress') showObError('A previous setup was interrupted. Press the button again to safely finish it — nothing will be duplicated.');
     showOnly('#view-onboarding');
     $('#ob-name').focus();
   }
-
-  function showObError(msg) {
-    setText('#ob-error-text', msg);
-    $('#ob-error').hidden = !msg;
-  }
-
+  function showObError(msg) { setText('#ob-error-text', msg); $('#ob-error').hidden = !msg; }
   function onboardingSubmit(ev) {
-    ev.preventDefault();
-    showObError('');
+    ev.preventDefault(); showObError('');
     var name = $('#ob-name').value.trim();
     if (!name) { showObError('Please enter a display name.'); $('#ob-name').focus(); return; }
     var year = parseInt($('#ob-year').value, 10);
-    if (!(year >= 2020 && year <= 2100)) { showObError('Planning year must be between 2020 and 2100.'); $('#ob-year').focus(); return; }
-    var themeInput = $('input[name="theme"]:checked');
-    var accentInput = $('input[name="accent"]:checked');
-    var payload = {
-      displayName: name, selectedYear: year,
-      theme: themeInput ? themeInput.value : 'system',
-      accent: accentInput ? accentInput.value : 'forest',
-      starterTags: $('#ob-starter').checked
-    };
-    var btn = $('#ob-submit');
-    btn.disabled = true;
-    setText('#ob-submit span', 'Creating your private workspace…');
+    if (!(year >= 2020 && year <= 2100)) { showObError('Year must be between 2020 and 2100.'); return; }
+    var t = $('input[name="theme"]:checked'), a = $('input[name="accent"]:checked');
+    var payload = { displayName: name, selectedYear: year, theme: t ? t.value : 'system', accent: a ? a.value : 'forest' };
+    var btn = $('#ob-submit'); btn.disabled = true; setText('#ob-submit span', 'Creating your private workspace…');
     api('provisionWorkspace', payload, requestIdFor('provision')).then(function (data) {
-      settle('provision');
-      state.boot = data;
-      renderShell(data);
-      toast('Your private workspace is ready.');
-    }).catch(function (err) {
-      showObError((err.message || 'Setup failed.') + (err.retryable ? ' You can safely press the button again.' : ''));
-    }).then(function () {
-      btn.disabled = false;
-      setText('#ob-submit span', 'Create my private workspace');
-    });
+      settle('provision'); state.boot = data; renderShell(data); toast('Your private workspace is ready.');
+    }).catch(function (err) { showObError((err.message || 'Setup failed.') + (err.retryable ? ' You can safely press the button again.' : '')); })
+      .then(function () { btn.disabled = false; setText('#ob-submit span', 'Create my private workspace'); });
   }
 
-  /* ---------------- Shell ---------------- */
-  function renderShell(data) {
+  /* ---------------- Shell + modules ---------------- */
+  function renderChrome(data) {
     var p = data.profile;
     applyTheme(p.theme, p.accent);
-    setText('[data-initials]', p.initials);
-    setText('[data-display-name]', p.displayName);
-    setText('[data-email]', data.identity.email);
-    if (!state.anchor) state.anchor = data.today;
-    renderPlanner(data);
-    renderDashboard(data);
-    showOnly('#shell');
-    navigate(state.view);
-    loadList();
+    setText('[data-initials]', p.initials); setText('[data-display-name]', p.displayName); setText('[data-email]', data.identity.email);
+    var m = data.migration || { pending: 0 };
+    $('#migration-banner').hidden = !m.pending;
+    setText('#migration-banner-text', m.pending ? m.pending + ' record' + (m.pending === 1 ? '' : 's') + ' from the previous version need' + (m.pending === 1 ? 's' : '') + ' your review (My Task or Activity). Nothing moves until you approve.' : '');
   }
-
+  function renderShell(data) {
+    renderChrome(data);
+    showOnly('#shell');
+    navigate(state.view || 'tasks');
+  }
+  function registerModule(name, mod) { state.modules[name] = mod; }
   function navigate(view) {
+    if (MODULES.indexOf(view) === -1) view = 'tasks';
     state.view = view;
-    $('#view-planner').hidden = view !== 'planner';
-    $('#view-dashboard').hidden = view !== 'dashboard';
-    $all('[data-nav]').forEach(function (b) {
-      if (b.getAttribute('data-nav') === view) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
-    });
+    MODULES.forEach(function (m) { $('#view-' + m).hidden = m !== view; });
+    $all('[data-nav]').forEach(function (b) { if (b.getAttribute('data-nav') === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    var mod = state.modules[view];
+    var sec = $('#view-' + view);
+    if (mod) {
+      if (!state.inited[view]) { state.inited[view] = true; try { mod.init(sec); } catch (e) { showModuleError(sec, e); return; } }
+      try { if (mod.show) mod.show(); } catch (e2) { showModuleError(sec, e2); }
+    } else if (!sec.childNodes.length) {
+      sec.appendChild(el('div', { className: 'empty' }, [icon('info'), el('p', { text: 'This module is not installed in this version yet.' })]));
+    }
     window.scrollTo(0, 0);
   }
-
-  /* ---------------- Planner header ---------------- */
-  function renderPlanner(data) {
-    var p = data.profile;
-    setText('#planner-greeting', greetingFor(data.nowTime) + ', ' + p.displayName);
-    setText('#planner-today', longDate(data.today));
-    setText('#planner-year-chip', 'Planning ' + p.selectedYear);
-
-    var todayYear = parseInt(data.today.slice(0, 4), 10);
-    var banner = $('#year-banner');
-    if (todayYear !== p.selectedYear && !state.yearBannerDismissed) {
-      setText('#year-banner-text', 'You are planning ' + p.selectedYear + '. Today is in ' + todayYear + '.');
-      setText('#year-switch-today', 'Switch to ' + todayYear);
-      setText('#year-keep', 'Keep planning ' + p.selectedYear);
-      banner.hidden = false;
-    } else {
-      banner.hidden = true;
-    }
-
-    renderSummary(data.summary);
-
-    var sel = $('#f-category');
-    var current = sel.value;
-    clear(sel);
-    sel.appendChild(el('option', { value: '', text: 'No category' }));
-    data.categories.forEach(function (c) { sel.appendChild(el('option', { value: c.id, text: c.name })); });
-    if (current) sel.value = current;
-
-    renderVenues(data.venues || []);
-    buildWeekdayPills();
-    renderGoalOptions();
-    if (!$('#f-start-date').value) $('#f-start-date').value = data.today;
-  }
-
-  function renderSummary(summary) {
-    Object.keys(summary).forEach(function (k) { setText('[data-kpi="' + k + '"]', summary[k]); });
-    setText('[data-stat="unscheduled"]', summary.unscheduled);
-  }
-
-  function renderVenues(venues) {
-    var dl = $('#venue-list');
-    clear(dl);
-    venues.forEach(function (v) { dl.appendChild(el('option', { value: v })); });
-  }
-
-  function categoryName(id) {
-    var cats = (state.boot && state.boot.categories) || [];
-    for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name;
-    return '';
-  }
-
-  function tagName(id) {
-    var l = (state.boot && state.boot.tags) || [];
-    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name;
-    return '';
-  }
-
-  /** Apply a server mutation result everywhere it matters. */
-  function applyMutation(res) {
-    if (!res) return;
-    if (res.summary) { state.boot.summary = res.summary; renderSummary(res.summary); }
-    if (res.todayItems) state.boot.todayItems = res.todayItems;
-    if (res.venues) { state.boot.venues = res.venues; renderVenues(res.venues); }
-    if (res.task && state.detail && state.detail.id === res.task.id) { state.detail = res.task; renderDetail(); }
-    loadList();
-  }
-
-  /* ---------------- Planner list (Day / Week / Month / Year) ---------------- */
-  var HORIZON_TITLE = { day: "Today's schedule", week: 'This week', month: 'This month', year: 'This year' };
-
-  function periodLabel(list) {
-    if (list.view === 'day') return list.from === list.today ? 'Today · ' + shortDate(list.from) : shortDate(list.from);
-    if (list.view === 'week') return dayMonth(list.from) + ' – ' + dayMonth(list.to) + ' ' + list.to.slice(0, 4);
-    if (list.view === 'month') return MONTHS[+list.from.slice(5, 7) - 1] + ' ' + list.from.slice(0, 4);
-    return list.from.slice(0, 4);
-  }
-
-  function loadList() {
-    if (!state.boot || state.boot.state !== 'ready') return;
-    var seq = ++state.listSeq;
-    setText('#agenda-status', 'Loading…');
-    api('listTasks', { view: state.horizon, date: state.anchor }).then(function (list) {
-      if (seq !== state.listSeq) return; // a newer request superseded this one
-      state.list = list;
-      setText('#agenda-status', '');
-      renderList(list);
-    }).catch(function (err) {
-      if (seq !== state.listSeq) return;
-      setText('#agenda-status', (err.message || 'Could not load activities.') + ' Pull to refresh or tap Today.');
-    });
-  }
-
-  function statusPill(t) {
-    if (t.archived) return el('span', { className: 'status-pill status-archived', text: 'archived' });
-    if (t.overdue) return el('span', { className: 'status-pill status-overdue' }, [icon('alert'), 'overdue']);
-    if (t.status === 'completed') return el('span', { className: 'status-pill status-completed' }, [icon('done'), 'done']);
-    if (t.status === 'pending') return null;
-    return el('span', { className: 'status-pill status-' + t.status, text: t.status.replace('_', ' ') });
-  }
-
-  function itemCard(t, showDate) {
-    var time = t.unscheduled ? '—' : t.allDay ? 'All day' : (t.startTime || '—');
-    var meta = el('div', { className: 'agenda-meta' }, [
-      showDate && !t.unscheduled ? el('span', null, [icon('calendar'), shortDate(t.startDate) + (t.endDate ? ' – ' + shortDate(t.endDate) : '')]) : null,
-      t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
-      t.meetingUrl ? el('span', null, [icon('arrow'), 'Link']) : null,
-      categoryName(t.categoryId) ? el('span', null, [icon('tag'), categoryName(t.categoryId)]) : null,
-      t.seriesId ? el('span', null, [icon('clock'), 'repeats']) : null,
-      (t.tagIds || []).length ? el('span', null, ['#' + (t.tagIds || []).map(tagName).filter(Boolean).join(' #')]) : null,
-      statusPill(t)
-    ]);
-    var cls = 'agenda-item' + (t.status === 'completed' ? ' is-done' : '') + (t.overdue ? ' is-overdue' : '');
-    var btn = el('button', { type: 'button', className: cls, 'aria-label': 'Open ' + t.title }, [
-      el('div', { className: 'agenda-time', text: time }),
-      el('div', null, [el('div', { className: 'agenda-title', text: t.title }), meta])
-    ]);
-    btn.addEventListener('click', function () { openDetail(t); });
-    return btn;
-  }
-
-  function renderList(list) {
-    setText('#agenda-h', HORIZON_TITLE[list.view]);
-    setText('#period-label', periodLabel(list));
-    var box = $('#agenda');
-    clear(box);
-
-    var showSide = list.view === 'day' && list.from === list.today;
-    var od = $('#agenda-overdue');
-    var odList = $('[data-list="overdue"]');
-    clear(odList);
-    // Overdue from earlier days only; today's late items already appear (flagged) in the main list.
-    var shownIds = {};
-    list.items.forEach(function (t) { shownIds[t.id] = true; });
-    var earlier = list.overdue.filter(function (t) { return !shownIds[t.id]; });
-    od.hidden = !(showSide && earlier.length);
-    if (showSide) earlier.forEach(function (t) { odList.appendChild(itemCard(t, true)); });
-
-    state.top3 = list.top3 || [];
-    var t3 = $('#top3-card');
-    var t3List = $('[data-list="top3"]');
-    clear(t3List);
-    var all = list.items.concat(list.overdue, list.backlog);
-    var t3Items = state.top3.map(function (id) { for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return null; }).filter(Boolean);
-    t3.hidden = !(list.view === 'day' && t3Items.length);
-    t3Items.forEach(function (t) { t3List.appendChild(itemCard(t, false)); });
-    state.carryIds = showSide ? earlier.map(function (t) { return t.id; }) : [];
-
-    var bl = $('#agenda-backlog');
-    var blList = $('[data-list="backlog"]');
-    clear(blList);
-    bl.hidden = !(list.view === 'day' && list.backlog.length);
-    if (list.view === 'day') list.backlog.forEach(function (t) { blList.appendChild(itemCard(t, false)); });
-
-    if (!list.items.length) {
-      box.appendChild(el('div', { className: 'empty' }, [icon('inbox'),
-        el('p', { text: list.view === 'day' ? 'Nothing scheduled for this day.' : 'Nothing planned in this period yet.' })]));
-      return;
-    }
-    if (list.view === 'day') {
-      list.items.forEach(function (t) { box.appendChild(itemCard(t, !!t.endDate)); });
-    } else {
-      var lastDate = null;
-      list.items.forEach(function (t) {
-        var d = t.startDate < list.from ? list.from : t.startDate;
-        if (d !== lastDate) { box.appendChild(el('div', { className: 'date-h', text: shortDate(d) })); lastDate = d; }
-        box.appendChild(itemCard(t, !!t.endDate));
-      });
-    }
-    if (list.truncated) box.appendChild(el('p', { className: 'hint', text: 'Showing the first ' + list.items.length + ' of ' + list.total + ' activities. Use Month view for detail.' }));
-  }
-
-  function shiftPeriod(dir) {
-    var a = state.anchor;
-    if (state.horizon === 'day') a = addDays(a, dir);
-    else if (state.horizon === 'week') a = addDays(a, 7 * dir);
-    else if (state.horizon === 'month') a = addMonths(a, dir);
-    else a = (parseInt(a.slice(0, 4), 10) + dir) + '-01-01';
-    state.anchor = a;
-    loadList();
-  }
-
-  /* ---------------- Entry form: create / edit / duplicate ---------------- */
-  var WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  var ORDINALS = { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '-1': 'last' };
-  var WEEKDAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-  function isoWeekday(iso) { var d = parseIso(iso).getUTCDay(); return d === 0 ? 7 : d; }
-
-  function buildWeekdayPills() {
-    var box = $('#f-weekdays');
-    if (box.childNodes.length) return;
-    WEEKDAYS.forEach(function (d, i) {
-      var input = el('input', { type: 'checkbox', name: 'f-wd', value: String(i + 1) });
-      box.appendChild(el('label', { className: 'radio-pill' }, [input, el('span', { text: d })]));
-    });
-  }
-
-  function syncEntryVisibility() {
-    var type = $('#f-type').value;
-    var isGoal = type === 'goal';
-    var unscheduled = $('#f-unscheduled').checked && !isGoal;
-    var allDay = $('#f-allday').checked;
-    $('#f-goal-fields').hidden = !isGoal;
-    $('#f-unscheduled-wrap').hidden = isGoal;
-    $('#f-dates').hidden = unscheduled;
-    $('#f-end-date').parentNode.hidden = isGoal;
-    setText('#f-start-date-label', isGoal ? 'Target date (optional)' : 'Date');
-    $('#f-allday-wrap').hidden = unscheduled || isGoal;
-    $('#f-times').hidden = unscheduled || allDay || isGoal;
-    $('#f-url-wrap').hidden = isGoal;
-    $('#f-tags-wrap').hidden = isGoal;
-    $('#f-goal-link-wrap').hidden = isGoal;
-    var canRepeat = !unscheduled && !isGoal && !(state.editing && state.editing.seriesId && scopeValue() === 'this');
-    $('#f-repeat-wrap').hidden = !canRepeat;
-    var freq = $('#f-repeat').value;
-    $('#f-repeat-opts').hidden = !canRepeat || freq === 'none';
-    setText('#f-interval-unit', { daily: 'day(s)', weekly: 'week(s)', monthly: 'month(s)', yearly: 'year(s)' }[freq] || '');
-    $('#f-weekdays-wrap').hidden = freq !== 'weekly';
-    $('#f-month-wrap').hidden = freq !== 'monthly';
-    var start = $('#f-start-date').value;
-    if (start) {
-      var day = +start.slice(8, 10);
-      var ord = Math.ceil(day / 7);
-      var dim = new Date(Date.UTC(+start.slice(0, 4), +start.slice(5, 7), 0)).getUTCDate();
-      if (day + 7 > dim) ord = -1;
-      setText('#f-month-day-label', 'Day ' + day);
-      setText('#f-month-ord-label', 'The ' + ORDINALS[String(ord)] + ' ' + WEEKDAY_LONG[isoWeekday(start) - 1]);
-      $('#f-month-wrap').setAttribute('data-ord', String(ord));
-      var monthMode = ($('input[name="f-month-mode"]:checked') || {}).value;
-      $('#f-missing-wrap').hidden = !((freq === 'monthly' && monthMode === 'day' && day > 28) || (freq === 'yearly' && start.slice(5) === '02-29'));
-    }
-    var ends = $('#f-ends').value;
-    $('#f-ends-date-wrap').hidden = ends !== 'date';
-    $('#f-ends-count-wrap').hidden = ends !== 'count';
-    schedulePreview();
-  }
-
-  function scopeValue() { var r = $('input[name="f-scope"]:checked'); return r ? r.value : 'this'; }
-
-  function readRepeat() {
-    var freq = $('#f-repeat').value;
-    if ($('#f-repeat-wrap').hidden || freq === 'none') return { frequency: 'none' };
-    var r = { frequency: freq, interval: parseInt($('#f-interval').value, 10) || 1, invalidDayPolicy: $('#f-missing').value };
-    if (freq === 'weekly') {
-      r.weekdays = $all('input[name="f-wd"]:checked').map(function (x) { return parseInt(x.value, 10); });
-      if (!r.weekdays.length) delete r.weekdays;
-    }
-    if (freq === 'monthly') {
-      var mode = ($('input[name="f-month-mode"]:checked') || {}).value || 'day';
-      r.monthMode = mode;
-      if (mode === 'ordinal') {
-        r.ordinal = parseInt($('#f-month-wrap').getAttribute('data-ord'), 10);
-        r.ordinalWeekday = isoWeekday($('#f-start-date').value);
-      }
-    }
-    var ends = $('#f-ends').value;
-    if (ends === 'date' && $('#f-repeat-end').value) r.endDate = $('#f-repeat-end').value;
-    if (ends === 'count') r.count = parseInt($('#f-repeat-count').value, 10) || 1;
-    return r;
-  }
-
-  var previewTimer = null;
-  var previewSeq = 0;
-  function schedulePreview() {
-    clearTimeout(previewTimer);
-    var box = $('#f-repeat-preview');
-    var rule = readRepeat();
-    var start = $('#f-start-date').value;
-    if (rule.frequency === 'none' || !start || !state.boot || state.boot.state !== 'ready') { setText('#f-repeat-preview', ''); return; }
-    var seq = ++previewSeq;
-    previewTimer = setTimeout(function () {
-      api('previewRepeat', rule, start).then(function (p) {
-        if (seq !== previewSeq) return; // a newer preview superseded this one
-        clear(box);
-        box.appendChild(el('div', { style: 'font-weight:600', text: p.summary }));
-        box.appendChild(el('div', { text: 'Next: ' + p.dates.slice(0, 6).map(shortDate).join(' · ') + (p.dates.length > 6 ? ' …' : '') }));
-      }).catch(function (err) { if (seq === previewSeq) setText('#f-repeat-preview', err.message || ''); });
-    }, 350);
-  }
-
-  function readForm() {
-    var est = $('#f-estimate').value;
-    var dto = {
-      title: $('#f-title').value.trim(),
-      itemType: $('#f-type').value,
-      horizon: $('#f-horizon').value,
-      categoryId: $('#f-category').value,
-      unscheduled: $('#f-unscheduled').checked,
-      startDate: $('#f-start-date').value,
-      endDate: $('#f-end-date').value,
-      allDay: $('#f-allday').checked,
-      startTime: $('#f-start-time').value,
-      endTime: $('#f-end-time').value,
-      venue: $('#f-venue').value.trim(),
-      meetingUrl: $('#f-url').value.trim(),
-      priority: $('#f-priority').value,
-      estimatedMinutes: est === '' ? null : Number(est),
-      notes: $('#f-notes').value,
-      parentGoalId: $('#f-goal').value === '__new__' ? '' : $('#f-goal').value,
-      tagIds: tagPicker.ids()
-    };
-    var repeat = readRepeat();
-    if (repeat.frequency !== 'none' && !state.editing) dto.repeat = repeat;
-    if (state.editing && state.editing.seriesId) {
-      dto.scope = scopeValue();
-      if (dto.scope === 'future') dto.repeat = repeat;
-    }
-    return dto;
-  }
-
-  function readGoalForm(dto) {
-    var tv = $('#g-target').value;
-    return {
-      title: dto.title, categoryId: dto.categoryId, targetDate: dto.unscheduled ? '' : dto.startDate,
-      targetValue: tv === '' ? null : Number(tv), currentValue: null, unit: $('#g-unit').value.trim(),
-      progressMode: $('#g-mode').value, notes: dto.notes
-    };
-  }
-
-  function fillRepeat(rule) {
-    $('#f-repeat').value = rule ? rule.frequency : 'none';
-    $('#f-interval').value = rule ? rule.interval : 1;
-    $all('input[name="f-wd"]').forEach(function (x) { x.checked = !!(rule && rule.weekdays && rule.weekdays.indexOf(parseInt(x.value, 10)) !== -1); });
-    $all('input[name="f-month-mode"]').forEach(function (x) { x.checked = x.value === ((rule && rule.monthMode) || 'day'); });
-    $('#f-missing').value = (rule && rule.invalidDayPolicy) || 'clamp';
-    $('#f-ends').value = rule && rule.endDate ? 'date' : rule && rule.count ? 'count' : 'never';
-    $('#f-repeat-end').value = (rule && rule.endDate) || '';
-    $('#f-repeat-count').value = (rule && rule.count) || 10;
-  }
-
-  function fillForm(t) {
-    $('#f-title').value = t.title || '';
-    $('#f-type').value = t.itemType || 'task';
-    $('#f-horizon').value = t.horizon || 'daily';
-    $('#f-category').value = t.categoryId || '';
-    $('#f-unscheduled').checked = !!t.unscheduled;
-    $('#f-start-date').value = t.startDate || (state.boot && state.boot.today) || '';
-    $('#f-end-date').value = t.endDate || '';
-    $('#f-allday').checked = !!t.allDay;
-    $('#f-start-time').value = t.startTime || '';
-    $('#f-end-time').value = t.endTime || '';
-    $('#f-venue').value = t.venue || '';
-    $('#f-url').value = t.meetingUrl || '';
-    $('#f-priority').value = t.priority || 'normal';
-    $('#f-estimate').value = t.estimatedMinutes === null || t.estimatedMinutes === undefined ? '' : t.estimatedMinutes;
-    $('#f-notes').value = t.notes || '';
-    $('#f-goal').value = t.parentGoalId || '';
-    $('#g-target').value = ''; $('#g-unit').value = ''; $('#g-mode').value = 'tasks';
-    tagPicker.set(t.tagIds || []);
-    fillRepeat(t.series && t.series.rule ? t.series.rule : null);
-    $all('input[name="f-scope"]').forEach(function (x) { x.checked = x.value === 'this'; });
-    if (t.notes || t.estimatedMinutes || t.parentGoalId || (t.priority && t.priority !== 'normal')) {
-      $('#details-toggle').setAttribute('aria-expanded', 'true');
-      $('#f-details').hidden = false;
-    }
-    syncEntryVisibility();
-  }
-
-  function resetForm(keepContext) {
-    var keep = keepContext ? {
-      itemType: $('#f-type').value, horizon: $('#f-horizon').value, categoryId: $('#f-category').value,
-      startDate: $('#f-start-date').value, unscheduled: $('#f-unscheduled').checked, venue: $('#f-venue').value
-    } : {};
-    setEditing(null);
-    fillForm(keep);
-    if (!keepContext) $('#f-start-date').value = (state.horizon === 'day' && state.anchor) || state.boot.today;
-    entryError('');
-    syncEntryVisibility();
-  }
-
-  function setEditing(t, mode) {
-    state.editing = t && mode === 'edit' ? { id: t.id, version: t.version, title: t.title, seriesId: t.seriesId || '' } : null;
-    var b = $('#edit-banner');
-    if (t && mode === 'edit') {
-      setText('#edit-banner-text', 'Editing: ' + t.title + (t.seriesId ? ' (repeating)' : ''));
-      b.hidden = false;
-    } else if (t && mode === 'duplicate') {
-      setText('#edit-banner-text', 'Duplicating — saving creates a new activity.');
-      b.hidden = false;
-    } else {
-      b.hidden = true;
-    }
-    $('#f-scope-wrap').hidden = !(state.editing && state.editing.seriesId);
-    $('#entry-form').classList.toggle('is-editing', !!state.editing);
-    setSaveState('');
-    setText('#entry-save span', state.editing ? 'Save changes' : 'Save');
-    $('#entry-save-another').hidden = !!state.editing;
-    setText('#entry-title-h', state.editing ? 'Edit activity' : 'Quick add');
-  }
-
-  function clockNow() {
-    var d = new Date();
-    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-  }
-  function setSaveState(msg, pending) {
-    var n = $('#entry-save-state');
-    n.textContent = msg || '';
-    n.classList.toggle('is-pending', !!pending);
-  }
-  function markDirty() {
-    if ($('#f-title').value.trim() || state.editing) setSaveState(state.editing ? 'Not saved yet — press Save changes.' : 'Not saved yet — press Save.', true);
-  }
-
-  function entryError(msg) {
-    setText('#entry-error-text', msg);
-    $('#entry-error').hidden = !msg;
-  }
-
-  function submitEntry(addAnother) {
-    entryError('');
-    var dto = readForm();
-    if (!dto.title) { entryError('Please enter a title.'); $('#f-title').focus(); return; }
-    var editing = state.editing;
-    var isGoal = dto.itemType === 'goal';
-    if (isGoal && editing) { entryError('Edit goals from Dashboard → Goals.'); return; }
-    var payload = isGoal ? readGoalForm(dto) : dto;
-    var key = 'save:' + (editing ? editing.id + ':' + editing.version : 'new') + ':' + JSON.stringify(payload);
-    var buttons = [$('#entry-save'), $('#entry-save-another')];
-    buttons.forEach(function (b) { b.disabled = true; });
-    var call = isGoal ? api('saveGoal', payload, requestIdFor(key), '', null)
-      : editing ? api('saveTask', payload, requestIdFor(key), editing.id, editing.version)
-      : api('saveTask', payload, requestIdFor(key), '', null);
-    call.then(function (res) {
-      settle(key);
-      if (isGoal) {
-        state.boot.goals = res.goals;
-        renderGoalOptions();
-        toast('Goal saved. See it in Dashboard → Goals.');
-        resetForm(false);
-        return;
-      }
-      toast(editing ? 'Changes saved.' : (dto.repeat ? 'Repeating activity saved.' : 'Saved to your planner.'));
-      resetForm(addAnother && !editing);
-      setSaveState('✓ ' + (editing ? 'Changes saved' : 'Saved') + ' at ' + clockNow() + (res.task ? ' — "' + res.task.title + '"' : ''));
-      if (addAnother && !editing) $('#f-title').focus();
-      if (res.task && !res.task.unscheduled && state.horizon === 'day') state.anchor = res.task.startDate;
-      applyMutation(res);
-    }).catch(function (err) {
-      if (err.code === 'CONFLICT' || err.code === 'VALIDATION' || err.code === 'NOT_FOUND') settle(key);
-      entryError((err.message || 'Could not save.') + (err.retryable ? ' Your text is kept — press Save again.' : ''));
-    }).then(function () {
-      buttons.forEach(function (b) { b.disabled = false; });
-    });
-  }
-
-  function renderGoalOptions() {
-    var sel = $('#f-goal');
-    var cur = sel.value;
-    clear(sel);
-    sel.appendChild(el('option', { value: '', text: 'No goal' }));
-    var goals = ((state.boot && state.boot.goals) || []).filter(function (g) { return !g.archived && g.status === 'active'; });
-    goals.forEach(function (g) { sel.appendChild(el('option', { value: g.id, text: g.title })); });
-    sel.appendChild(el('option', { value: '__new__', text: '＋ Create a new goal…' }));
-    sel.value = cur && cur !== '__new__' ? cur : '';
-    setText('#f-goal-hint', goals.length ? '' : 'No goals yet — choose "＋ Create a new goal…" to add one.');
-  }
-
-  /* ---------------- Tag picker (reusable library, no free-text tags on records) ---------------- */
-  var tagPicker = (function () {
-    var selected = [];
-    var active = -1;
-    var options = [];
-    function lib() { return (state.boot && state.boot.tags) || []; }
-    function byId(id) { var l = lib(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
-    function norm(s) { return String(s || '').normalize('NFKC').trim().replace(/^#/, '').replace(/\s+/g, ' ').toLowerCase(); }
-    function renderChips() {
-      var box = $('#tag-chips');
-      clear(box);
-      selected.forEach(function (id) {
-        var t = byId(id);
-        var rm = el('button', { type: 'button', className: 'chip-remove', 'aria-label': 'Remove tag ' + (t ? t.name : '') }, ['×']);
-        rm.addEventListener('click', function () { selected = selected.filter(function (x) { return x !== id; }); renderChips(); });
-        box.appendChild(el('span', { className: 'chip' }, [icon('tag'), t ? t.name : '(archived tag)', rm]));
-      });
-    }
-    function close() { $('#tag-suggest').hidden = true; $('#tag-input').setAttribute('aria-expanded', 'false'); active = -1; }
-    function choose(opt) {
-      if (opt.create) return createTag(opt.name, false);
-      if (selected.indexOf(opt.id) === -1) selected.push(opt.id);
-      $('#tag-input').value = '';
-      renderChips();
-      close();
-      $('#tag-input').focus();
-    }
-    function createTag(name, confirmSimilar) {
-      var key = 'tag:' + norm(name) + ':' + !!confirmSimilar;
-      api('createTag', { name: name, confirmSimilar: confirmSimilar }, requestIdFor(key)).then(function (res) {
-        settle(key);
-        state.boot.tags = res.tags;
-        if (res.status === 'similar') {
-          var names = res.similar.map(function (t) { return t.name; }).join(', ');
-          showSimilar(name, res.similar, names);
-          return;
-        }
-        if (res.status === 'archived_match') { toast('"' + res.tag.name + '" is archived. Reactivate it in Settings → Tag library.', true); return; }
-        if (res.tag && selected.indexOf(res.tag.id) === -1) selected.push(res.tag.id);
-        toast(res.status === 'created' ? 'Tag "' + res.tag.name + '" added to your library.' : 'Using existing tag "' + res.tag.name + '".');
-        $('#tag-input').value = '';
-        renderChips();
-        close();
-      }).catch(function (err) { settle(key); toast(err.message || 'Could not add tag.', true); });
-    }
-    function showSimilar(name, similar, names) {
-      var box = $('#tag-suggest');
-      clear(box);
-      box.appendChild(el('div', { className: 'hint', style: 'padding:8px 12px', text: 'Similar tag exists: ' + names + '. Use it, or create "' + name + '" anyway?' }));
-      similar.forEach(function (t) {
-        var b = el('button', { type: 'button', className: 'tag-option' }, [icon('tag'), 'Use "' + t.name + '"']);
-        b.addEventListener('mousedown', function (e) { e.preventDefault(); choose({ id: t.id }); });
-        box.appendChild(b);
-      });
-      var c = el('button', { type: 'button', className: 'tag-option' }, [icon('plus'), 'Create "' + name + '" anyway']);
-      c.addEventListener('mousedown', function (e) { e.preventDefault(); createTag(name, true); });
-      box.appendChild(c);
-      box.hidden = false;
-    }
-    function suggest() {
-      var q = $('#tag-input').value;
-      var nq = norm(q);
-      var box = $('#tag-suggest');
-      clear(box);
-      options = [];
-      var exact = false;
-      lib().forEach(function (t) {
-        if (selected.indexOf(t.id) !== -1) return;
-        var keys = [norm(t.name)].concat((t.aliases || []).map(norm));
-        if (keys.indexOf(nq) !== -1) exact = true;
-        if (!nq || keys.some(function (k) { return k.indexOf(nq) !== -1; })) options.push({ id: t.id, name: t.name, alias: nq && norm(t.name).indexOf(nq) === -1 });
-      });
-      options.sort(function (a, b) { return (norm(a.name).indexOf(nq) === 0 ? 0 : 1) - (norm(b.name).indexOf(nq) === 0 ? 0 : 1) || (a.name < b.name ? -1 : 1); });
-      options = options.slice(0, 12);
-      if (nq && !exact) options.push({ create: true, name: q.trim().replace(/^#/, '') });
-      options.forEach(function (o, i) {
-        var b = el('button', { type: 'button', className: 'tag-option', role: 'option', id: 'tag-opt-' + i, 'aria-selected': i === active ? 'true' : 'false' },
-          o.create ? [icon('plus'), 'Create tag "' + o.name + '"'] : [icon('tag'), o.name + (o.alias ? ' (alias match)' : '')]);
-        b.addEventListener('mousedown', function (e) { e.preventDefault(); choose(o); });
-        box.appendChild(b);
-      });
-      box.hidden = !options.length;
-      $('#tag-input').setAttribute('aria-expanded', options.length ? 'true' : 'false');
-    }
-    function bindPicker() {
-      var input = $('#tag-input');
-      input.addEventListener('input', function () { active = -1; if (input.value.trim()) suggest(); else close(); });
-      input.addEventListener('focus', suggest);
-      input.addEventListener('blur', function () { setTimeout(close, 150); });
-      input.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(options.length - 1, active + 1); suggest(); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); suggest(); }
-        else if (e.key === 'Enter') {
-          e.preventDefault();
-          if (active >= 0 && options[active]) choose(options[active]);
-          else if (options.length === 1 || (options[0] && !options[0].create && norm(options[0].name) === norm(input.value))) choose(options[0]);
-          else if (input.value.trim()) choose({ create: true, name: input.value.trim().replace(/^#/, '') });
-        } else if (e.key === 'Escape') close();
-        else if (e.key === 'Backspace' && !input.value && selected.length) { selected.pop(); renderChips(); }
-      });
-    }
-    return {
-      bind: bindPicker,
-      ids: function () { return selected.slice(); },
-      set: function (ids) { selected = (ids || []).slice(); renderChips(); }
-    };
-  })();
-
-  /* ---------------- Details drawer ---------------- */
-  var lastFocus = null;
-
-  function openDetail(t) {
-    state.detail = t;
-    detailError('');
-    $('#d-confirm').hidden = true;
-    $('#d-actual').value = t.actualMinutes === null || t.actualMinutes === undefined ? '' : t.actualMinutes;
-    $('#d-cnotes').value = '';
-    $('#d-move-date').value = t.startDate || (state.boot && state.boot.today) || '';
-    setText('#d-save-state', '');
-    $('#d-move-hint').hidden = true;
-    // Always refresh from the server so actions use the latest version (avoids false conflicts).
-    state.detailReady = api('getTask', t.id).then(function (fresh) {
-      if (state.detail && state.detail.id === fresh.id) { state.detail = fresh; renderDetail(); }
-    }).catch(function () { /* keep the list copy; actions will report any problem */ });
-    renderDetail();
-    lastFocus = document.activeElement;
-    $('#detail-backdrop').hidden = false;
-    $('#detail-drawer').hidden = false;
-    $('#detail-close').focus();
-  }
-
-  function closeDetail() {
-    $('#detail-backdrop').hidden = true;
-    $('#detail-drawer').hidden = true;
-    state.detail = null;
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
-  }
-
-  function kvRow(dl, label, value) {
-    if (value === null || value === undefined || value === '') return;
-    dl.appendChild(el('dt', { text: label }));
-    dl.appendChild(typeof value === 'string' ? el('dd', { text: value }) : el('dd', null, [value]));
-  }
-
-  function renderDetail() {
-    var t = state.detail;
-    if (!t) return;
-    setText('#d-title', t.title);
-    var chips = $('#d-chips');
-    clear(chips);
-    chips.appendChild(el('span', { className: 'chip', text: t.itemType === 'event' ? 'Event' : 'Task' }));
-    chips.appendChild(el('span', { className: 'chip chip-lavender', text: t.horizon.charAt(0).toUpperCase() + t.horizon.slice(1) }));
-    if (categoryName(t.categoryId)) chips.appendChild(el('span', { className: 'chip' }, [icon('tag'), categoryName(t.categoryId)]));
-    var pill = statusPill(t);
-    if (pill) chips.appendChild(pill);
-    (t.tagIds || []).forEach(function (id) { if (tagName(id)) chips.appendChild(el('span', { className: 'chip chip-lavender' }, ['#' + tagName(id)])); });
-    var sb = $('#d-series');
-    sb.hidden = !t.seriesId;
-    if (t.seriesId) {
-      setText('#d-series-text', t.series ? t.series.summary + (t.originalDate && t.originalDate !== t.startDate ? ' · originally ' + shortDate(t.originalDate) : '') : 'Repeating activity');
-      if (!t.series) {
-        api('getTask', t.id).then(function (full) { if (state.detail && state.detail.id === full.id) { state.detail = full; renderDetail(); } }).catch(function () {});
-      }
-    }
-    var goal = ((state.boot && state.boot.goals) || []).filter(function (g) { return g.id === t.parentGoalId; })[0];
-
-    var dl = $('#d-kv');
-    clear(dl);
-    var when = t.unscheduled ? 'No date yet' : longDate(t.startDate) + (t.endDate ? ' → ' + longDate(t.endDate) : '');
-    kvRow(dl, 'When', when);
-    if (!t.unscheduled) kvRow(dl, 'Time', t.allDay ? 'All day' : (t.startTime ? t.startTime + (t.endTime ? ' – ' + t.endTime : '') : ''));
-    kvRow(dl, 'Venue', t.venue);
-    if (t.meetingUrl && /^https?:\/\//i.test(t.meetingUrl)) {
-      var a = el('a', { href: t.meetingUrl, target: '_blank', rel: 'noopener noreferrer', text: t.meetingUrl });
-      kvRow(dl, 'Link', a);
-    }
-    kvRow(dl, 'Priority', t.priority);
-    if (goal) kvRow(dl, 'Goal', goal.title);
-    kvRow(dl, 'Project', t.project);
-    kvRow(dl, 'Estimate', t.estimatedMinutes !== null && t.estimatedMinutes !== undefined ? t.estimatedMinutes + ' min' : '');
-    kvRow(dl, 'Actual time', t.actualMinutes !== null && t.actualMinutes !== undefined ? t.actualMinutes + ' min' : '');
-    kvRow(dl, 'Completion note', t.completionNotes);
-    $('#d-notes-wrap').hidden = !t.notes;
-    setText('#d-notes', t.notes);
-
-    var active = t.status === 'pending' || t.status === 'in_progress';
-    $('#d-complete').hidden = t.archived || !active;
-    $('#d-do-start').hidden = t.status !== 'pending';
-    $('#d-do-skip').hidden = !t.seriesId;
-    var inTop = (state.top3 || []).indexOf(t.id) !== -1;
-    setText('#d-do-top3 span', inTop ? 'Remove from top 3' : 'Add to top 3');
-    $('#d-undo').hidden = t.archived || active;
-    setText('#d-done-text', t.status === 'completed' ? 'Completed.' : 'This activity is ' + t.status.replace('_', ' ') + '.');
-    $('#d-do-undo').textContent = t.status === 'completed' ? 'Undo completion' : 'Make active again';
-    $('#d-move').hidden = t.archived;
-    $('#d-do-edit').hidden = t.archived;
-    $('#d-do-cancel').hidden = t.archived || !active;
-    $('#d-do-archive').hidden = t.archived;
-    $('#d-archived-actions').hidden = !t.archived;
-  }
-
-  function detailError(msg) {
-    setText('#detail-error-text', msg);
-    $('#detail-error').hidden = !msg;
-  }
-
-  /** Run a versioned action on the open activity. */
-  function detailAction(method, args, label, button) {
-    if (!state.detail) return;
-    if (button) button.disabled = true;
-    // Wait for the fresh copy fetched on open, so the action carries the latest version.
-    (state.detailReady || Promise.resolve()).then(function () { runDetailAction(method, args, label, button); });
-  }
-  function runDetailAction(method, args, label, button) {
-    var t = state.detail;
-    if (!t) { if (button) button.disabled = false; return; }
-    detailError('');
-    var key = method + ':' + t.id + ':' + t.version + ':' + JSON.stringify(args);
-    if (button) button.disabled = true;
-    var full = [method, t.id].concat(args).concat([t.version, requestIdFor(key)]);
-    api.apply(null, full).then(function (res) {
-      settle(key);
-      toast(label);
-      setText('#d-save-state', '✓ Saved at ' + clockNow() + ' — ' + label.replace(/\.$/, ''));
-      $('#d-move-hint').hidden = true;
-      if (res.task) state.detail = res.task;
-      renderDetail();
-      applyMutation(res);
-    }).catch(function (err) {
-      if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT' && err.code !== 'BUSY') settle(key);
-      detailError(err.message || 'Could not update.');
-      if (err.code === 'CONFLICT') {
-        detailError('This activity was just updated. The latest version is now shown — please press the button again.');
-        api('getTask', t.id).then(function (fresh) { state.detail = fresh; renderDetail(); }).catch(function () {});
-      }
-    }).then(function () { if (button) button.disabled = false; });
-  }
-
-  var pendingConfirm = null;
-  function confirmThen(text, fn) {
-    setText('#d-confirm-text', text);
-    pendingConfirm = fn;
-    $('#d-confirm').hidden = false;
-    $('#d-confirm-yes').focus();
-  }
-
-  /* ---------------- Dashboard ---------------- */
-  function privacyLabel(v) {
-    return v === 'private' ? 'Private — only you' : v === 'link_shared' ? 'Shared by link — review in Drive' : v === 'not_created' ? 'Created when you add your first file' : 'Could not verify';
-  }
-
-  function renderDashboard(data) {
-    if (window.LPDash && window.LPDash.render) { window.LPDash.render(data); return; }
-    var box = $('#analytics');
-    clear(box);
-    var stats = el('div', { className: 'stat-list' }, [
-      ['Activities', data.workspace.taskCount], ['Categories', data.categories.length], ['Tags', data.tags.length], ['Goals', (data.goals || []).length]
-    ].map(function (p) { return el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: p[0] }), el('div', { className: 'stat-value', text: String(p[1]) })]); }));
-    box.appendChild(el('section', { className: 'card' }, [el('h2', { text: 'Workspace at a glance' }), stats]));
-    var kv = el('dl', { className: 'kv' });
-    kvRow(kv, 'Workbook', privacyLabel(data.workspace.workbookSharing));
-    kvRow(kv, 'Documents folder', privacyLabel(data.workspace.documentsSharing));
-    box.appendChild(el('section', { className: 'card' }, [el('h2', { text: 'Privacy check' }), kv]));
-  }
-
-  function showSub(name) {
-    $all('[data-sub]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sub') === name ? 'true' : 'false'); });
-    ['overview', 'documents', 'goals', 'reviews'].forEach(function (n) { $('#sub-' + n).hidden = n !== name; });
-    if (name === 'goals') loadGoals();
-    if (name === 'reviews') loadReview();
-    if (name === 'documents' && window.LPDocs) window.LPDocs.show();
-    if (name === 'overview' && window.LPDash && window.LPDash.load) window.LPDash.load();
-  }
-
-  /* ---- Goals ---- */
-  var goalEditing = null;
-  function loadGoals() {
-    api('listGoals', {}).then(function (goals) { state.boot.goals = goals; renderGoals(); renderGoalOptions(); })
-      .catch(function (err) { toast(err.message || 'Could not load goals.', true); });
-  }
-  function renderGoals() {
-    var box = $('#goal-list');
-    clear(box);
-    var goals = (state.boot.goals || []).filter(function (g) { return !g.archived; });
-    if (!goals.length) { box.appendChild(el('div', { className: 'empty' }, [icon('target'), el('p', { text: 'No goals yet. Add one with "New goal" or choose Type → Goal in Quick add.' })])); return; }
-    goals.forEach(function (g) {
-      var bar = el('div', { className: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': g.progress.percent === null ? '0' : String(g.progress.percent), 'aria-label': g.title + ' progress' });
-      var fill = el('span');
-      fill.style.width = (g.progress.percent || 0) + '%';
-      bar.appendChild(fill);
-      var row = el('button', { type: 'button', className: 'goal-row', style: 'border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%' }, [
-        el('div', { className: 'section-row' }, [el('div', { className: 'agenda-title', text: g.title }),
-          el('span', { className: 'status-pill ' + (g.status === 'achieved' ? 'status-completed' : 'status-in_progress'), text: g.status })]),
-        bar,
-        el('div', { className: 'agenda-meta' }, [
-          el('span', { text: g.progress.percent === null ? g.progress.label : g.progress.percent + '% · ' + g.progress.label }),
-          g.targetDate ? el('span', null, [icon('calendar'), 'by ' + shortDate(g.targetDate)]) : null,
-          categoryName(g.categoryId) ? el('span', null, [icon('tag'), categoryName(g.categoryId)]) : null
-        ])
-      ]);
-      row.addEventListener('click', function () { openGoal(g); });
-      box.appendChild(row);
-    });
-  }
-  function openGoal(g) {
-    goalEditing = g || null;
-    var sel = $('#gd-cat');
-    clear(sel);
-    sel.appendChild(el('option', { value: '', text: 'No category' }));
-    state.boot.categories.forEach(function (c) { sel.appendChild(el('option', { value: c.id, text: c.name })); });
-    $('#gd-title').value = g ? g.title : '';
-    $('#gd-date').value = g ? g.targetDate || '' : '';
-    sel.value = g ? g.categoryId || '' : '';
-    $('#gd-mode').value = g ? g.progressMode : 'tasks';
-    $('#gd-current').value = g && g.currentValue !== null ? g.currentValue : '';
-    $('#gd-target').value = g && g.targetValue !== null ? g.targetValue : '';
-    $('#gd-unit').value = g ? g.unit || '' : '';
-    $('#gd-status').value = g ? g.status : 'active';
-    $('#gd-notes').value = g ? g.notes || '' : '';
-    $('#goal-archive').hidden = !g;
-    setText('#goal-error-text', ''); $('#goal-error').hidden = true;
-    $('#goal-backdrop').hidden = false; $('#goal-drawer').hidden = false;
-    $('#gd-title').focus();
-  }
-  function closeGoal() { $('#goal-backdrop').hidden = true; $('#goal-drawer').hidden = true; }
-  function goalSubmit(ev) {
-    ev.preventDefault();
-    var num = function (v) { return v === '' ? null : Number(v); };
-    var payload = { title: $('#gd-title').value.trim(), targetDate: $('#gd-date').value, categoryId: $('#gd-cat').value,
-      progressMode: $('#gd-mode').value, currentValue: num($('#gd-current').value), targetValue: num($('#gd-target').value),
-      unit: $('#gd-unit').value.trim(), status: $('#gd-status').value, notes: $('#gd-notes').value };
-    var key = 'goal:' + (goalEditing ? goalEditing.id + ':' + goalEditing.version : 'new') + JSON.stringify(payload);
-    $('#goal-save').disabled = true;
-    api('saveGoal', payload, requestIdFor(key), goalEditing ? goalEditing.id : '', goalEditing ? goalEditing.version : null).then(function (res) {
-      settle(key); state.boot.goals = res.goals; renderGoals(); renderGoalOptions(); closeGoal(); toast('Goal saved.');
-      if (state.goalForTask && res.goal) { $('#f-goal').value = res.goal.id; markDirty(); }
-      state.goalForTask = false;
-    }).catch(function (err) {
-      if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
-      setText('#goal-error-text', err.message || 'Could not save goal.'); $('#goal-error').hidden = false;
-    }).then(function () { $('#goal-save').disabled = false; });
-  }
-
-  /* ---- Reviews ---- */
-  var rev = { type: 'week', date: null, data: null };
-  function loadReview() {
-    if (!rev.date) rev.date = state.boot.today;
-    api('getReview', rev.type, rev.date).then(function (r) { rev.data = r; renderReview(); })
-      .catch(function (err) { toast(err.message || 'Could not load review.', true); });
-  }
-  function renderReview() {
-    var r = rev.data;
-    setText('#rev-label', r.type === 'year' ? r.start.slice(0, 4) : r.type === 'month' ? MONTHS[+r.start.slice(5, 7) - 1] + ' ' + r.start.slice(0, 4) : dayMonth(r.start) + ' – ' + dayMonth(r.end) + ' ' + r.end.slice(0, 4));
-    var st = $('#rev-stats');
-    clear(st);
-    [['Completed', r.stats.completed], ['Still open', r.stats.open], ['Overdue', r.stats.overdue],
-      ['Hours recorded', (r.stats.actualMinutes / 60).toFixed(1) + (r.stats.missingActual ? ' (' + r.stats.missingActual + ' without time)' : '')]]
-      .forEach(function (p) { st.appendChild(el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: p[0] }), el('div', { className: 'stat-value', text: String(p[1]) })])); });
-    var lists = $('#rev-lists');
-    clear(lists);
-    if (r.stats.completedTitles.length) lists.appendChild(el('div', null, [el('div', { className: 'muted small', text: 'Completed' }), el('p', { text: r.stats.completedTitles.join(' · ') })]));
-    if (r.stats.openTitles.length) lists.appendChild(el('div', null, [el('div', { className: 'muted small', text: 'Still open (carry forward from Planner → Overdue)' }), el('p', { text: r.stats.openTitles.join(' · ') })]));
-    $('#rev-wins').value = r.review ? r.review.wins : '';
-    $('#rev-reflection').value = r.review ? r.review.reflection : '';
-    $('#rev-next-p').value = r.review ? r.review.nextPriorities : '';
-    $('#rev-error').hidden = true;
-  }
-  function reviewSubmit(ev) {
-    ev.preventDefault();
-    var payload = { type: rev.type, date: rev.data.start, wins: $('#rev-wins').value, reflection: $('#rev-reflection').value, nextPriorities: $('#rev-next-p').value };
-    var v = rev.data.review ? rev.data.review.version : null;
-    var key = 'rev:' + JSON.stringify(payload) + v;
-    $('#rev-save').disabled = true;
-    api('saveReview', payload, requestIdFor(key), v).then(function (r) { settle(key); rev.data = r; renderReview(); toast('Review saved.'); })
-      .catch(function (err) { if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key); setText('#rev-error-text', err.message || 'Could not save.'); $('#rev-error').hidden = false; })
-      .then(function () { $('#rev-save').disabled = false; });
-  }
-  function shiftReview(dir) {
-    var d = rev.data ? rev.data.start : state.boot.today;
-    rev.date = rev.type === 'week' ? addDays(d, 7 * dir) : rev.type === 'month' ? addMonths(d, dir) : (parseInt(d.slice(0, 4), 10) + dir) + '-01-01';
-    loadReview();
+  function showModuleError(sec, e) {
+    try { console.error('LifePlanner module error: ' + (e && e.name) + ' ' + (e && e.message)); } catch (x) { /* ignore */ }
+    sec.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: 'Something went wrong showing this page. Reload to try again.' })]));
   }
 
   /* ---------------- Settings drawer ---------------- */
   var settingsFocus = null;
   function openSettings() {
-    var d = state.boot;
-    if (!d || d.state !== 'ready') return;
+    var d = state.boot; if (!d || d.state !== 'ready') return;
     var p = d.profile;
-    $('#s-name').value = p.displayName;
-    $('#s-year').value = p.selectedYear;
+    closeMore();
+    $('#s-name').value = p.displayName; $('#s-year').value = p.selectedYear;
     $all('input[name="s-theme"]').forEach(function (r) { r.checked = r.value === p.theme; });
     accentPills($('#s-accent'), 's-accent', d.accents, p.accent);
-    var tags = $('#s-tags');
-    clear(tags);
-    if (!d.tags.length) tags.appendChild(el('p', { className: 'hint', text: 'No tags yet.' }));
-    d.tags.forEach(function (t) { tags.appendChild(el('span', { className: 'chip' }, [icon('tag'), t.name])); });
     setText('[data-ws="schema"]', d.workspace.schemaVersion ? 'v' + d.workspace.schemaVersion : 'unknown');
-    setText('[data-ws="provisioned"]', d.workspace.provisionedAt ? d.workspace.provisionedAt.slice(0, 10) : 'unknown');
-    setText('[data-ws="version"]', d.app.version);
+    setText('[data-ws="provisioned"]', d.workspace.provisionedAt ? fmtDate(d.workspace.provisionedAt.slice(0, 10)) : 'unknown');
+    setText('[data-ws="version"]', d.app.version + ' — ' + (d.app.edition || ''));
     settingsError('');
     settingsFocus = document.activeElement;
-    $('#settings-backdrop').hidden = false;
-    $('#settings-drawer').hidden = false;
+    $('#settings-backdrop').hidden = false; $('#settings-drawer').hidden = false;
     $('#s-name').focus();
+    if (LP.renderBackups) LP.renderBackups();
   }
-
   function closeSettings(revert) {
     if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
-    $('#settings-backdrop').hidden = true;
-    $('#settings-drawer').hidden = true;
+    $('#settings-backdrop').hidden = true; $('#settings-drawer').hidden = true;
     if (settingsFocus && settingsFocus.focus) settingsFocus.focus();
   }
-
-  function settingsError(msg, conflict) {
-    setText('#settings-error-text', msg);
-    $('#settings-error').hidden = !msg;
-    $('#settings-error-actions').hidden = !conflict;
-  }
-
-  function previewSettingsTheme() {
-    var t = $('input[name="s-theme"]:checked');
-    var a = $('input[name="s-accent"]:checked');
-    applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
-  }
-
+  function settingsError(msg, conflict) { setText('#settings-error-text', msg); $('#settings-error').hidden = !msg; $('#settings-error-actions').hidden = !conflict; }
   function settingsSubmit(ev) {
-    ev.preventDefault();
-    settingsError('');
+    ev.preventDefault(); settingsError('');
     var p = state.boot.profile;
-    var name = $('#s-name').value.trim();
-    var year = parseInt($('#s-year').value, 10);
+    var name = $('#s-name').value.trim(), year = parseInt($('#s-year').value, 10);
     if (!name) { settingsError('Display name is required.'); return; }
-    if (!(year >= 2020 && year <= 2100)) { settingsError('Planning year must be between 2020 and 2100.'); return; }
-    var t = $('input[name="s-theme"]:checked');
-    var a = $('input[name="s-accent"]:checked');
+    if (!(year >= 2020 && year <= 2100)) { settingsError('Year must be between 2020 and 2100.'); return; }
+    var t = $('input[name="s-theme"]:checked'), a = $('input[name="s-accent"]:checked');
     var patch = {};
     if (name !== p.displayName) patch.displayName = name;
     if (year !== p.selectedYear) patch.selectedYear = year;
@@ -1172,225 +310,82 @@
     if (!Object.keys(patch).length) { closeSettings(false); return; }
     saveProfilePatch(patch, $('#settings-save')).then(function (ok) { if (ok) closeSettings(false); });
   }
-
-  /** Shared by drawer and the year banner. Resolves true on confirmed save. */
   function saveProfilePatch(patch, button) {
     if (button) button.disabled = true;
     var key = 'settings:' + JSON.stringify(patch);
     return api('saveSettings', patch, requestIdFor(key), state.boot.profile.settingsVersion).then(function (profile) {
-      settle(key);
-      state.boot.profile = profile;
-      state.yearBannerDismissed = false;
-      renderShell(state.boot);
-      toast('Settings saved.');
+      settle(key); state.boot.profile = profile; renderChrome(state.boot); toast('Settings saved.');
+      var mod = state.modules[state.view]; if (mod && mod.show) mod.show();
       return true;
     }).catch(function (err) {
       if (err.code === 'CONFLICT') settle(key);
-      if ($('#settings-drawer').hidden) toast(err.message || 'Could not save settings.', true);
-      else settingsError(err.message || 'Could not save settings.', err.code === 'CONFLICT');
+      if ($('#settings-drawer').hidden) toast(err.message || 'Could not save settings.', true); else settingsError(err.message || 'Could not save settings.', err.code === 'CONFLICT');
       return false;
-    }).then(function (ok) {
-      if (button) button.disabled = false;
-      return ok;
-    });
+    }).then(function (ok) { if (button) button.disabled = false; return ok; });
   }
 
-  /* ---------------- Quick colours & theme (any screen) ---------------- */
+  /* ---------------- Colours panel ---------------- */
   var ap = { saving: false, pending: null, saved: null };
   function openAppearance() {
-    var d = state.boot;
-    if (!d || d.state !== 'ready') return;
-    var p = d.profile;
-    ap.saved = { theme: p.theme, accent: p.accent };
-    $all('input[name="ap-theme"]').forEach(function (r) { r.checked = r.value === p.theme; });
-    accentPills($('#ap-accent'), 'ap-accent', d.accents, p.accent);
+    var d = state.boot; if (!d || d.state !== 'ready') return;
+    closeMore();
+    ap.saved = { theme: d.profile.theme, accent: d.profile.accent };
+    $all('input[name="ap-theme"]').forEach(function (r) { r.checked = r.value === d.profile.theme; });
+    accentPills($('#ap-accent'), 'ap-accent', d.accents, d.profile.accent);
     setText('#ap-status', 'Changes apply instantly and are saved to your account.');
-    $('#appearance-backdrop').hidden = false;
-    $('#appearance-panel').hidden = false;
-    var cur = $('input[name="ap-theme"]:checked');
-    if (cur) cur.focus();
+    $('#appearance-backdrop').hidden = false; $('#appearance-panel').hidden = false;
+    var cur = $('input[name="ap-theme"]:checked'); if (cur) cur.focus();
   }
   function closeAppearance() { $('#appearance-backdrop').hidden = true; $('#appearance-panel').hidden = true; }
   function appearanceChanged() {
-    var t = $('input[name="ap-theme"]:checked');
-    var a = $('input[name="ap-accent"]:checked');
+    var t = $('input[name="ap-theme"]:checked'), a = $('input[name="ap-accent"]:checked');
     var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest' };
-    applyTheme(want.theme, want.accent); // preview immediately
-    ap.pending = want;
-    flushAppearance();
+    applyTheme(want.theme, want.accent); ap.pending = want; flushAppearance();
   }
   function flushAppearance() {
     if (ap.saving || !ap.pending) return;
-    var want = ap.pending;
-    ap.pending = null;
-    var p = state.boot.profile;
-    var patch = {};
+    var want = ap.pending; ap.pending = null;
+    var p = state.boot.profile, patch = {};
     if (want.theme !== p.theme) patch.theme = want.theme;
     if (want.accent !== p.accent) patch.accent = want.accent;
     if (!Object.keys(patch).length) return;
-    ap.saving = true;
-    setText('#ap-status', 'Saving…');
+    ap.saving = true; setText('#ap-status', 'Saving…');
     var key = 'appearance:' + JSON.stringify(patch) + ':' + p.settingsVersion;
     api('saveSettings', patch, requestIdFor(key), p.settingsVersion).then(function (profile) {
-      settle(key);
-      state.boot.profile = profile;
-      ap.saved = { theme: profile.theme, accent: profile.accent };
-      setText('#ap-status', 'Saved to your account.');
+      settle(key); state.boot.profile = profile; ap.saved = { theme: profile.theme, accent: profile.accent }; setText('#ap-status', 'Saved to your account.');
     }).catch(function (err) {
       if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
-      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent); // revert preview
-      setText('#ap-status', (err.message || 'Could not save colours.') + (err.code === 'CONFLICT' ? ' Reload the page and try again.' : ''));
+      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent);
+      setText('#ap-status', (err.message || 'Could not save colours.'));
     }).then(function () { ap.saving = false; flushAppearance(); });
   }
 
-  function reloadAfterConflict() {
-    api('getBootstrap').then(function (data) {
-      state.boot = data;
-      if (data.state === 'ready') { renderShell(data); openSettings(); }
-    }).catch(function (err) { settingsError(err.message || 'Could not reload.'); });
-  }
+  /* ---------------- More menu (mobile) ---------------- */
+  function openMore() { $('#more-backdrop').hidden = false; $('#more-panel').hidden = false; var b = $('#more-panel button'); if (b) b.focus(); }
+  function closeMore() { $('#more-backdrop').hidden = true; $('#more-panel').hidden = true; }
 
   /* ---------------- Wire up ---------------- */
   function bind() {
     if (window.__LP_DEMO__) $('#demo-banner').hidden = false;
     $('#boot-retry').addEventListener('click', boot);
     $('#onboarding-form').addEventListener('submit', onboardingSubmit);
-    var obTheme = function () {
-      var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
-      applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
-    };
-    $('#ob-theme').addEventListener('change', obTheme);
-    $('#ob-accent').addEventListener('change', obTheme);
-
-    $all('[data-nav]').forEach(function (b) {
-      b.addEventListener('click', function () { navigate(b.getAttribute('data-nav')); });
-    });
-    $all('[data-horizon]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        state.horizon = b.getAttribute('data-horizon');
-        $all('[data-horizon]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-        if (state.horizon === 'year' && state.boot && state.boot.profile &&
-            parseInt(state.anchor.slice(0, 4), 10) !== state.boot.profile.selectedYear) {
-          state.anchor = state.boot.profile.selectedYear + '-01-01';
-        }
-        loadList();
-      });
-    });
-    $('#period-prev').addEventListener('click', function () { shiftPeriod(-1); });
-    $('#period-next').addEventListener('click', function () { shiftPeriod(1); });
-    $('#period-today').addEventListener('click', function () { state.anchor = state.boot.today; loadList(); });
-
-    $('#f-unscheduled').addEventListener('change', syncEntryVisibility);
-    $('#f-allday').addEventListener('change', syncEntryVisibility);
-    $('#details-toggle').addEventListener('click', function () {
-      var open = this.getAttribute('aria-expanded') !== 'true';
-      this.setAttribute('aria-expanded', open ? 'true' : 'false');
-      $('#f-details').hidden = !open;
-    });
-    $('#entry-form').addEventListener('submit', function (ev) { ev.preventDefault(); submitEntry(false); });
-    $('#entry-save-another').addEventListener('click', function () { submitEntry(true); });
-    $('#edit-cancel').addEventListener('click', function () { resetForm(false); });
-    $('#edit-save').addEventListener('click', function () { submitEntry(false); });
-    $('#entry-form').addEventListener('input', markDirty);
-    $('#entry-form').addEventListener('change', function (ev) {
-      if (ev.target && ev.target.id === 'f-goal' && ev.target.value === '__new__') {
-        state.goalForTask = true;
-        ev.target.value = '';
-        openGoal(null);
-        return;
-      }
-      markDirty();
-    });
-    $('#d-move-date').addEventListener('change', function () {
-      $('#d-move-hint').hidden = !state.detail || $('#d-move-date').value === state.detail.startDate;
-    });
-
-    $('#year-switch-today').addEventListener('click', function () {
-      saveProfilePatch({ selectedYear: parseInt(state.boot.today.slice(0, 4), 10) }, this);
-    });
-    $('#year-keep').addEventListener('click', function () {
-      state.yearBannerDismissed = true;
-      $('#year-banner').hidden = true;
-    });
-
-    // Details drawer
-    $('#detail-close').addEventListener('click', closeDetail);
-    $('#detail-backdrop').addEventListener('click', closeDetail);
-    $('#d-do-complete').addEventListener('click', function () {
-      var mins = $('#d-actual').value;
-      detailAction('setTaskStatus', ['completed', { actualMinutes: mins === '' ? null : Number(mins), completionNotes: $('#d-cnotes').value }], 'Marked as done.', this);
-    });
-    $('#d-do-start').addEventListener('click', function () { detailAction('setTaskStatus', ['in_progress', null], 'Marked in progress.', this); });
-    $('#d-do-undo').addEventListener('click', function () { detailAction('setTaskStatus', ['pending', null], 'Activity is active again.', this); });
-    $all('[data-move]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var n = parseInt(b.getAttribute('data-move'), 10);
-        var base = n === 1 ? state.boot.today : (state.detail && state.detail.startDate) || state.boot.today;
-        $('#d-move-date').value = addDays(base, n); // Tomorrow = today + 1; Next week = same weekday + 7
-        $('#d-move-hint').hidden = false;
-      });
-    });
-    $('#d-do-move').addEventListener('click', function () {
-      var d = $('#d-move-date').value;
-      if (!d) { detailError('Choose a date first.'); return; }
-      var t = state.detail;
-      var dates = { startDate: d };
-      if (t.endDate && t.startDate) {
-        var span = Math.round((parseIso(t.endDate) - parseIso(t.startDate)) / 86400000);
-        dates.endDate = addDays(d, span); // keep multi-day length
-      }
-      detailAction('rescheduleTask', [dates], 'Moved to ' + shortDate(d) + '.', this);
-    });
-    $('#d-do-edit').addEventListener('click', function () {
-      var t = state.detail;
-      closeDetail();
-      navigate('planner');
-      fillForm(t);
-      setEditing(t, 'edit');
-      $('#entry-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      $('#f-title').focus();
-    });
-    $('#d-do-duplicate').addEventListener('click', function () {
-      var t = state.detail;
-      closeDetail();
-      navigate('planner');
-      fillForm(t);
-      setEditing(t, 'duplicate');
-      state.editing = null;
-      $('#entry-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      $('#f-title').focus();
-    });
-    $('#d-do-cancel').addEventListener('click', function () {
-      confirmThen('Cancel this activity? It stays in your history and can be made active again.', function () {
-        detailAction('setTaskStatus', ['cancelled', null], 'Activity cancelled.', null);
-      });
-    });
-    $('#d-do-archive').addEventListener('click', function () {
-      confirmThen('Archive this activity? It will be hidden from your lists but kept in your Sheet. You can restore it.', function () {
-        detailAction('archiveTask', [], 'Archived.', null);
-      });
-    });
-    $('#d-do-restore').addEventListener('click', function () { detailAction('restoreTask', [], 'Restored.', this); });
-    $('#d-do-delete').addEventListener('click', function () {
-      var t = state.detail;
-      confirmThen('Delete "' + t.title + '" permanently? This removes it from your Sheet and cannot be undone. Attached files stay in your Drive (only unlinked).', function () {
-        var key = 'delete:' + t.id + ':' + t.version;
-        api('deleteTaskPermanently', t.id, t.version, requestIdFor(key)).then(function (res) {
-          settle(key); toast('Deleted permanently.'); closeDetail(); applyMutation(res);
-          if (window.LPArchive) window.LPArchive.refresh();
-        }).catch(function (err) { settle(key); detailError(err.message || 'Could not delete.'); });
-      });
-    });
-    $('#d-confirm-yes').addEventListener('click', function () {
-      $('#d-confirm').hidden = true;
-      var fn = pendingConfirm; pendingConfirm = null;
-      if (fn) fn();
-    });
-    $('#d-confirm-no').addEventListener('click', function () { $('#d-confirm').hidden = true; pendingConfirm = null; });
-
-    // Settings drawer
+    var obTheme = function () { var t = $('input[name="theme"]:checked'), a = $('input[name="accent"]:checked'); applyTheme(t ? t.value : 'system', a ? a.value : 'forest'); };
+    $('#ob-theme').addEventListener('change', obTheme); $('#ob-accent').addEventListener('change', obTheme);
+    $all('[data-nav]').forEach(function (b) { b.addEventListener('click', function () { navigate(b.getAttribute('data-nav')); }); });
     $all('[data-open-settings]').forEach(function (b) { b.addEventListener('click', openSettings); });
     $all('[data-open-appearance]').forEach(function (b) { b.addEventListener('click', openAppearance); });
+    $all('[data-open]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        closeMore();
+        if (!$('#settings-drawer').hidden) closeSettings(false);
+        var what = b.getAttribute('data-open');
+        var fn = { categories: LP.openCategoryManager, tags: LP.openTagManager, contacts: LP.openContactManager, archive: LP.openArchive }[what];
+        if (typeof fn === 'function') fn(); else toast('This manager is not available in this version yet.', true);
+      });
+    });
+    $('#more-btn').addEventListener('click', openMore);
+    $('#more-backdrop').addEventListener('click', closeMore);
+    $('#migration-open').addEventListener('click', function () { if (LP.openMigrationReview) LP.openMigrationReview(); });
     $('#ap-close').addEventListener('click', closeAppearance);
     $('#appearance-backdrop').addEventListener('click', closeAppearance);
     $('#appearance-panel').addEventListener('change', appearanceChanged);
@@ -1399,95 +394,33 @@
     $('#settings-backdrop').addEventListener('click', function () { closeSettings(true); });
     $('#settings-form').addEventListener('submit', settingsSubmit);
     $('#settings-form').addEventListener('change', function (ev) {
-      if (ev.target && (ev.target.name === 's-theme' || ev.target.name === 's-accent')) previewSettingsTheme();
+      if (ev.target && (ev.target.name === 's-theme' || ev.target.name === 's-accent')) {
+        var t = $('input[name="s-theme"]:checked'), a = $('input[name="s-accent"]:checked'); applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+      }
     });
-    $('#settings-reload').addEventListener('click', reloadAfterConflict);
+    $('#settings-reload').addEventListener('click', function () { reloadBoot().then(openSettings); });
+    $('#confirm-yes').addEventListener('click', function () { closeConfirm(true); });
+    $('#confirm-no').addEventListener('click', function () { closeConfirm(false); });
+    $('#confirm-backdrop').addEventListener('click', function () { closeConfirm(false); });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
-      if (!$('#appearance-panel').hidden) closeAppearance();
-      else if (!$('#goal-drawer').hidden) closeGoal();
-      else if (!$('#detail-drawer').hidden) closeDetail();
-      else if (!$('#settings-drawer').hidden) closeSettings(true);
+      if (!$('#confirm-dialog').hidden) return closeConfirm(false);
+      if (openDrawers.length) { var top = document.getElementById(openDrawers[openDrawers.length - 1]); if (top && top._api) top._api.close(); return; }
+      if (!$('#appearance-panel').hidden) return closeAppearance();
+      if (!$('#more-panel').hidden) return closeMore();
+      if (!$('#settings-drawer').hidden) return closeSettings(true);
     });
-
-    window.addEventListener('beforeunload', function (ev) {
-      var dirty = $('#f-title') && $('#f-title').value.trim() && !$('#shell').hidden;
-      if (dirty) { ev.preventDefault(); ev.returnValue = ''; }
-    });
-
-    // Sprint 3
-    $('#entry-new').addEventListener('click', function () {
-      navigate('planner');
-      resetForm(false);
-      $('#entry-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      $('#f-title').focus();
-    });
-    ['#f-type', '#f-repeat', '#f-ends', '#f-start-date', '#f-interval', '#f-missing', '#f-repeat-end', '#f-repeat-count'].forEach(function (sel) {
-      $(sel).addEventListener('change', syncEntryVisibility);
-    });
-    $('#f-weekdays').addEventListener('change', schedulePreview);
-    $('#f-month-wrap').addEventListener('change', syncEntryVisibility);
-    $('#f-scope-wrap').addEventListener('change', syncEntryVisibility);
-    tagPicker.bind();
-    $('#carry-all').addEventListener('click', function () {
-      var ids = state.carryIds || [];
-      if (!ids.length) return;
-      var key = 'carry:' + ids.join(',') + ':' + state.boot.today;
-      this.disabled = true;
-      var btn = this;
-      api('carryForward', ids, state.boot.today, requestIdFor(key)).then(function (res) {
-        settle(key); toast('Moved ' + res.moved + ' activit' + (res.moved === 1 ? 'y' : 'ies') + ' to today.'); applyMutation(res);
-      }).catch(function (err) { toast(err.message || 'Could not move.', true); }).then(function () { btn.disabled = false; });
-    });
-    $('#d-do-skip').addEventListener('click', function () {
-      confirmThen('Skip this occurrence only? The rest of the series stays as it is.', function () {
-        detailAction('setTaskStatus', ['skipped', null], 'Occurrence skipped.', null);
-      });
-    });
-    $('#d-do-top3').addEventListener('click', function () {
-      var t = state.detail;
-      var day = state.list && state.list.view === 'day' ? state.list.from : state.boot.today;
-      var cur = (state.top3 || []).slice();
-      var i = cur.indexOf(t.id);
-      if (i !== -1) cur.splice(i, 1);
-      else if (cur.length >= 3) { detailError('Top 3 is full. Remove one first.'); return; }
-      else cur.push(t.id);
-      var key = 'top3:' + day + ':' + cur.join(',');
-      api('setTop3', day, cur, requestIdFor(key)).then(function (r) {
-        settle(key); state.top3 = r.ids; renderDetail(); loadList(); toast(i !== -1 ? 'Removed from top 3.' : 'Added to top 3.');
-      }).catch(function (err) { settle(key); detailError(err.message || 'Could not update top 3.'); });
-    });
-    $all('[data-sub]').forEach(function (b) { b.addEventListener('click', function () { showSub(b.getAttribute('data-sub')); }); });
-    $('#goal-new').addEventListener('click', function () { openGoal(null); });
-    $('#goal-close').addEventListener('click', closeGoal);
-    $('#goal-backdrop').addEventListener('click', closeGoal);
-    $('#goal-form').addEventListener('submit', goalSubmit);
-    $('#goal-archive').addEventListener('click', function () {
-      if (!goalEditing) return;
-      var key = 'goalarch:' + goalEditing.id + ':' + goalEditing.version;
-      api('archiveGoal', goalEditing.id, goalEditing.version, requestIdFor(key)).then(function (res) {
-        settle(key); state.boot.goals = res.goals; renderGoals(); renderGoalOptions(); closeGoal(); toast('Goal archived.');
-      }).catch(function (err) { settle(key); setText('#goal-error-text', err.message || 'Could not archive.'); $('#goal-error').hidden = false; });
-    });
-    $all('[data-rev]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        rev.type = b.getAttribute('data-rev'); rev.date = state.boot.today;
-        $all('[data-rev]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-        loadReview();
-      });
-    });
-    $('#rev-prev').addEventListener('click', function () { shiftReview(-1); });
-    $('#rev-next').addEventListener('click', function () { shiftReview(1); });
-    $('#rev-form').addEventListener('submit', reviewSubmit);
-
-    syncEntryVisibility();
   }
 
-  window.LP = { api: api, el: el, icon: icon, setText: setText, clear: clear, $: $, $all: $all, toast: toast,
-    requestIdFor: requestIdFor, settle: settle, state: state, shortDate: shortDate, longDate: longDate, addDays: addDays,
-    addMonths: addMonths, categoryName: categoryName, tagName: tagName, kvRow: kvRow, privacyLabel: privacyLabel,
-    openDetail: function (t) { openDetail(t); }, applyMutation: function (r) { applyMutation(r); }, MONTHS: MONTHS, dayMonth: dayMonth };
+  window.LP = {
+    api: api, uuid: uuid, requestIdFor: requestIdFor, settle: settle, el: el, icon: icon, $: $, $all: $all, clear: clear, setText: setText,
+    toast: toast, confirm: confirmDialog, drawer: drawer, fmtDate: fmtDate, shortDate: shortDate, longDate: longDate, addDays: addDays,
+    addMonths: addMonths, parseIso: parseIso, toIso: toIso, weekdayIdx: weekdayIdx, MONTHS: MONTHS, DAYS: DAYS, greetingFor: greetingFor,
+    state: state, category: category, tagName: tagName, categoryChip: categoryChip, statusChip: statusChip, statusLabel: statusLabel,
+    STATUS_LABELS: STATUS_LABELS, navigate: navigate, registerModule: registerModule, reloadBoot: reloadBoot
+  };
   bind();
-  boot();
+  // Boot after all module scripts (included after this file) have registered.
+  setTimeout(boot, 0);
 })();
 </script>

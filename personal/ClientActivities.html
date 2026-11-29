@@ -1,0 +1,475 @@
+<script>
+/* LifePlanner OS v2 — ClientActivities.html (module "activities": activity logbook)
+ * Attendance status and completion status are separate. On Leave defaults to Not applicable.
+ * Board (cards) or table view, search, combined filters, sorting, pagination, export.
+ * Exposes LP.openActivityEditor(activityOrNull, presetDate) and LP.activityAction(action, activity). */
+(function () {
+  'use strict';
+  var LP = window.LP;
+  if (!LP) return;
+  var el = LP.el, icon = LP.icon, clear = LP.clear, api = LP.api, toast = LP.toast, uuid = LP.uuid;
+
+  var ATT = ['scheduled', 'attended', 'not_attended', 'cancelled', 'not_applicable'];
+  var COMP = ['not_started', 'in_progress', 'completed', 'cancelled', 'not_applicable'];
+  var SORTS = [['date_desc', 'Newest date first'], ['date_asc', 'Oldest date first'], ['created_desc', 'Recently added'], ['title', 'Title A–Z'],
+    ['category', 'Category'], ['attendance', 'Attendance'], ['completion', 'Completion']];
+  var PAGE_SIZE = 25;
+  var S = { root: null, data: null, seq: 0, view: 'cards', expanded: {}, busy: {},
+    f: { search: '', period: 'all', month: '', year: '', from: '', to: '', categories: [], tagIds: [], tagMode: 'any', attendance: [], completion: [],
+      projectId: '', hasAttachments: null, hasLinks: null, sort: 'date_desc', page: 1 } };
+
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function today() { return LP.state.boot && LP.state.boot.today; }
+  function onLeaveId() { var c = (LP.state.boot.categories || []).filter(function (x) { return x.name.toLowerCase() === 'on leave' && !x.archived; })[0]; return c ? c.id : ''; }
+
+  function serverFilters(forExport) {
+    var f = S.f, out = { search: f.search, categories: f.categories, tagIds: f.tagIds, tagMode: f.tagMode, attendance: f.attendance, completion: f.completion, sort: f.sort };
+    if (f.period === 'month' && f.month) out.month = f.month;
+    if (f.period === 'year' && f.year) out.year = f.year;
+    if (f.period === 'range') { if (f.from) out.from = f.from; if (f.to) out.to = f.to; }
+    if (f.period === 'upcoming') out.from = today();
+    if (f.period === 'past') out.to = LP.addDays(today(), -1);
+    if (f.projectId) out.projectId = f.projectId;
+    if (f.hasAttachments !== null) out.hasAttachments = f.hasAttachments;
+    if (f.hasLinks !== null) out.hasLinks = f.hasLinks;
+    if (!forExport) { out.page = f.page; out.pageSize = PAGE_SIZE; }
+    return out;
+  }
+  function filterCount() {
+    var f = S.f;
+    return f.categories.length + f.tagIds.length + f.attendance.length + f.completion.length + (f.projectId ? 1 : 0) + (f.hasAttachments !== null ? 1 : 0) + (f.hasLinks !== null ? 1 : 0) + (f.period !== 'all' ? 1 : 0);
+  }
+
+  /* ---------------- Layout ---------------- */
+  function init(root) {
+    S.root = root;
+    clear(root);
+    var add = el('button', { type: 'button', className: 'btn btn-primary' }, [icon('plus'), 'Add activity']);
+    add.addEventListener('click', function () { openEditor(null); });
+    var actions = el('div', { className: 'head-actions' }, [add]);
+    if (typeof LP.exportMenu === 'function') actions.insertBefore(LP.exportMenu('activities', function () { return serverFilters(true); }), add);
+    root.appendChild(el('header', { className: 'module-head' }, [el('div', null, [el('h1', { text: 'Activities' }), el('p', { className: 'muted', text: 'Your logbook of meetings, talks, ward rounds, workshops, audits, leave and more.' })]), actions]));
+    var search = el('input', { type: 'search', placeholder: 'Search title, venue, organiser, notes, tags', 'aria-label': 'Search activities', autocomplete: 'off' });
+    var timer = null;
+    search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { S.f.search = search.value.trim(); S.f.page = 1; load(); }, 300); });
+    var filterBtn = el('button', { type: 'button', className: 'btn btn-secondary', 'data-a': 'filter' }, [icon('filter'), el('span', { text: 'Filters' })]);
+    filterBtn.addEventListener('click', openFilters);
+    var sort = LP.select(SORTS, S.f.sort); sort.setAttribute('aria-label', 'Sort activities');
+    sort.addEventListener('change', function () { S.f.sort = sort.value; S.f.page = 1; load(); });
+    var viewToggle = el('div', { className: 'seg', role: 'group', 'aria-label': 'View' });
+    [['cards', 'Cards'], ['table', 'Table']].forEach(function (o) {
+      var b = el('button', { type: 'button', className: 'seg-btn', 'aria-pressed': S.view === o[0] ? 'true' : 'false', 'data-view': o[0] }, [o[1]]);
+      b.addEventListener('click', function () {
+        S.view = o[0];
+        Array.prototype.forEach.call(viewToggle.children, function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-view') === S.view ? 'true' : 'false'); });
+        render();
+      });
+      viewToggle.appendChild(b);
+    });
+    root.appendChild(el('div', { className: 'toolbar' }, [el('div', { className: 'search-box' }, [icon('search'), search]), filterBtn, sort, viewToggle]));
+    var quick = el('div', { className: 'chip-list', 'data-a': 'periods', role: 'group', 'aria-label': 'Period' });
+    [['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past'], ['month', 'This month'], ['year', 'This year']].forEach(function (o) {
+      var b = el('button', { type: 'button', className: 'chip', 'data-p': o[0] }, [o[1]]);
+      b.addEventListener('click', function () {
+        S.f.period = o[0]; S.f.page = 1;
+        if (o[0] === 'month') S.f.month = today().slice(0, 7);
+        if (o[0] === 'year') S.f.year = today().slice(0, 4);
+        load();
+      });
+      quick.appendChild(b);
+    });
+    root.appendChild(quick);
+    root.appendChild(el('div', { className: 'chip-list', 'data-a': 'fchips' }));
+    root.appendChild(el('p', { className: 'muted small', 'data-a': 'summary', 'aria-live': 'polite' }));
+    root.appendChild(el('div', { 'data-a': 'body' }));
+    root.appendChild(el('nav', { className: 'pager', 'data-a': 'pager', 'aria-label': 'Pages' }));
+  }
+  function q(n) { return S.root.querySelector('[data-a="' + n + '"]'); }
+  function show() { load(); }
+
+  function load() {
+    var my = ++S.seq;
+    var body = q('body');
+    if (!S.data) { clear(body); body.appendChild(el('div', { className: 'skeleton-list' }, [el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' })])); }
+    return api('listActivities', serverFilters(false)).then(function (data) {
+      if (my !== S.seq) return;
+      S.data = data;
+      if (data.page > data.pages && data.pages >= 1 && S.f.page !== data.pages) { S.f.page = data.pages; return load(); }
+      render();
+    }).catch(function (e) {
+      if (my !== S.seq) return;
+      clear(body);
+      var retry = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Try again']);
+      retry.addEventListener('click', load);
+      body.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('div', null, [el('p', { text: e.message || 'Could not load activities.' }), el('div', { className: 'banner-actions' }, [retry])])]));
+    });
+  }
+
+  function dateText(a) {
+    var s = LP.fmtDate(a.startDate);
+    if (a.endDate) s += ' – ' + LP.fmtDate(a.endDate);
+    if (!a.allDay && a.startTime) s += ' · ' + a.startTime + (a.endTime ? '–' + a.endTime : '');
+    else s += ' · All day';
+    return s;
+  }
+
+  function render() {
+    var d = S.data;
+    Array.prototype.forEach.call(q('periods').children, function (b) { var on = b.getAttribute('data-p') === S.f.period; b.className = 'chip' + (on ? ' is-on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    renderFilterChips();
+    q('summary').textContent = plural(d.total, 'activity').replace('activitys', 'activities') + (d.pages > 1 ? ' · page ' + d.page + ' of ' + d.pages : '');
+    var body = q('body'); clear(body);
+    if (!d.items.length) {
+      var add = el('button', { type: 'button', className: 'btn btn-primary' }, [icon('plus'), 'Add activity']);
+      add.addEventListener('click', function () { openEditor(null); });
+      body.appendChild(el('div', { className: 'empty' }, [icon('book'), el('p', { text: filterCount() || S.f.search ? 'No activities match your search or filters.' : 'No activities yet. Record meetings, talks, ward rounds, audits and leave here.' }), filterCount() || S.f.search ? null : add]));
+    } else if (S.view === 'table') body.appendChild(table(d.items));
+    else { var list = el('div', { className: 'activity-cards' }); d.items.forEach(function (a) { list.appendChild(card(a)); }); body.appendChild(list); }
+    renderPager();
+  }
+
+  function renderPager() {
+    var p = q('pager'); clear(p);
+    var d = S.data;
+    if (!d || d.pages <= 1) return;
+    var prev = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', disabled: d.page <= 1 }, ['Previous']);
+    var next = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', disabled: d.page >= d.pages }, ['Next']);
+    prev.addEventListener('click', function () { S.f.page = d.page - 1; load().then(function () { S.root.scrollIntoView(); }); });
+    next.addEventListener('click', function () { S.f.page = d.page + 1; load().then(function () { S.root.scrollIntoView(); }); });
+    p.appendChild(prev); p.appendChild(el('span', { className: 'muted small', text: d.page + ' / ' + d.pages })); p.appendChild(next);
+  }
+
+  function statusSelect(kind, a) {
+    var opts = (kind === 'attendance' ? ATT : COMP).map(function (v) { return [v, LP.statusLabel(kind, v)]; });
+    var s = LP.select(opts, kind === 'attendance' ? a.attendanceStatus : a.completionStatus);
+    s.className = 'status-select tone-' + (kind === 'attendance' ? a.attendanceStatus : a.completionStatus);
+    s.setAttribute('aria-label', (kind === 'attendance' ? 'Attendance' : 'Completion') + ' for ' + a.title);
+    s.addEventListener('change', function () {
+      var att = kind === 'attendance' ? s.value : null, comp = kind === 'completion' ? s.value : null;
+      s.disabled = true;
+      mutate('act:status:' + a.id + ':' + a.version + ':' + s.value, function (rid) { return api('setActivityStatus', a.id, att, comp, a.version, rid); }, 'Status saved.')
+        .then(function (r) { if (!r) s.value = kind === 'attendance' ? a.attendanceStatus : a.completionStatus; s.disabled = false; });
+    });
+    return s;
+  }
+
+  function card(a) {
+    var open = !!S.expanded[a.id];
+    var head = el('button', { type: 'button', className: 'act-head', 'aria-expanded': open ? 'true' : 'false' }, [
+      el('span', { className: 'act-date', text: dateText(a) }), el('span', { className: 'act-title', text: a.title }),
+      el('span', { className: 'task-meta' }, [LP.categoryChip(a.categoryId), a.venue ? el('span', { className: 'muted small' }, [icon('pin'), a.venue]) : null,
+        a.attachments.length ? el('span', { className: 'muted small' }, [icon('file'), String(a.attachments.length)]) : null,
+        a.references.length ? el('span', { className: 'muted small' }, [icon('link'), String(a.references.length)]) : null]),
+      icon('chevron', open ? 'rot-down' : '')]);
+    head.addEventListener('click', function () { S.expanded[a.id] = !open; render(); });
+    var statuses = el('div', { className: 'act-statuses' }, [
+      el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Attendance' }), statusSelect('attendance', a)]),
+      el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Completion' }), statusSelect('completion', a)])]);
+    var c = LP.category(a.categoryId);
+    var node = el('article', { className: 'card act-card' + (open ? ' is-open' : '') }, [head, statuses]);
+    if (c) node.style.borderLeftColor = c.color;
+    if (open) node.appendChild(details(a));
+    return node;
+  }
+
+  function details(a) {
+    var box = el('div', { className: 'act-details' });
+    var dl = el('dl', { className: 'kv' });
+    var kv = function (k, v) { if (v) { dl.appendChild(el('dt', { text: k })); dl.appendChild(el('dd', { text: v })); } };
+    kv('Organiser', a.organizer); kv('My role', a.role); kv('Project', a.projectName);
+    kv('Tags', (a.tagIds || []).map(LP.tagName).filter(Boolean).map(function (n) { return '#' + n; }).join(' '));
+    kv('Notes', a.notes);
+    box.appendChild(dl);
+    if (a.references.length) {
+      var refs = el('div', { className: 'chip-list' });
+      a.references.forEach(function (r) { if (/^https?:\/\//i.test(r.url)) refs.appendChild(el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer', className: 'chip' }, [icon('link'), r.label || r.url])); });
+      box.appendChild(refs);
+    }
+    if (a.attachments.length) box.appendChild(el('p', { className: 'muted small', text: 'Files: ' + a.attachments.map(function (x) { return x.title; }).join(', ') }));
+    var row = el('div', { className: 'save-row' });
+    [['Open details', 'btn-secondary', 'file', 'detail'], ['Edit', 'btn-secondary', 'edit', 'edit'], ['Duplicate', 'btn-ghost', 'copy', 'duplicate'],
+      ['Archive', 'btn-ghost', 'archive', 'archive'], ['Delete', 'btn-danger', 'trash', 'delete']].forEach(function (o) {
+      var b = LP.btn(o[0], o[1] + ' btn-sm', o[2]);
+      b.addEventListener('click', function () { activityAction(o[3], a); });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    return box;
+  }
+
+  function table(items) {
+    var wrap = el('div', { className: 'table-wrap' });
+    var t = el('table', { className: 'data-table' });
+    var hr = el('tr');
+    ['Date', 'Title', 'Category', 'Venue', 'Attendance', 'Completion', 'Files', ''].forEach(function (h) { hr.appendChild(el('th', { scope: 'col', text: h })); });
+    t.appendChild(el('thead', null, [hr]));
+    var tb = el('tbody');
+    items.forEach(function (a) {
+      var open = LP.btn('Open', 'btn-ghost btn-sm');
+      open.addEventListener('click', function () { openDetail(a); });
+      tb.appendChild(el('tr', null, [el('td', { text: dateText(a) }), el('td', { text: a.title }), el('td', null, [LP.categoryChip(a.categoryId)]), el('td', { text: a.venue }),
+        el('td', null, [statusSelect('attendance', a)]), el('td', null, [statusSelect('completion', a)]),
+        el('td', { text: String(a.attachments.length + a.references.length || '') }), el('td', null, [open])]));
+    });
+    t.appendChild(tb);
+    wrap.appendChild(t);
+    return wrap;
+  }
+
+  /* ---------------- Mutations + actions ---------------- */
+  function mutate(key, call, okMsg) {
+    if (S.busy[key]) return Promise.resolve(null);
+    S.busy[key] = true;
+    return LP.runAction(key, call).then(function (r) {
+      if (okMsg) toast(okMsg);
+      afterChange();
+      return r;
+    }).catch(function (e) {
+      if (e.code === 'CONFLICT') { toast('This activity was changed elsewhere. Refreshed — please try again.', true); afterChange(); }
+      else toast(e.message || 'Could not save. Please retry.', true);
+      return null;
+    }).then(function (r) { delete S.busy[key]; return r; });
+  }
+  function afterChange() {
+    try { document.dispatchEvent(new CustomEvent('lp:activity-changed')); } catch (e) { /* old browsers */ }
+    if (LP.state.view === 'activities') load(); else if (LP.state.view !== 'calendar' && LP.refreshModule) LP.refreshModule();
+  }
+
+  function activityAction(action, a) {
+    if (action === 'detail') return openDetail(a);
+    if (action === 'edit') return openEditor(a);
+    if (action === 'duplicate') return openEditor(Object.assign({}, a, { id: null, title: a.title + ' (copy)', attendanceStatus: '', completionStatus: '' }), null, true);
+    if (action === 'archive') return mutate('act:archive:' + a.id + ':' + a.version, function (rid) { return api('archiveActivity', a.id, a.version, rid); }, 'Activity archived. Find it in Archive & deleted.');
+    if (action === 'delete') {
+      return LP.confirm('Delete "' + a.title + '"? It moves to Archive & deleted, where you can restore it. Files stay in your Drive.', { okText: 'Delete', danger: true }).then(function (ok) {
+        if (!ok) return null;
+        return mutate('act:delete:' + a.id + ':' + a.version, function (rid) { return api('deleteActivity', a.id, a.version, rid); }, 'Activity deleted.');
+      });
+    }
+    return null;
+  }
+
+  function openDetail(a0) {
+    var d = LP.drawer('act-detail-drawer', 'Activity');
+    clear(d.body);
+    d.body.appendChild(el('p', { className: 'muted', text: 'Loading…' }));
+    d.open(a0.title);
+    api('getActivity', a0.id).then(function (a) {
+      clear(d.body);
+      d.body.appendChild(el('div', { className: 'detail-head' }, [LP.categoryChip(a.categoryId), LP.statusChip('attendance', a.attendanceStatus), LP.statusChip('completion', a.completionStatus)]));
+      var dl = el('dl', { className: 'kv' });
+      var kv = function (k, v) { if (v) { dl.appendChild(el('dt', { text: k })); dl.appendChild(el('dd', { text: v })); } };
+      kv('When', dateText(a)); kv('Venue', a.venue); kv('Organiser', a.organizer); kv('My role', a.role); kv('Project', a.projectName);
+      kv('Tags', (a.tagIds || []).map(LP.tagName).filter(Boolean).map(function (n) { return '#' + n; }).join(' '));
+      if (a.receipts && a.receipts.count) kv('Receipts', plural(a.receipts.count, 'receipt') + (a.receipts.totals.length ? ' · ' + a.receipts.totals.map(function (t) { return t.currency + ' ' + t.text; }).join(' + ') : ''));
+      kv('Notes', a.notes);
+      d.body.appendChild(dl);
+      var st = el('div', { className: 'act-statuses' }, [
+        el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Attendance' }), statusSelect('attendance', a)]),
+        el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Completion' }), statusSelect('completion', a)])]);
+      d.body.appendChild(st);
+      var row = el('div', { className: 'save-row' });
+      var edit = LP.btn('Edit', 'btn-primary', 'edit');
+      edit.addEventListener('click', function () { d.close(); openEditor(a); });
+      var dup = LP.btn('Duplicate', 'btn-secondary', 'copy');
+      dup.addEventListener('click', function () { d.close(); activityAction('duplicate', a); });
+      row.appendChild(edit); row.appendChild(dup);
+      d.body.appendChild(row);
+      d.body.appendChild(LP.recordFiles('activity', a.id, { onChange: function () { /* list counts refresh on next load */ } }));
+      d.body.appendChild(LP.recordLinks('activity', a.id, a.references));
+      var danger = el('div', { className: 'save-row danger-zone' });
+      var arch = LP.btn('Archive', 'btn-ghost', 'archive');
+      arch.addEventListener('click', function () { activityAction('archive', a).then(function (r) { if (r) d.close(); }); });
+      var del = LP.btn('Delete', 'btn-danger', 'trash');
+      del.addEventListener('click', function () { Promise.resolve(activityAction('delete', a)).then(function (r) { if (r) d.close(); }); });
+      danger.appendChild(arch); danger.appendChild(del);
+      d.body.appendChild(danger);
+      d.onClose = function () { d.onClose = null; afterChange(); };
+    }).catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not open this activity.' })); });
+  }
+
+  /* ---------------- Filters ---------------- */
+  function renderFilterChips() {
+    var box = q('fchips'); clear(box);
+    var f = S.f;
+    var add = function (label, rm) {
+      var b = el('button', { type: 'button', className: 'chip is-on', 'aria-label': 'Remove filter ' + label }, [label, icon('x')]);
+      b.addEventListener('click', function () { rm(); f.page = 1; load(); });
+      box.appendChild(b);
+    };
+    if (f.period === 'range' && (f.from || f.to)) add((f.from ? LP.fmtDate(f.from) : '…') + ' – ' + (f.to ? LP.fmtDate(f.to) : '…'), function () { f.period = 'all'; });
+    if (f.period === 'month' && f.month && f.month !== today().slice(0, 7)) add(LP.MONTHS[+f.month.slice(5) - 1] + ' ' + f.month.slice(0, 4), function () { f.period = 'all'; });
+    if (f.period === 'year' && f.year && f.year !== today().slice(0, 4)) add('Year ' + f.year, function () { f.period = 'all'; });
+    f.categories.forEach(function (id) { var c = LP.category(id); add(c ? c.name : 'Category', function () { f.categories = f.categories.filter(function (x) { return x !== id; }); }); });
+    f.tagIds.forEach(function (id) { add('#' + (LP.tagName(id) || 'tag'), function () { f.tagIds = f.tagIds.filter(function (x) { return x !== id; }); }); });
+    f.attendance.forEach(function (s) { add(LP.statusLabel('attendance', s), function () { f.attendance = f.attendance.filter(function (x) { return x !== s; }); }); });
+    f.completion.forEach(function (s) { add(LP.statusLabel('completion', s) + ' (completion)', function () { f.completion = f.completion.filter(function (x) { return x !== s; }); }); });
+    if (f.hasAttachments !== null) add(f.hasAttachments ? 'Has files' : 'No files', function () { f.hasAttachments = null; });
+    if (f.hasLinks !== null) add(f.hasLinks ? 'Has links' : 'No links', function () { f.hasLinks = null; });
+    if (f.projectId) add('Project', function () { f.projectId = ''; });
+    if (filterCount()) {
+      var c = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Clear all']);
+      c.addEventListener('click', function () { resetFilters(); load(); });
+      box.appendChild(c);
+    }
+    var n = f.categories.length + f.tagIds.length + f.attendance.length + f.completion.length + (f.projectId ? 1 : 0) + (f.hasAttachments !== null ? 1 : 0) + (f.hasLinks !== null ? 1 : 0) + (f.period === 'range' ? 1 : 0);
+    q('filter').querySelector('span').textContent = n ? 'Filters (' + n + ')' : 'Filters';
+  }
+  function resetFilters() {
+    var f = S.f;
+    f.period = 'all'; f.month = ''; f.year = ''; f.from = ''; f.to = ''; f.categories = []; f.tagIds = []; f.tagMode = 'any'; f.attendance = []; f.completion = [];
+    f.projectId = ''; f.hasAttachments = null; f.hasLinks = null; f.page = 1;
+  }
+  function chipGroup(title, options, selected) {
+    var chosen = selected.slice();
+    var box = el('fieldset', { className: 'field filter-group' }, [el('legend', { className: 'field-label', text: title })]);
+    var row = el('div', { className: 'chip-list' });
+    options.forEach(function (o) {
+      var b = el('button', { type: 'button' }, [o[2] || null, o[1]]);
+      var paint = function () { var on = chosen.indexOf(o[0]) !== -1; b.className = 'chip' + (on ? ' is-on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+      b.addEventListener('click', function () { var i = chosen.indexOf(o[0]); if (i === -1) chosen.push(o[0]); else chosen.splice(i, 1); paint(); });
+      paint(); row.appendChild(b);
+    });
+    box.appendChild(row);
+    return { node: box, value: function () { return chosen.slice(); } };
+  }
+  function triSelect(label, value, yes, no) {
+    var s = LP.select([['', 'Any'], ['yes', yes], ['no', no]], value === true ? 'yes' : value === false ? 'no' : '');
+    return { node: LP.field(label, s), value: function () { return s.value === 'yes' ? true : s.value === 'no' ? false : null; } };
+  }
+  function openFilters() {
+    var d = LP.drawer('act-filter-drawer', 'Filter activities');
+    clear(d.body);
+    var f = S.f;
+    var period = LP.select([['all', 'All dates'], ['upcoming', 'Upcoming (from today)'], ['past', 'Past'], ['month', 'A month'], ['year', 'A year'], ['range', 'Date range']], f.period);
+    var month = el('input', { type: 'month', value: f.month || today().slice(0, 7) });
+    var year = el('input', { type: 'number', min: '2000', max: '2100', inputmode: 'numeric', value: f.year || today().slice(0, 4) });
+    var from = el('input', { type: 'date', value: f.from }), to = el('input', { type: 'date', value: f.to });
+    var mBox = LP.field('Month', month), yBox = LP.field('Year', year), rBox = el('div', { className: 'field-row' }, [LP.field('From', from), LP.field('To', to)]);
+    var sync = function () { mBox.hidden = period.value !== 'month'; yBox.hidden = period.value !== 'year'; rBox.hidden = period.value !== 'range'; };
+    period.addEventListener('change', sync); sync();
+    var cats = chipGroup('Category', (LP.state.boot.categories || []).filter(function (c) { return !c.archived || f.categories.indexOf(c.id) !== -1; }).map(function (c) {
+      var dot = el('span', { className: 'cat-dot' }); dot.style.background = c.color; return [c.id, c.name, dot]; }), f.categories);
+    var tags = chipGroup('Tags', (LP.state.boot.tags || []).filter(function (t) { return !t.archived; }).map(function (t) { return [t.id, '#' + t.name]; }), f.tagIds);
+    var mode = LP.select([['any', 'Match any selected tag'], ['all', 'Match all selected tags']], f.tagMode);
+    var att = chipGroup('Attendance', ATT.map(function (v) { return [v, LP.statusLabel('attendance', v)]; }), f.attendance);
+    var comp = chipGroup('Completion', COMP.map(function (v) { return [v, LP.statusLabel('completion', v)]; }), f.completion);
+    var files = triSelect('Files', f.hasAttachments, 'Has files', 'No files');
+    var links = triSelect('Reference links', f.hasLinks, 'Has links', 'No links');
+    var proj = null;
+    var projBox = el('div');
+    api('listProjects', {}).then(function (r) {
+      var items = (r && r.items) || [];
+      if (!items.length) return;
+      proj = LP.select([['', 'Any project']].concat(items.map(function (p) { return [p.id, p.name]; })), f.projectId);
+      projBox.appendChild(LP.field('Linked project', proj));
+    }).catch(function () { /* projects optional */ });
+    var apply = LP.btn('Apply filters', 'btn-primary', 'check');
+    var reset = LP.btn('Clear', 'btn-secondary');
+    apply.addEventListener('click', function () {
+      f.period = period.value; f.month = month.value; f.year = year.value; f.from = from.value; f.to = to.value;
+      if (f.period === 'range' && f.from && f.to && f.to < f.from) { toast('The "to" date is before the "from" date.', true); return; }
+      f.categories = cats.value(); f.tagIds = tags.value(); f.tagMode = mode.value; f.attendance = att.value(); f.completion = comp.value();
+      f.hasAttachments = files.value(); f.hasLinks = links.value(); f.projectId = proj ? proj.value : f.projectId; f.page = 1;
+      d.close(); load();
+    });
+    reset.addEventListener('click', function () { resetFilters(); d.close(); load(); });
+    [LP.field('Period', period), mBox, yBox, rBox, cats.node, tags.node, (LP.state.boot.tags || []).length ? LP.field('Tag match', mode) : null, att.node, comp.node,
+      el('div', { className: 'field-row' }, [files.node, links.node]), projBox, el('div', { className: 'save-row' }, [reset, apply])].forEach(function (n) { if (n) d.body.appendChild(n); });
+    d.open();
+  }
+
+  /* ---------------- Editor ---------------- */
+  function openEditor(a, presetDate, isCopy) {
+    var editing = !!(a && a.id);
+    var d = LP.drawer('act-editor-drawer', 'Activity');
+    clear(d.body);
+    var td = today();
+    var title = el('input', { type: 'text', maxlength: '200', required: true, placeholder: 'e.g. Unit meeting, CME talk, ward round', value: (a && a.title) || '' });
+    var cat = LP.categoryPicker({ value: (a && a.categoryId) || '' });
+    var tags = LP.tagPicker({ selected: (a && a.tagIds) || [] });
+    var startD = el('input', { type: 'date', value: (a && a.startDate) || presetDate || td });
+    var endD = el('input', { type: 'date', value: (a && a.endDate) || '' });
+    var allDay = el('input', { type: 'checkbox' }); allDay.checked = a ? !!a.allDay : false;
+    var startT = el('input', { type: 'time', value: (a && a.startTime) || '' });
+    var endT = el('input', { type: 'time', value: (a && a.endTime) || '' });
+    var times = el('div', { className: 'field-row' }, [LP.field('Start time', startT), LP.field('End time', endT)]);
+    var syncTimes = function () { times.hidden = allDay.checked; };
+    allDay.addEventListener('change', syncTimes); syncTimes();
+    var venueId = 'venues-' + uuid().slice(0, 6);
+    var venue = el('input', { type: 'text', maxlength: '200', list: venueId, value: (a && a.venue) || '', placeholder: 'e.g. Bilik Mesyuarat Dietetik' });
+    var venues = el('datalist', { id: venueId });
+    (LP.state.boot.venues || []).forEach(function (v) { venues.appendChild(el('option', { value: v })); });
+    var organizer = el('input', { type: 'text', maxlength: '200', value: (a && a.organizer) || '' });
+    var role = el('input', { type: 'text', maxlength: '100', value: (a && a.role) || '', placeholder: 'e.g. Participant, Speaker, Secretariat' });
+    var att = LP.select([['', 'Automatic']].concat(ATT.map(function (v) { return [v, LP.statusLabel('attendance', v)]; })), (a && a.attendanceStatus) || '');
+    var comp = LP.select([['', 'Automatic']].concat(COMP.map(function (v) { return [v, LP.statusLabel('completion', v)]; })), (a && a.completionStatus) || '');
+    var leaveHint = el('span', { className: 'hint' });
+    var syncLeave = function () {
+      var isLeave = cat.value() && cat.value() === onLeaveId();
+      leaveHint.textContent = isLeave ? 'On Leave: attendance and completion default to Not applicable.' : 'Automatic = Scheduled / Not started.';
+    };
+    cat.select.addEventListener('change', syncLeave); syncLeave();
+    var notes = el('textarea', { maxlength: '10000', rows: '3' }); notes.value = (a && a.notes) || '';
+    var refs = editing ? null : LP.referencesEditor((a && a.references) || []);
+    var projBox = el('div');
+    var proj = null;
+    api('listProjects', {}).then(function (r) {
+      var items = (r && r.items) || [];
+      if (!items.length && !(a && a.projectId)) return;
+      proj = LP.select([['', 'No project']].concat(items.map(function (p) { return [p.id, p.name]; })), (a && a.projectId) || '');
+      projBox.appendChild(LP.field('Linked project (optional)', proj));
+    }).catch(function () { /* projects optional */ });
+    var err = LP.errorBox();
+    var save = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, [icon('check'), editing ? 'Save changes' : 'Add activity']);
+    var form = el('form', { className: 'entry-form', novalidate: true }, [
+      LP.field('Title', title), cat.node,
+      el('div', { className: 'field-row' }, [LP.field('Date', startD), LP.field('End date (multi-day)', endD)]),
+      el('label', { className: 'check-row' }, [allDay, el('span', { text: 'All day' })]), times,
+      LP.field('Venue', venue), venues,
+      el('div', { className: 'field-row' }, [LP.field('Organiser', organizer), LP.field('My role', role)]),
+      el('div', { className: 'field-row' }, [LP.field('Attendance', att), LP.field('Completion', comp)]), leaveHint,
+      tags.node, projBox, LP.field('Notes', notes), refs ? refs.node : null,
+      el('p', { className: 'hint', text: editing ? 'Files and links are managed in the activity details.' : 'After saving, open the activity to attach files.' }),
+      err, save]);
+    var rid = uuid();
+    var dirty = false;
+    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); LP.showErr(err, '');
+      var payload = {
+        title: title.value.trim(), categoryId: cat.value(), tagIds: tags.ids(), startDate: startD.value, endDate: endD.value,
+        allDay: allDay.checked, startTime: allDay.checked ? '' : startT.value, endTime: allDay.checked ? '' : endT.value,
+        venue: venue.value.trim(), organizer: organizer.value.trim(), role: role.value.trim(), notes: notes.value,
+        attendanceStatus: att.value, completionStatus: comp.value
+      };
+      if (proj) payload.projectId = proj.value; else if (a && a.projectId) payload.projectId = a.projectId;
+      if (refs) payload.references = refs.value();
+      if (!payload.title) { LP.showErr(err, 'Please enter a title.'); title.focus(); return; }
+      if (!payload.startDate) { LP.showErr(err, 'Choose the activity date.'); startD.focus(); return; }
+      if (payload.endDate && payload.endDate < payload.startDate) { LP.showErr(err, 'The end date cannot be before the start date.'); endD.focus(); return; }
+      save.disabled = true;
+      api('saveActivity', payload, rid, editing ? a.id : null, editing ? a.version : null).then(function (r) {
+        dirty = false;
+        d.close();
+        toast(editing ? 'Activity saved.' : 'Activity added.');
+        afterChange();
+        if (!editing && r && r.activity) {
+          LP.confirm('Activity added. Attach files or links now?', { okText: 'Open details' }).then(function (ok) { if (ok) openDetail(r.activity); });
+        }
+      }).catch(function (e) {
+        if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') rid = uuid();
+        LP.showErr(err, e.code === 'CONFLICT' ? 'This activity was changed elsewhere. Close and reopen it to get the latest version.' : (e.message || 'Could not save. Please retry.') + (e.retryable ? ' Pressing Save again is safe.' : ''));
+      }).then(function () { save.disabled = false; });
+    });
+    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; };
+    d.body.appendChild(form);
+    d.open(editing ? 'Edit activity' : isCopy ? 'Duplicate activity' : 'Add activity');
+  }
+
+  LP.openActivityEditor = function (a, presetDate) { openEditor(a || null, presetDate); };
+  LP.openActivityDetail = function (a) { openDetail(a); };
+  LP.activityAction = activityAction;
+  LP.registerModule('activities', { init: init, show: show });
+})();
+</script>

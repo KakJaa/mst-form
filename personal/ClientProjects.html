@@ -1,0 +1,1173 @@
+<style>
+/* LifePlanner OS v2 — Project Planner module (projects, project tasks, Gantt, contacts, project email) */
+#view-projects { min-width: 0; }
+.pj-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.pj-head h1 { font-size: 24px; margin: 0; overflow-wrap: anywhere; }
+.pj-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pj-actions .btn { min-height: 44px; }
+.pj-filters { margin-bottom: 12px; }
+.pj-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.pj-filter-grid .field { margin: 0; }
+.pj-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 700px) { .pj-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .pj-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pj-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; }
+.pj-card-title { all: unset; cursor: pointer; font-size: 18px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; border-radius: 6px; }
+.pj-card-title:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pj-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--text-muted); }
+.pj-meta strong { color: var(--text); font-weight: 600; }
+.pj-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pj-count { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.pj-count b { font-size: 18px; }
+.pj-count span { font-size: 12px; color: var(--text-muted); }
+.pj-count.is-bad { background: var(--danger-soft); color: var(--danger); }
+.pj-count.is-bad span { color: var(--danger); }
+.pj-bar { position: relative; height: 10px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.pj-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; }
+.pj-progress { display: flex; flex-direction: column; gap: 4px; }
+.pj-progress-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); }
+.pj-progress-label b { color: var(--text); }
+.pj-flag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--danger); }
+.pj-flag .icon { width: 14px; height: 14px; }
+.pj-flag.is-warn { color: var(--warning); }
+.pj-ms { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.pj-ms-row { display: flex; gap: 6px; align-items: center; }
+.pj-ms-row .icon { width: 14px; height: 14px; color: var(--accent-text); }
+.pj-prio { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.pj-prio.is-high { background: var(--warning-soft); color: var(--warning); }
+.pj-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.pj-tabs button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.pj-tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.pj-detail-head { display: flex; flex-direction: column; gap: 10px; }
+.pj-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+.pj-toolbar .field { margin: 0; flex: 1 1 150px; min-width: 0; }
+.pj-toolbar .btn { min-height: 44px; }
+.pj-table-wrap { width: 100%; overflow-x: auto; }
+.pj-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pj-table th, .pj-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.pj-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); }
+.pj-table td select { min-height: 36px; width: auto; }
+.pj-table .pj-num { white-space: nowrap; }
+.pj-task-title { font-weight: 600; overflow-wrap: anywhere; }
+.pj-task-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.pj-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pj-row-actions .btn { min-height: 40px; }
+.pj-tr-overdue td:first-child { box-shadow: inset 4px 0 0 var(--danger); }
+.pj-task-card.is-overdue { border-left: 4px solid var(--danger); }
+.pj-check-list { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 6px; background: var(--surface); }
+.pj-check-list label { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 2px 6px; border-radius: 8px; cursor: pointer; }
+.pj-check-list label:hover { background: var(--surface-2); }
+.pj-check-list input { width: 22px; height: 22px; flex: none; }
+.pj-check-sub { display: block; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.pj-inline-form { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--border); border-radius: 12px; }
+.pj-range-row { display: flex; gap: 10px; align-items: center; }
+.pj-range-row input[type=range] { flex: 1; min-height: 44px; }
+.pj-range-row input[type=number] { width: 90px; }
+.pj-preview { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.pj-email-row { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.pj-email-row:last-child { border-bottom: 0; }
+.pj-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.pj-badge.is-ok { background: var(--success-soft); color: var(--success); }
+.pj-badge.is-bad { background: var(--danger-soft); color: var(--danger); }
+.pj-badge.is-me { background: var(--accent-soft); color: var(--accent-text); }
+.pj-badge .icon { width: 12px; height: 12px; }
+/* Gantt: horizontal scrolling is contained in .pj-gantt-scroll; the page never scrolls sideways */
+.pj-gantt-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 10px; }
+.pj-gantt-controls .radio-row { margin: 0; }
+.pj-gantt-controls label.pj-check { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 600; font-size: 14px; }
+.pj-gantt-controls label.pj-check input { width: 22px; height: 22px; }
+.pj-gantt-scroll { position: relative; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); -webkit-overflow-scrolling: touch; }
+.pj-gantt-inner { position: relative; }
+.pj-g-row { display: flex; height: 40px; border-bottom: 1px solid var(--border); }
+.pj-g-row:last-child { border-bottom: 0; }
+.pj-g-head { height: 44px; background: var(--surface-2); }
+.pj-g-name { position: sticky; left: 0; z-index: 3; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--surface);
+  border-right: 1px solid var(--border); font-size: 13px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pj-g-head .pj-g-name { background: var(--surface-2); color: var(--text-muted); font-size: 12px; text-transform: uppercase; }
+.pj-g-name span { overflow: hidden; text-overflow: ellipsis; }
+.pj-g-name .icon { width: 14px; height: 14px; flex: none; }
+.pj-g-track { position: relative; flex: none; }
+.pj-g-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border); font-size: 11px; color: var(--text-muted); padding: 4px 3px 0; white-space: nowrap; }
+.pj-g-tick b { display: block; color: var(--text); font-size: 11px; }
+.pj-g-bar { position: absolute; top: 9px; height: 22px; min-width: 8px; padding: 0; border: 1px solid var(--g-color, var(--accent)); border-radius: 6px;
+  background: var(--surface-2); overflow: hidden; cursor: pointer; font: inherit; }
+.pj-g-bar:focus-visible, .pj-g-ms:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; z-index: 2; }
+.pj-g-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-color, var(--accent)); opacity: .85; }
+.pj-g-bar.st-pending { --g-color: var(--sage); }
+.pj-g-bar.st-in_progress { --g-color: var(--accent); }
+.pj-g-bar.st-completed { --g-color: var(--success); }
+.pj-g-bar.st-cancelled { --g-color: var(--text-muted); opacity: .6; background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--border) 4px 6px); }
+.pj-g-bar.is-overdue { --g-color: var(--danger); border-width: 2px; border-style: dashed; }
+.pj-g-ms { position: absolute; top: 11px; width: 18px; height: 18px; margin-left: -9px; padding: 0; transform: rotate(45deg); border: 2px solid var(--lavender-text);
+  background: var(--lavender); cursor: pointer; }
+.pj-g-ms.st-completed { background: var(--success); border-color: var(--success); }
+.pj-g-ms.is-overdue { background: var(--danger-soft); border-color: var(--danger); }
+.pj-g-label { position: absolute; top: 11px; font-size: 12px; white-space: nowrap; color: var(--text-muted); pointer-events: none; display: flex; gap: 4px; align-items: center; }
+.pj-g-label .pj-flag { font-size: 12px; }
+.pj-g-svg { position: absolute; pointer-events: none; z-index: 1; color: var(--text-muted); overflow: visible; }
+.pj-g-today { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 4 3; }
+.pj-g-dep { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.pj-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 13px; }
+.pj-legend span { display: inline-flex; gap: 6px; align-items: center; }
+.pj-sw { width: 16px; height: 10px; border-radius: 3px; display: inline-block; border: 1px solid var(--border); }
+.pj-unscheduled { margin-top: 12px; }
+@media (max-width: 599px) {
+  .pj-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pj-head h1 { font-size: 21px; }
+}
+</style>
+<script>
+/* LifePlanner OS v2 — ClientProjects.html (module "projects")
+ * Project list, project detail (tasks table/cards, Gantt, emails, files & links),
+ * project/task editors, contact manager (LP.openContactManager) and the
+ * two-step project email composer (prepare -> preview -> confirmed Send).
+ * Rules: text is rendered with textContent only; success only after the server confirms;
+ * request IDs are reused when retrying the same change. */
+(function () {
+  'use strict';
+  var LP = window.LP;
+  if (!LP || !LP.registerModule) return;
+  var el = LP.el, icon = LP.icon, clear = LP.clear, api = LP.api, toast = LP.toast;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
+  var PROJECT_STATUSES = [['planned', 'Planned'], ['active', 'Active'], ['on_hold', 'On hold'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
+  var TASK_STATUSES = [['pending', 'Pending'], ['in_progress', 'In progress'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
+  var PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High']];
+  var PURPOSES = [['new_assignment', 'New task assignment'], ['task_reminder', 'Task reminder'], ['deadline_reminder', 'Deadline reminder'],
+    ['progress_request', 'Progress update request'], ['project_update', 'Project update'], ['meeting_invitation', 'Meeting invitation'],
+    ['document_reminder', 'Document reminder']];
+  var SORTS = [['updated_desc', 'Recently updated'], ['target_asc', 'Target date (soonest)'], ['start_desc', 'Start date (newest)'],
+    ['name', 'Name (A–Z)'], ['progress_desc', 'Progress (highest)'], ['progress_asc', 'Progress (lowest)'], ['status', 'Status'], ['priority', 'Priority (high first)']];
+  var TASK_SORTS = [['order', 'Project order'], ['deadline', 'Deadline'], ['start', 'Start date'], ['progress', 'Progress'], ['status', 'Status'], ['title', 'Title']];
+  var ZOOM_PPD = { day: 34, week: 14, month: 4 };
+  var NAME_W = 170, ROW_H = 40, HEAD_H = 44;
+
+  var S = {
+    root: null, screen: 'list', currentId: null, data: null, list: [], tab: 'tasks',
+    filters: { search: '', status: '', category: '', sort: 'updated_desc', state: 'active' },
+    tfilter: { search: '', status: '', sort: 'order' },
+    gantt: { zoom: 'week', view: window.innerWidth < 600 ? 'list' : 'chart', deps: true },
+    contacts: null
+  };
+  var desktopMql = window.matchMedia ? window.matchMedia('(min-width: 1024px)') : null;
+
+  /* ---------------- small helpers ---------------- */
+  function today() { return (LP.state.boot && LP.state.boot.today) || LP.toIso(new Date()); }
+  function myEmail() { return (LP.state.boot && LP.state.boot.identity && LP.state.boot.identity.email) || ''; }
+  function fmt(iso) { return iso ? LP.fmtDate(iso) : '—'; }
+  function label(list, v) { for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1]; return v || ''; }
+  function uid() { return 'pj' + LP.uuid().slice(0, 8); }
+  function field(lbl, input, hint) {
+    if (LP.field) return LP.field(lbl, input, hint);
+    input.id = input.id || uid();
+    return el('div', { className: 'field' }, [el('label', { 'for': input.id, text: lbl }), input, hint ? el('span', { className: 'hint', text: hint }) : null]);
+  }
+  function select(options, value, attrs) {
+    var s = el('select', attrs || null);
+    options.forEach(function (o) { s.appendChild(el('option', { value: o[0], text: o[1] })); });
+    s.value = value || (options[0] ? options[0][0] : '');
+    return s;
+  }
+  function btn(text, cls, ico, attrs) {
+    return el('button', Object.assign({ type: 'button', className: 'btn ' + (cls || 'btn-secondary') }, attrs || {}), [ico ? icon(ico) : null, text]);
+  }
+  function errorBox() { return el('div', { className: 'banner banner-danger', role: 'alert', hidden: true }, [icon('alert'), el('p')]); }
+  function showErr(box, msg) { box.querySelector('p').textContent = msg || ''; box.hidden = !msg; }
+  function runAction(key, fn) {
+    if (LP.runAction) return LP.runAction(key, fn);
+    var rid = LP.requestIdFor(key);
+    return fn(rid).then(function (r) { LP.settle(key); return r; }, function (e) { if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') LP.settle(key); throw e; });
+  }
+  function statusChip(kind, v) { return LP.statusChip ? LP.statusChip(kind, v) : el('span', { className: 'chip', text: v }); }
+  function prioChip(p) { return el('span', { className: 'pj-prio' + (p === 'high' ? ' is-high' : ''), text: label(PRIORITIES, p) + ' priority' }); }
+  function overdueFlag() { return el('span', { className: 'pj-flag' }, [icon('alert'), 'Overdue']); }
+  function progressBar(pct, name) {
+    var none = pct === null || pct === undefined;
+    var bar = el('div', { className: 'pj-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100',
+      'aria-valuenow': none ? null : String(pct), 'aria-valuetext': none ? 'No tasks yet' : pct + ' percent', 'aria-label': (name || 'Progress') });
+    var fill = el('div', { className: 'pj-bar-fill' }); fill.style.width = (none ? 0 : Math.max(0, Math.min(100, pct))) + '%';
+    bar.appendChild(fill);
+    return el('div', { className: 'pj-progress' }, [el('div', { className: 'pj-progress-label' }, [el('span', { text: 'Progress' }), el('b', { text: none ? 'No tasks yet' : pct + '%' })]), bar]);
+  }
+  function categoryNode(id) { return LP.categoryChip ? LP.categoryChip(id) : el('span', { text: (LP.category && LP.category(id) || {}).name || 'No category' }); }
+  function categories() { return ((LP.state.boot && LP.state.boot.categories) || []).filter(function (c) { return !c.archived; }); }
+  function names(task) { return (task.assignees || []).map(function (a) { return a.name; }).join(', '); }
+  function dayDiff(a, b) { return Math.round((LP.parseIso(b) - LP.parseIso(a)) / 86400000); }
+
+  /* ======================= Module shell ======================= */
+  function init(section) { S.root = section; }
+  function show() { if (S.screen === 'detail' && S.currentId) openProject(S.currentId, true); else renderList(); }
+
+  /* ======================= Project list ======================= */
+  function renderList() {
+    S.screen = 'list'; S.currentId = null;
+    var root = S.root; clear(root);
+    var newBtn = btn('New project', 'btn-primary', 'plus');
+    newBtn.addEventListener('click', function () { openProjectEditor(null); });
+    var contactsBtn = btn('Contacts', 'btn-secondary', 'users');
+    contactsBtn.addEventListener('click', function () { LP.openContactManager(); });
+    var actions = el('div', { className: 'pj-actions' }, [newBtn, contactsBtn]);
+    if (LP.exportMenu) actions.appendChild(LP.exportMenu('projects', function () { return { includeArchived: S.filters.state !== 'active' }; }));
+    root.appendChild(el('div', { className: 'pj-head' }, [el('h1', { text: 'Project Planner' }), actions]));
+
+    var f = S.filters;
+    var search = el('input', { type: 'search', placeholder: 'Name, owner, task, tag…', value: f.search, maxlength: '100' });
+    var status = select([['', 'All statuses']].concat(PROJECT_STATUSES), f.status);
+    var cat = select([['', 'All categories']].concat(categories().map(function (c) { return [c.id, c.name]; })), f.category);
+    var sort = select(SORTS, f.sort);
+    var st = select([['active', 'Current'], ['archived', 'Archived'], ['deleted', 'Deleted'], ['all', 'All']], f.state);
+    root.appendChild(el('section', { className: 'card pj-filters', 'aria-label': 'Find projects' }, [el('div', { className: 'pj-filter-grid' }, [
+      field('Search', search), field('Status', status), field('Category', cat), field('Sort by', sort), field('Show', st)])]));
+    var listBox = el('div', { className: 'pj-cards', 'aria-live': 'polite' }, [el('p', { className: 'muted', text: 'Loading projects…' })]);
+    root.appendChild(listBox);
+    var timer = null;
+    var reload = function () {
+      f.search = search.value.trim(); f.status = status.value; f.category = cat.value; f.sort = sort.value; f.state = st.value;
+      loadList(listBox);
+    };
+    search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(reload, 300); });
+    [status, cat, sort, st].forEach(function (s) { s.addEventListener('change', reload); });
+    loadList(listBox);
+  }
+
+  function loadList(box) {
+    var f = S.filters;
+    var q = { search: f.search, sort: f.sort, state: f.state };
+    if (f.status) q.statuses = [f.status];
+    if (f.category) q.categories = [f.category];
+    api('listProjects', q).then(function (res) {
+      S.list = res.items; clear(box);
+      if (!res.items.length) {
+        box.appendChild(el('div', { className: 'empty' }, [icon('gantt'), el('p', { text: f.search || f.status || f.category || f.state !== 'active' ? 'No projects match these filters.' : 'No projects yet. Create your first project to plan tasks, deadlines and milestones.' })]));
+        return;
+      }
+      res.items.forEach(function (p) { box.appendChild(projectCard(p)); });
+    }).catch(function (e) { clear(box); box.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: e.message || 'Could not load projects.' })])); });
+  }
+
+  function countBox(n, lbl, bad) { return el('div', { className: 'pj-count' + (bad && n ? ' is-bad' : '') }, [el('b', { text: String(n) }), el('span', { text: lbl })]); }
+
+  function projectCard(p) {
+    var title = el('button', { type: 'button', className: 'pj-card-title', text: p.name, 'aria-label': 'Open project ' + p.name });
+    title.addEventListener('click', function () { openProject(p.id); });
+    var chips = el('div', { className: 'pj-meta' }, [categoryNode(p.categoryId), statusChip('project', p.status), prioChip(p.priority),
+      p.archived ? el('span', { className: 'pj-badge is-bad', text: 'Archived' }) : null, p.deleted ? el('span', { className: 'pj-badge is-bad', text: 'Deleted' }) : null]);
+    var dates = el('div', { className: 'pj-meta' }, [el('span', null, ['Start ', el('strong', { text: fmt(p.startDate) })]),
+      el('span', null, ['Target ', el('strong', { text: fmt(p.targetDate) })]),
+      p.targetPassed ? el('span', { className: 'pj-flag is-warn' }, [icon('clock'), 'Target date passed']) : null]);
+    var c = p.counts;
+    var counts = el('div', { className: 'pj-counts' }, [countBox(c.total, 'Tasks'), countBox(c.completed, 'Completed'), countBox(c.pending, 'Pending'), countBox(c.overdue, 'Overdue', true)]);
+    var ms = null;
+    if (p.upcomingMilestones && p.upcomingMilestones.length) {
+      ms = el('div', { className: 'pj-ms' }, [el('span', { className: 'muted small', text: 'Upcoming milestones' })].concat(p.upcomingMilestones.map(function (m) {
+        return el('div', { className: 'pj-ms-row' }, [icon('target'), el('span', { text: fmt(m.deadline) + ' · ' + m.title })]);
+      })));
+    }
+    var open = btn('Open', 'btn-secondary btn-sm', 'arrow', { 'aria-label': 'Open project ' + p.name });
+    open.addEventListener('click', function () { openProject(p.id); });
+    return el('article', { className: 'card pj-card' }, [title, chips, dates, progressBar(p.progress, 'Progress of ' + p.name), counts, ms,
+      el('div', { className: 'pj-row-actions' }, [open])]);
+  }
+
+  /* ======================= Project detail ======================= */
+  function openProject(id, keepTab) {
+    S.screen = 'detail'; S.currentId = id;
+    if (!keepTab) { S.tab = 'tasks'; S.tfilter = { search: '', status: '', sort: 'order' }; }
+    if (!S.data || S.data.project.id !== id) { clear(S.root); S.root.appendChild(el('p', { className: 'muted', text: 'Loading project…' })); }
+    return api('getProject', id).then(function (d) { S.data = d; renderDetail(); window.scrollTo(0, 0); })
+      .catch(function (e) {
+        if (e.code === 'NOT_FOUND') { toast('This project no longer exists.', true); S.data = null; renderList(); return; }
+        clear(S.root); S.root.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: e.message || 'Could not open the project.' })]));
+      });
+  }
+  function reloadProject() { return S.currentId ? openProject(S.currentId, true) : Promise.resolve(); }
+
+  function lifecycleButtons(p) {
+    var out = [];
+    var act = function (text, method, cls, confirmText, after) {
+      var b = btn(text, cls || 'btn-ghost btn-sm');
+      b.addEventListener('click', function () {
+        (confirmText ? LP.confirm(confirmText, { okText: text, danger: /Delete/.test(text) }) : Promise.resolve(true)).then(function (ok) {
+          if (!ok) return;
+          b.disabled = true;
+          runAction('project:' + method + ':' + p.id + ':' + p.version, function (rid) { return api(method, p.id, p.version, rid); })
+            .then(function () { toast(text + ' — done.'); if (after) after(); else reloadProject(); })
+            .catch(function (e) { b.disabled = false; toast(e.message || 'Could not change the project.', true); });
+        });
+      });
+      out.push(b);
+    };
+    if (p.deleted) {
+      act('Undelete', 'undeleteProject');
+      act('Delete permanently', 'deleteProjectPermanently', 'btn-danger btn-sm', 'Delete "' + p.name + '" and all its tasks permanently? Files stay in your Google Drive but are unlinked. This cannot be undone.', function () { S.data = null; renderList(); });
+    } else if (p.archived) {
+      act('Restore', 'restoreProject');
+      act('Delete', 'deleteProject', 'btn-ghost btn-sm', 'Move "' + p.name + '" to Deleted? You can undelete it later.');
+      act('Delete permanently', 'deleteProjectPermanently', 'btn-danger btn-sm', 'Delete "' + p.name + '" and all its tasks permanently? Files stay in your Google Drive but are unlinked. This cannot be undone.', function () { S.data = null; renderList(); });
+    } else {
+      act('Archive', 'archiveProject', 'btn-ghost btn-sm', 'Archive "' + p.name + '"? It leaves the current list and My Tasks; you can restore it.');
+      act('Delete', 'deleteProject', 'btn-ghost btn-sm', 'Move "' + p.name + '" to Deleted? You can undelete it later.');
+    }
+    return out;
+  }
+
+  function renderDetail() {
+    var d = S.data, p = d.project, root = S.root;
+    clear(root);
+    var editable = !p.archived && !p.deleted;
+    var back = btn('All projects', 'btn-ghost btn-sm', 'arrow', { 'aria-label': 'Back to all projects' });
+    back.addEventListener('click', function () { S.data = null; renderList(); });
+    var actions = el('div', { className: 'pj-actions' });
+    if (editable) {
+      var edit = btn('Edit project', 'btn-secondary', 'edit');
+      edit.addEventListener('click', function () { openProjectEditor(p); });
+      var mail = btn('Email update', 'btn-secondary', 'mail');
+      mail.addEventListener('click', function () { openEmailComposer(null, 'project_update'); });
+      actions.appendChild(edit); actions.appendChild(mail);
+    }
+    if (LP.exportMenu) actions.appendChild(LP.exportMenu('projects', function () { return { projectId: S.currentId, includeArchived: true }; }));
+    lifecycleButtons(p).forEach(function (b) { actions.appendChild(b); });
+
+    var c = p.counts;
+    var head = el('section', { className: 'card pj-detail-head' }, [
+      el('div', { className: 'pj-head' }, [el('h1', { text: p.name }), actions]),
+      el('div', { className: 'pj-meta' }, [categoryNode(p.categoryId), statusChip('project', p.status), prioChip(p.priority),
+        (p.tagIds || []).length ? el('span', { text: p.tagIds.map(LP.tagName).filter(Boolean).map(function (n) { return '#' + n; }).join(' ') }) : null,
+        p.archived ? el('span', { className: 'pj-badge is-bad', text: 'Archived' }) : null, p.deleted ? el('span', { className: 'pj-badge is-bad', text: 'Deleted' }) : null]),
+      el('div', { className: 'pj-meta' }, [el('span', null, ['Owner ', el('strong', { text: p.owner || '—' })]), el('span', null, ['Start ', el('strong', { text: fmt(p.startDate) })]),
+        el('span', null, ['Target ', el('strong', { text: fmt(p.targetDate) })]),
+        p.actualCompletionDate ? el('span', null, ['Completed ', el('strong', { text: fmt(p.actualCompletionDate) })]) : null,
+        p.targetPassed ? el('span', { className: 'pj-flag is-warn' }, [icon('clock'), 'Target date passed (status is not changed automatically)']) : null]),
+      p.description ? el('p', { className: 'pre-wrap', text: p.description }) : null,
+      progressBar(p.progress, 'Progress of ' + p.name),
+      el('div', { className: 'pj-counts' }, [countBox(c.total, 'Tasks'), countBox(c.completed, 'Completed'), countBox(c.pending, 'Pending'), countBox(c.overdue, 'Overdue', true)]),
+      el('p', { className: 'hint', text: 'Progress = average progress of tasks that are not cancelled, archived or deleted.' })
+    ]);
+    root.appendChild(el('div', null, [back]));
+    root.appendChild(head);
+    if (!editable) root.appendChild(el('div', { className: 'banner banner-info' }, [icon('info'), el('p', { text: 'This project is ' + (p.deleted ? 'deleted' : 'archived') + '. Restore it to change it.' })]));
+
+    var tabs = [['tasks', 'Tasks'], ['gantt', 'Gantt'], ['emails', 'Emails'], ['files', 'Files & links']];
+    var tabBar = el('div', { className: 'pj-tabs', role: 'tablist', 'aria-label': 'Project sections' });
+    var panel = el('div', { role: 'tabpanel' });
+    tabs.forEach(function (t) {
+      var b = el('button', { type: 'button', role: 'tab', 'aria-selected': S.tab === t[0] ? 'true' : 'false', text: t[1] });
+      b.addEventListener('click', function () { S.tab = t[0]; renderDetail(); });
+      tabBar.appendChild(b);
+    });
+    root.appendChild(tabBar); root.appendChild(panel);
+    if (S.tab === 'tasks') renderTasksTab(panel, editable);
+    else if (S.tab === 'gantt') renderGanttTab(panel);
+    else if (S.tab === 'emails') renderEmailsTab(panel, editable);
+    else renderFilesTab(panel, editable);
+  }
+
+  /* ---------------- Tasks tab ---------------- */
+  function filteredTasks() {
+    var f = S.tfilter, q = f.search.toLowerCase();
+    var rows = S.data.tasks.filter(function (t) {
+      if (f.status === 'overdue' ? !t.overdue : (f.status && t.status !== f.status)) return false;
+      if (q && [t.title, t.description, t.notes, names(t)].join(' ').toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    var key = {
+      order: function (t) { return ('000000000' + t.sortOrder).slice(-9); },
+      deadline: function (t) { return t.deadline || '9999'; }, start: function (t) { return t.startDate || t.deadline || '9999'; },
+      progress: function (t) { return ('00' + t.progress).slice(-3); }, status: function (t) { return TASK_STATUSES.map(function (x) { return x[0]; }).indexOf(t.status) + ''; },
+      title: function (t) { return t.title.toLowerCase(); }
+    }[f.sort] || function () { return ''; };
+    return rows.slice().sort(function (a, b) { var x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
+  }
+
+  function statusSelect(t, editable) {
+    var s = select(TASK_STATUSES, t.status, { 'aria-label': 'Status of ' + t.title });
+    s.disabled = !editable;
+    s.addEventListener('change', function () {
+      var want = s.value; s.disabled = true;
+      runAction('ptstatus:' + t.id + ':' + want + ':' + t.version, function (rid) { return api('setProjectTaskStatus', t.id, want, t.version, rid); })
+        .then(function () { toast('Status updated.'); reloadProject(); })
+        .catch(function (e) { s.value = t.status; s.disabled = false; toast(e.message || 'Could not change the status.', true); if (e.code === 'CONFLICT') reloadProject(); });
+    });
+    return s;
+  }
+
+  function renderTasksTab(panel, editable) {
+    var f = S.tfilter;
+    var search = el('input', { type: 'search', placeholder: 'Task or person', value: f.search, maxlength: '100' });
+    var status = select([['', 'All statuses'], ['overdue', 'Overdue']].concat(TASK_STATUSES), f.status);
+    var sort = select(TASK_SORTS, f.sort);
+    var add = btn('Add task', 'btn-primary', 'plus');
+    add.disabled = !editable;
+    add.addEventListener('click', function () { openTaskEditor(null); });
+    panel.appendChild(el('div', { className: 'pj-toolbar' }, [field('Search tasks', search), field('Status', status), field('Sort', sort), add]));
+    var box = el('div', { 'aria-live': 'polite' });
+    panel.appendChild(box);
+    var draw = function () {
+      clear(box);
+      var rows = filteredTasks();
+      if (!S.data.tasks.length) { box.appendChild(el('div', { className: 'empty' }, [icon('checkbox'), el('p', { text: 'No tasks yet. Add the first task to start tracking progress.' })])); }
+      else if (!rows.length) box.appendChild(el('p', { className: 'muted', text: 'No tasks match.' }));
+      else if (desktopMql && desktopMql.matches) box.appendChild(taskTable(rows, editable));
+      else rows.forEach(function (t) { box.appendChild(taskCard(t, editable)); });
+      if (S.data.hiddenTasks.length) box.appendChild(hiddenTasksSection(editable));
+    };
+    var timer = null;
+    search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { f.search = search.value.trim(); draw(); }, 200); });
+    status.addEventListener('change', function () { f.status = status.value; draw(); });
+    sort.addEventListener('change', function () { f.sort = sort.value; draw(); });
+    draw();
+  }
+
+  function taskTitleCell(t) {
+    return el('div', null, [el('div', { className: 'pj-task-title' }, [t.isMilestone ? icon('target') : null, ' ', t.title]),
+      t.overdue ? overdueFlag() : null,
+      t.dependsOn.length ? el('div', { className: 'muted small', text: 'After: ' + t.dependsOn.map(taskTitle).join(', ') }) : null]);
+  }
+  function taskTitle(id) { var all = S.data.tasks.concat(S.data.hiddenTasks); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i].title; return '(removed)'; }
+  function miniProgress(t) {
+    var bar = el('div', { className: 'pj-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(t.progress), 'aria-label': 'Progress of ' + t.title });
+    var fill = el('div', { className: 'pj-bar-fill' }); fill.style.width = t.progress + '%'; bar.appendChild(fill);
+    return el('div', { className: 'pj-progress' }, [el('span', { className: 'small', text: t.progress + '%' }), bar]);
+  }
+  function rowButtons(t, editable) {
+    var e = btn('Edit', 'btn-ghost btn-sm', 'edit', { 'aria-label': 'Edit ' + t.title });
+    e.addEventListener('click', function () { openTaskEditor(t); });
+    var m = btn('Email', 'btn-ghost btn-sm', 'mail', { 'aria-label': 'Email about ' + t.title });
+    m.disabled = !editable;
+    m.addEventListener('click', function () { openEmailComposer(t, t.status === 'completed' ? 'progress_request' : 'new_assignment'); });
+    return { edit: e, mail: m };
+  }
+
+  function taskTable(rows, editable) {
+    var head = ['Task', 'Responsible', 'Start', 'Deadline', 'Progress', 'Status', 'Priority', 'Attachments', 'Email', 'Edit'];
+    var tbody = el('tbody');
+    rows.forEach(function (t) {
+      var b = rowButtons(t, editable);
+      tbody.appendChild(el('tr', { className: t.overdue ? 'pj-tr-overdue' : null }, [
+        el('td', null, [taskTitleCell(t)]), el('td', { text: names(t) || '—' }), el('td', { className: 'pj-num', text: fmt(t.startDate) }),
+        el('td', { className: 'pj-num', text: fmt(t.deadline) }), el('td', null, [miniProgress(t)]), el('td', null, [statusSelect(t, editable)]),
+        el('td', { text: label(PRIORITIES, t.priority) }), el('td', { className: 'pj-num', text: t.attachmentsCount ? String(t.attachmentsCount) : '—' }),
+        el('td', null, [b.mail]), el('td', null, [b.edit])]));
+    });
+    return el('div', { className: 'pj-table-wrap' }, [el('table', { className: 'pj-table' }, [el('thead', null, [el('tr', null, head.map(function (h) { return el('th', { scope: 'col', text: h }); }))]), tbody])]);
+  }
+
+  function taskCard(t, editable) {
+    var b = rowButtons(t, editable);
+    return el('article', { className: 'card pj-task-card' + (t.overdue ? ' is-overdue' : '') }, [
+      taskTitleCell(t),
+      el('div', { className: 'pj-meta' }, [el('span', null, ['Responsible ', el('strong', { text: names(t) || '—' })])]),
+      el('div', { className: 'pj-meta' }, [el('span', null, ['Start ', el('strong', { text: fmt(t.startDate) })]), el('span', null, ['Deadline ', el('strong', { text: fmt(t.deadline) })]),
+        prioChip(t.priority), t.attachmentsCount ? el('span', null, [icon('file'), ' ' + t.attachmentsCount]) : null]),
+      miniProgress(t),
+      el('div', { className: 'pj-row-actions' }, [field('Status', statusSelect(t, editable)), b.edit, b.mail])
+    ]);
+  }
+
+  function hiddenTasksSection(editable) {
+    var det = el('details', { className: 'card' });
+    det.appendChild(el('summary', { text: 'Archived and deleted tasks (' + S.data.hiddenTasks.length + ')' }));
+    S.data.hiddenTasks.forEach(function (t) {
+      var acts = el('div', { className: 'pj-row-actions' });
+      var a = function (text, method, danger, confirmText) {
+        var b = btn(text, danger ? 'btn-danger btn-sm' : 'btn-ghost btn-sm');
+        b.disabled = !editable;
+        b.addEventListener('click', function () {
+          (confirmText ? LP.confirm(confirmText, { okText: text, danger: !!danger }) : Promise.resolve(true)).then(function (ok) {
+            if (!ok) return; b.disabled = true;
+            runAction('pt:' + method + ':' + t.id + ':' + t.version, function (rid) { return api(method, t.id, t.version, rid); })
+              .then(function () { toast(text + ' — done.'); reloadProject(); }).catch(function (e) { b.disabled = false; toast(e.message || 'Could not change the task.', true); });
+          });
+        });
+        acts.appendChild(b);
+      };
+      if (t.deleted) a('Undelete', 'undeleteProjectTask'); else a('Restore', 'restoreProjectTask');
+      a('Delete permanently', 'deleteProjectTaskPermanently', true, 'Delete "' + t.title + '" permanently? Its files stay in your Google Drive but are unlinked.');
+      det.appendChild(el('div', { className: 'doc-row' }, [el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: t.title }),
+        el('div', { className: 'muted small', text: (t.deleted ? 'Deleted' : 'Archived') + ' · deadline ' + fmt(t.deadline) })]), el('div', { className: 'doc-actions' }, [acts])]));
+    });
+    return det;
+  }
+
+  /* ---------------- Gantt tab ---------------- */
+  function pills(name, options, value, onChange, lbl) {
+    var row = el('div', { className: 'radio-row', role: 'radiogroup', 'aria-label': lbl });
+    options.forEach(function (o) {
+      var input = el('input', { type: 'radio', name: name, value: o[0] });
+      input.checked = o[0] === value;
+      input.addEventListener('change', function () { if (input.checked) onChange(o[0]); });
+      row.appendChild(el('label', { className: 'radio-pill' }, [input, el('span', { text: o[1] })]));
+    });
+    return row;
+  }
+
+  function renderGanttTab(panel) {
+    var g = S.gantt;
+    var depChk = el('input', { type: 'checkbox' }); depChk.checked = g.deps;
+    depChk.addEventListener('change', function () { g.deps = depChk.checked; draw(); });
+    var zoomRow = pills('pj-zoom', [['day', 'Day'], ['week', 'Week'], ['month', 'Month']], g.zoom, function (v) { g.zoom = v; draw(); }, 'Timeline zoom');
+    var viewRow = pills('pj-gview', [['chart', 'Chart'], ['list', 'List']], g.view, function (v) { g.view = v; zoomRow.hidden = v === 'list'; draw(); }, 'Gantt view');
+    zoomRow.hidden = g.view === 'list';
+    panel.appendChild(el('div', { className: 'pj-gantt-controls' }, [viewRow, zoomRow, el('label', { className: 'pj-check' }, [depChk, 'Show dependencies'])]));
+    var box = el('div');
+    panel.appendChild(box);
+    function draw() { clear(box); if (g.view === 'list') box.appendChild(ganttList(S.data.tasks)); else ganttChart(box, S.data.tasks); }
+    draw();
+  }
+
+  function taskSpan(t) {
+    var s = t.startDate || t.deadline, e = t.deadline || t.startDate;
+    if (!s) return null;
+    if (t.isMilestone) s = e = t.deadline || s;
+    if (e < s) e = s;
+    return { start: s, end: e };
+  }
+  function taskAria(t) {
+    var sp = taskSpan(t);
+    return (t.isMilestone ? 'Milestone ' : 'Task ') + t.title + ', ' + (sp ? (sp.start === sp.end ? fmt(sp.start) : fmt(sp.start) + ' to ' + fmt(sp.end)) : 'no dates') +
+      ', ' + t.progress + ' percent complete, ' + label(TASK_STATUSES, t.status) + (t.overdue ? ', overdue' : '') + (names(t) ? ', responsible: ' + names(t) : '') + '. Press Enter to edit.';
+  }
+
+  function ganttChart(box, tasks) {
+    var zoom = S.gantt.zoom, ppd = ZOOM_PPD[zoom];
+    var dated = [], undated = [];
+    tasks.forEach(function (t) { if (taskSpan(t)) dated.push(t); else undated.push(t); });
+    dated.sort(function (a, b) { var x = taskSpan(a).start, y = taskSpan(b).start; return x < y ? -1 : x > y ? 1 : a.sortOrder - b.sortOrder; });
+    if (!dated.length) {
+      box.appendChild(el('div', { className: 'empty' }, [icon('gantt'), el('p', { text: 'Add start dates or deadlines to tasks to see them on the timeline.' })]));
+      if (undated.length) box.appendChild(unscheduledList(undated));
+      return;
+    }
+    var p = S.data.project, now = today();
+    var min = now, max = now;
+    dated.forEach(function (t) { var sp = taskSpan(t); if (sp.start < min) min = sp.start; if (sp.end > max) max = sp.end; });
+    if (p.startDate && p.startDate < min) min = p.startDate;
+    if (p.targetDate && p.targetDate > max) max = p.targetDate;
+    var pad = zoom === 'day' ? 2 : zoom === 'week' ? 7 : 15;
+    var start = LP.addDays(min, -pad), end = LP.addDays(max, pad + 6);
+    if (zoom === 'week') start = LP.addDays(start, -LP.weekdayIdx(start));
+    if (zoom === 'month') start = start.slice(0, 8) + '01';
+    var days = dayDiff(start, end) + 1;
+    var W = days * ppd;
+    var x = function (iso) { return dayDiff(start, iso) * ppd; };
+
+    var scroll = el('div', { className: 'pj-gantt-scroll', role: 'region', 'aria-label': 'Gantt chart for ' + p.name + '. Scroll sideways to move along the timeline.', tabindex: '0' });
+    var inner = el('div', { className: 'pj-gantt-inner' }); inner.style.width = (NAME_W + W) + 'px';
+    // header ticks
+    var headTrack = el('div', { className: 'pj-g-track' }); headTrack.style.width = W + 'px';
+    var d = start;
+    var guard = 0;
+    while (d <= end && guard++ < 2000) {
+      var tick = null;
+      var dt = LP.parseIso(d);
+      if (zoom === 'day') tick = el('div', { className: 'pj-g-tick' }, [dt.getUTCDate() === 1 || d === start ? el('b', { text: LP.MONTHS[dt.getUTCMonth()].slice(0, 3) }) : el('b', { text: ' ' }), String(dt.getUTCDate())]);
+      else if (zoom === 'week' && LP.weekdayIdx(d) === 0) tick = el('div', { className: 'pj-g-tick' }, [el('b', { text: LP.MONTHS[dt.getUTCMonth()].slice(0, 3) }), String(dt.getUTCDate())]);
+      else if (zoom === 'month' && dt.getUTCDate() === 1) tick = el('div', { className: 'pj-g-tick' }, [el('b', { text: LP.MONTHS[dt.getUTCMonth()].slice(0, 3) }), String(dt.getUTCFullYear())]);
+      if (tick) { tick.style.left = x(d) + 'px'; headTrack.appendChild(tick); }
+      d = LP.addDays(d, 1);
+    }
+    var headName = el('div', { className: 'pj-g-name', text: 'Task' }); headName.style.width = NAME_W + 'px';
+    inner.appendChild(el('div', { className: 'pj-g-row pj-g-head', 'aria-hidden': 'true' }, [headName, headTrack]));
+
+    var pos = {};
+    dated.forEach(function (t, i) {
+      var sp = taskSpan(t);
+      var nameCell = el('div', { className: 'pj-g-name', title: t.title }, [t.isMilestone ? icon('target') : null, t.overdue ? icon('alert') : null, el('span', { text: t.title })]);
+      nameCell.style.width = NAME_W + 'px';
+      var track = el('div', { className: 'pj-g-track' }); track.style.width = W + 'px';
+      var left = x(sp.start), width = Math.max((dayDiff(sp.start, sp.end) + 1) * ppd, 8);
+      var mark;
+      if (t.isMilestone) {
+        mark = el('button', { type: 'button', className: 'pj-g-ms st-' + t.status + (t.overdue ? ' is-overdue' : ''), 'aria-label': taskAria(t), title: t.title });
+        var cx = left + ppd / 2;
+        mark.style.left = cx + 'px';
+        pos[t.id] = { x1: cx - 9, x2: cx + 9, y: i * ROW_H + ROW_H / 2 };
+        left = cx; width = 12;
+      } else {
+        mark = el('button', { type: 'button', className: 'pj-g-bar st-' + t.status + (t.overdue ? ' is-overdue' : ''), 'aria-label': taskAria(t), title: t.title });
+        mark.style.left = left + 'px'; mark.style.width = width + 'px';
+        var fill = el('span', { className: 'pj-g-fill' }); fill.style.width = t.progress + '%';
+        mark.appendChild(fill);
+        pos[t.id] = { x1: left, x2: left + width, y: i * ROW_H + ROW_H / 2 };
+      }
+      mark.addEventListener('click', function () { openTaskEditor(t); });
+      track.appendChild(mark);
+      var lbl = el('span', { className: 'pj-g-label' }, [t.progress + '%', names(t) ? ' · ' + names(t) : '', t.overdue ? overdueFlag() : null,
+        !t.deadline ? el('span', { text: ' · no deadline' }) : null, t.status === 'completed' ? el('span', { text: ' · done' }) : null]);
+      lbl.style.left = (left + width + 8) + 'px';
+      track.appendChild(lbl);
+      inner.appendChild(el('div', { className: 'pj-g-row' }, [nameCell, track]));
+    });
+
+    // SVG overlay: today line + dependency arrows
+    var H = dated.length * ROW_H;
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'pj-g-svg'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H + HEAD_H));
+    svg.style.left = NAME_W + 'px'; svg.style.top = '0px';
+    var defs = document.createElementNS(SVGNS, 'defs');
+    var marker = document.createElementNS(SVGNS, 'marker');
+    var mid = uid();
+    marker.setAttribute('id', mid); marker.setAttribute('viewBox', '0 0 10 10'); marker.setAttribute('refX', '9'); marker.setAttribute('refY', '5');
+    marker.setAttribute('markerWidth', '7'); marker.setAttribute('markerHeight', '7'); marker.setAttribute('orient', 'auto-start-reverse');
+    var tip = document.createElementNS(SVGNS, 'path'); tip.setAttribute('d', 'M0,0 L10,5 L0,10 z'); tip.setAttribute('fill', 'currentColor');
+    marker.appendChild(tip); defs.appendChild(marker); svg.appendChild(defs);
+    if (now >= start && now <= end) {
+      var tx = x(now) + ppd / 2;
+      var line = document.createElementNS(SVGNS, 'line');
+      line.setAttribute('class', 'pj-g-today'); line.setAttribute('x1', tx); line.setAttribute('x2', tx); line.setAttribute('y1', '0'); line.setAttribute('y2', String(H + HEAD_H));
+      svg.appendChild(line);
+    }
+    if (S.gantt.deps) {
+      dated.forEach(function (t) {
+        t.dependsOn.forEach(function (depId) {
+          var a = pos[depId], b = pos[t.id];
+          if (!a || !b) return;
+          var y1 = a.y + HEAD_H, y2 = b.y + HEAD_H, sx = a.x2, ex = b.x1;
+          var path = document.createElementNS(SVGNS, 'path');
+          var dstr = ex - 8 >= sx + 8 ? 'M' + sx + ',' + y1 + ' H' + (sx + 8) + ' V' + y2 + ' H' + (ex - 1)
+            : 'M' + sx + ',' + y1 + ' H' + (sx + 8) + ' V' + (y2 - ROW_H / 2 + 2) + ' H' + (ex - 10) + ' V' + y2 + ' H' + (ex - 1);
+          path.setAttribute('d', dstr); path.setAttribute('class', 'pj-g-dep'); path.setAttribute('marker-end', 'url(#' + mid + ')');
+          svg.appendChild(path);
+        });
+      });
+    }
+    inner.appendChild(svg);
+    scroll.appendChild(inner);
+    box.appendChild(scroll);
+    box.appendChild(el('div', { className: 'pj-legend', 'aria-label': 'Legend' }, [
+      legendSw('var(--sage)', 'Pending'), legendSw('var(--accent)', 'In progress'), legendSw('var(--success)', 'Completed'), legendSw('var(--text-muted)', 'Cancelled'),
+      el('span', null, [el('span', { className: 'pj-sw', style: 'border:2px dashed var(--danger)' }), icon('alert'), 'Overdue (dashed red + label)']),
+      el('span', null, [icon('target'), 'Milestone (diamond)']), el('span', null, [el('span', { className: 'pj-sw', style: 'border-left:2px dashed var(--danger);border-radius:0' }), 'Today']),
+      el('span', { text: 'Filled part of a bar = progress' })]));
+    if (undated.length) box.appendChild(unscheduledList(undated));
+    // scroll so that today is visible
+    setTimeout(function () { var tx2 = x(now) - 60; if (tx2 > 0) scroll.scrollLeft = tx2; }, 0);
+  }
+  function legendSw(color, text) { var s = el('span', { className: 'pj-sw' }); s.style.background = color; return el('span', null, [s, text]); }
+
+  function unscheduledList(list) {
+    return el('section', { className: 'card pj-unscheduled' }, [el('h3', { text: 'Unscheduled (no dates)' })].concat(list.map(function (t) {
+      var b = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-label': taskAria(t) }, [t.title]);
+      b.addEventListener('click', function () { openTaskEditor(t); });
+      return el('div', { className: 'pj-meta' }, [b, statusChip('ptask', t.status), el('span', { text: t.progress + '%' }), names(t) ? el('span', { text: names(t) }) : null]);
+    })));
+  }
+
+  function ganttList(tasks) {
+    var dated = tasks.filter(taskSpan).sort(function (a, b) { var x = taskSpan(a).start, y = taskSpan(b).start; return x < y ? -1 : x > y ? 1 : 0; });
+    var undated = tasks.filter(function (t) { return !taskSpan(t); });
+    var wrap = el('div', { className: 'pj-cards' });
+    if (!dated.length) wrap.appendChild(el('p', { className: 'muted', text: 'No dated tasks yet.' }));
+    dated.forEach(function (t) {
+      var sp = taskSpan(t);
+      var open = btn('Edit', 'btn-ghost btn-sm', 'edit', { 'aria-label': 'Edit ' + t.title });
+      open.addEventListener('click', function () { openTaskEditor(t); });
+      wrap.appendChild(el('article', { className: 'card pj-task-card' + (t.overdue ? ' is-overdue' : '') }, [
+        el('div', { className: 'pj-task-title' }, [t.isMilestone ? icon('target') : null, ' ', t.title]),
+        el('div', { className: 'pj-meta' }, [el('strong', { text: t.isMilestone ? 'Milestone ' + fmt(sp.end) : fmt(sp.start) + ' → ' + fmt(sp.end) }),
+          el('span', { text: (dayDiff(sp.start, sp.end) + 1) + ' day' + (sp.start === sp.end ? '' : 's') }), statusChip('ptask', t.status), t.overdue ? overdueFlag() : null]),
+        names(t) ? el('div', { className: 'small', text: 'Responsible: ' + names(t) }) : null,
+        t.dependsOn.length ? el('div', { className: 'muted small', text: 'After: ' + t.dependsOn.map(taskTitle).join(', ') }) : null,
+        miniProgress(t), el('div', { className: 'pj-row-actions' }, [open])]));
+    });
+    var out = el('div', null, [wrap]);
+    if (undated.length) out.appendChild(unscheduledList(undated));
+    return out;
+  }
+
+  /* ---------------- Emails tab ---------------- */
+  function renderEmailsTab(panel, editable) {
+    var purpose = select(PURPOSES.filter(function (x) { return x[0] !== 'new_assignment'; }), 'project_update');
+    var compose = btn('Write email', 'btn-primary', 'mail');
+    compose.disabled = !editable;
+    compose.addEventListener('click', function () { openEmailComposer(null, purpose.value); });
+    panel.appendChild(el('div', { className: 'pj-toolbar' }, [field('Purpose', purpose), compose]));
+    panel.appendChild(el('p', { className: 'hint', text: 'Emails are only sent after you preview them and press Send. They go from your own Google account. Assigning a task never sends an email automatically.' }));
+    var box = el('section', { className: 'card', 'aria-live': 'polite' }, [el('p', { className: 'muted', text: 'Loading email history…' })]);
+    panel.appendChild(box);
+    api('listEmailLog', S.currentId).then(function (res) {
+      clear(box);
+      box.appendChild(el('h3', { text: 'Email history (' + res.total + ')' }));
+      if (!res.items.length) { box.appendChild(el('p', { className: 'hint', text: 'No emails sent for this project yet.' })); return; }
+      res.items.forEach(function (m) {
+        box.appendChild(el('div', { className: 'pj-email-row' }, [
+          el('div', { className: 'pj-meta' }, [m.status === 'sent' ? el('span', { className: 'pj-badge is-ok' }, [icon('check'), 'Sent']) : el('span', { className: 'pj-badge is-bad' }, [icon('alert'), 'Failed']),
+            el('strong', { text: m.subject }), el('span', { text: m.sentAt ? LP.fmtDate(m.sentAt.slice(0, 10)) + ' ' + m.sentAt.slice(11, 16) + ' UTC' : '' })]),
+          el('div', { className: 'small', text: m.purposeLabel + (m.taskTitle ? ' · ' + m.taskTitle : '') }),
+          el('div', { className: 'muted small', text: 'To: ' + m.to.join(', ') + (m.cc.length ? ' · Cc: ' + m.cc.join(', ') : '') + (m.bcc.length ? ' · Bcc: ' + m.bcc.length : '') }),
+          m.attachments.length ? el('div', { className: 'muted small', text: 'Attached: ' + m.attachments.join(', ') }) : null,
+          m.links.length ? el('div', { className: 'muted small', text: 'Links: ' + m.links.map(function (l) { return l.label || l.url; }).join(', ') }) : null,
+          m.error ? el('div', { className: 'small tone-text-danger', text: m.error }) : null]));
+      });
+    }).catch(function (e) { clear(box); box.appendChild(el('p', { className: 'tone-text-danger', text: e.message || 'Could not load the email history.' })); });
+  }
+
+  /* ---------------- Files & links tab ---------------- */
+  function renderFilesTab(panel, editable) {
+    var p = S.data.project;
+    if (!editable) panel.appendChild(el('p', { className: 'hint', text: 'Restore the project to add or remove files and links.' }));
+    if (LP.recordFiles && editable) panel.appendChild(LP.recordFiles('project', p.id, { onChange: function (docs) { S.data.project.attachmentsCount = docs.length; } }));
+    else panel.appendChild(el('section', { className: 'card' }, [el('h3', { text: 'Files' }), el('p', { text: (p.attachments || []).map(function (a) { return a.title; }).join(', ') || 'No files.' })]));
+    if (LP.recordLinks && editable) panel.appendChild(LP.recordLinks('project', p.id, p.references));
+    else panel.appendChild(linkList(p.references));
+  }
+  function linkList(refs) {
+    return el('section', { className: 'card' }, [el('h3', { text: 'Reference links' })].concat((refs || []).length ? refs.map(function (r) {
+      return r.url ? el('p', null, [el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, [r.label || r.url])]) : null;
+    }) : [el('p', { className: 'hint', text: 'No links.' })]));
+  }
+
+  /* ======================= Project editor ======================= */
+  function openProjectEditor(p) {
+    var dr = LP.drawer('pj-project-drawer', 'Project');
+    var body = dr.body; clear(body);
+    var isNew = !p;
+    p = p || { name: '', description: '', categoryId: '', tagIds: [], owner: '', startDate: '', targetDate: '', actualCompletionDate: '', status: 'planned', priority: 'normal', notes: '', references: [] };
+    var name = el('input', { type: 'text', maxlength: '200', required: true, value: p.name, autocomplete: 'off' });
+    var desc = el('textarea', { rows: '3', maxlength: '5000' }); desc.value = p.description;
+    var cat = LP.categoryPicker ? LP.categoryPicker({ value: p.categoryId, allowEmpty: true }) : null;
+    var catSel = cat ? null : select([['', 'No category']].concat(categories().map(function (c) { return [c.id, c.name]; })), p.categoryId);
+    var tags = LP.tagPicker ? LP.tagPicker({ selected: p.tagIds }) : null;
+    var owner = el('input', { type: 'text', maxlength: '120', value: p.owner, placeholder: 'Person or unit responsible' });
+    var start = el('input', { type: 'date', value: p.startDate });
+    var target = el('input', { type: 'date', value: p.targetDate });
+    var status = select(PROJECT_STATUSES, p.status);
+    var done = el('input', { type: 'date', value: p.actualCompletionDate });
+    var prio = pills('pj-prio-' + uid(), PRIORITIES, p.priority, function () {}, 'Priority');
+    var notes = el('textarea', { rows: '3', maxlength: '10000' }); notes.value = p.notes;
+    var refs = LP.referencesEditor ? LP.referencesEditor([], { label: isNew ? 'Reference links' : 'Add reference links' }) : null;
+    var err = errorBox();
+    var save = btn(isNew ? 'Create project' : 'Save changes', 'btn-primary', 'check');
+    var cancel = btn('Cancel', 'btn-secondary');
+    var doneField = field('Actual completion date', done, 'Filled in when you mark the project completed. The target date passing never completes a project.');
+    var syncDone = function () { doneField.hidden = status.value !== 'completed' && !done.value; };
+    status.addEventListener('change', function () { if (status.value === 'completed' && !done.value) done.value = today(); syncDone(); });
+    syncDone();
+    var dateRow = el('div', { className: 'field-row' }, [field('Start date', start), field('Target date', target)]);
+    body.appendChild(err);
+    body.appendChild(field('Project name', name));
+    body.appendChild(field('Description', desc));
+    body.appendChild(cat ? cat.node : field('Category', catSel));
+    if (tags) body.appendChild(tags.node);
+    body.appendChild(field('Owner', owner));
+    body.appendChild(dateRow);
+    body.appendChild(el('div', { className: 'field-row' }, [field('Status', status), el('div', { className: 'field' }, [el('span', { className: 'field-label', text: 'Priority' }), prio])]));
+    body.appendChild(doneField);
+    body.appendChild(field('Notes', notes));
+    if (refs) body.appendChild(refs.node);
+    if (!isNew && LP.recordLinks) body.appendChild(LP.recordLinks('project', p.id, p.references));
+    body.appendChild(el('div', { className: 'drawer-foot' }, [cancel, save]));
+    cancel.addEventListener('click', function () { dr.close(); });
+    save.addEventListener('click', function () {
+      showErr(err, '');
+      if (!name.value.trim()) { showErr(err, 'Enter a project name.'); name.focus(); return; }
+      if (start.value && target.value && target.value < start.value) { showErr(err, 'The target date cannot be before the start date.'); target.focus(); return; }
+      var pr = prio.querySelector('input:checked');
+      var payload = { name: name.value.trim(), description: desc.value, categoryId: cat ? cat.value() : catSel.value, tagIds: tags ? tags.ids() : (p.tagIds || []),
+        owner: owner.value.trim(), startDate: start.value, targetDate: target.value, actualCompletionDate: done.value, status: status.value,
+        priority: pr ? pr.value : 'normal', notes: notes.value, references: refs ? refs.value() : [] };
+      save.disabled = true;
+      var key = 'saveProject:' + (p.id || 'new') + ':' + JSON.stringify(payload);
+      runAction(key, function (rid) { return isNew ? api('saveProject', payload, rid) : api('saveProject', payload, rid, p.id, p.version); })
+        .then(function (res) {
+          dr.close(); toast(isNew ? 'Project created.' : 'Project saved.');
+          openProject(res.project.id, !isNew);
+        })
+        .catch(function (e) { showErr(err, (e.message || 'Could not save the project.') + (e.code === 'CONFLICT' ? ' Close this form and reopen the project.' : '')); })
+        .then(function () { save.disabled = false; });
+    });
+    dr.open(isNew ? 'New project' : 'Edit project');
+  }
+
+  /* ======================= Contacts ======================= */
+  function loadContacts(includeArchived) {
+    return api('listContacts', { includeArchived: !!includeArchived }).then(function (r) { if (!includeArchived) S.contacts = r.items; return r.items; });
+  }
+
+  function contactForm(c, onSaved, onCancel) {
+    c = c || { name: '', email: '', organization: '', department: '', role: '', phone: '', notes: '' };
+    var name = el('input', { type: 'text', maxlength: '120', value: c.name, autocomplete: 'off' });
+    var email = el('input', { type: 'email', maxlength: '254', value: c.email, inputmode: 'email', autocomplete: 'off' });
+    var org = el('input', { type: 'text', maxlength: '200', value: c.organization });
+    var dept = el('input', { type: 'text', maxlength: '200', value: c.department });
+    var role = el('input', { type: 'text', maxlength: '200', value: c.role });
+    var phone = el('input', { type: 'tel', maxlength: '40', value: c.phone, inputmode: 'tel' });
+    var notes = el('textarea', { rows: '2', maxlength: '2000' }); notes.value = c.notes || '';
+    var err = errorBox();
+    var save = btn(c.id ? 'Save contact' : 'Add contact', 'btn-primary btn-sm', 'check');
+    var cancel = btn('Cancel', 'btn-ghost btn-sm');
+    var wrap = el('div', { className: 'pj-inline-form' }, [err, field('Name', name), field('Email', email, 'Used only when you choose to send an email.'),
+      el('div', { className: 'field-row' }, [field('Organization', org), field('Department', dept)]),
+      el('div', { className: 'field-row' }, [field('Role', role), field('Phone', phone)]), field('Notes', notes),
+      el('p', { className: 'hint', text: 'A contact is only a name for assignments. It never gives anyone access to your workspace or files.' }),
+      el('div', { className: 'pj-row-actions' }, [save, cancel])]);
+    cancel.addEventListener('click', function () { if (onCancel) onCancel(); });
+    save.addEventListener('click', function () {
+      showErr(err, '');
+      if (!name.value.trim()) { showErr(err, 'Enter a name.'); name.focus(); return; }
+      if (email.value && !email.checkValidity()) { showErr(err, 'Enter a valid email address.'); email.focus(); return; }
+      var payload = { name: name.value.trim(), email: email.value.trim(), organization: org.value.trim(), department: dept.value.trim(), role: role.value.trim(), phone: phone.value.trim(), notes: notes.value };
+      if (c.id) payload.isMe = !!c.isMe;
+      save.disabled = true;
+      runAction('contact:' + (c.id || 'new') + ':' + JSON.stringify(payload), function (rid) { return c.id ? api('saveContact', payload, rid, c.id, c.version) : api('saveContact', payload, rid); })
+        .then(function (r) {
+          if (r.status === 'existing') toast('A contact with this email already exists — using ' + r.contact.name + '.');
+          else toast(c.id ? 'Contact saved.' : 'Contact added.');
+          S.contacts = null;
+          if (onSaved) onSaved(r.contact);
+        })
+        .catch(function (e) { showErr(err, e.message || 'Could not save the contact.'); })
+        .then(function () { save.disabled = false; });
+    });
+    setTimeout(function () { try { name.focus(); } catch (e) { /* ignore */ } }, 30);
+    return wrap;
+  }
+
+  LP.openContactManager = function () {
+    var dr = LP.drawer('pj-contacts-drawer', 'Contacts');
+    var body = dr.body; clear(body);
+    var search = el('input', { type: 'search', placeholder: 'Name, email, organization…', maxlength: '100' });
+    var showArch = el('input', { type: 'checkbox' });
+    var add = btn('New contact', 'btn-primary btn-sm', 'plus');
+    var me = btn('Add me', 'btn-secondary btn-sm', 'user');
+    var formBox = el('div');
+    var list = el('div', { className: 'doc-list', 'aria-live': 'polite' });
+    body.appendChild(el('div', { className: 'banner banner-info' }, [icon('lock'), el('p', { text: 'Contacts are private names and emails for assigning project tasks and writing emails. Assigning someone never gives them access to your workspace, workbook or Drive files.' })]));
+    body.appendChild(el('div', { className: 'pj-toolbar' }, [field('Search contacts', search), add, me]));
+    body.appendChild(el('label', { className: 'pj-check', style: 'display:flex;gap:8px;align-items:center;min-height:44px' }, [showArch, 'Show archived']));
+    body.appendChild(formBox); body.appendChild(list);
+    var all = [];
+    function render() {
+      clear(list);
+      var q = search.value.trim().toLowerCase();
+      var rows = all.filter(function (c) { return !q || [c.name, c.email, c.organization, c.department, c.role].join(' ').toLowerCase().indexOf(q) !== -1; });
+      if (!rows.length) list.appendChild(el('p', { className: 'hint', text: all.length ? 'No contacts match.' : 'No contacts yet.' }));
+      rows.forEach(function (c) {
+        var edit = btn('Edit', 'btn-ghost btn-sm', 'edit', { 'aria-label': 'Edit ' + c.name });
+        edit.disabled = c.archived;
+        edit.addEventListener('click', function () { clear(formBox); formBox.appendChild(contactForm(c, function () { clear(formBox); reload(); }, function () { clear(formBox); })); });
+        var arch = btn(c.archived ? 'Reactivate' : 'Archive', 'btn-ghost btn-sm', 'archive', { 'aria-label': (c.archived ? 'Reactivate ' : 'Archive ') + c.name });
+        arch.addEventListener('click', function () {
+          (c.archived ? Promise.resolve(true) : LP.confirm('Archive ' + c.name + '? Existing assignments keep the name; you cannot assign new tasks to an archived contact.', { okText: 'Archive' })).then(function (ok) {
+            if (!ok) return; arch.disabled = true;
+            var m = c.archived ? 'reactivateContact' : 'archiveContact';
+            runAction(m + ':' + c.id + ':' + c.version, function (rid) { return api(m, c.id, c.version, rid); })
+              .then(function () { toast(c.archived ? 'Contact reactivated.' : 'Contact archived.'); S.contacts = null; reload(); })
+              .catch(function (e) { arch.disabled = false; toast(e.message || 'Could not change the contact.', true); });
+          });
+        });
+        var sub = [c.email, [c.role, c.department, c.organization].filter(Boolean).join(', '), c.phone].filter(Boolean).join(' · ');
+        list.appendChild(el('div', { className: 'doc-row' }, [el('span', { className: 'kpi-icon tone-accent' }, [icon('user')]),
+          el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title' }, [c.name, c.isMe ? el('span', { className: 'pj-badge is-me', text: ' Me' }) : null, c.archived ? el('span', { className: 'pj-badge is-bad', text: ' Archived' }) : null]),
+            sub ? el('div', { className: 'muted small', text: sub }) : el('div', { className: 'muted small', text: 'No email — cannot receive project emails' })]),
+          el('div', { className: 'doc-actions' }, [edit, arch])]));
+      });
+      me.hidden = all.some(function (c) { return c.isMe && !c.archived; });
+    }
+    function reload() { loadContacts(showArch.checked).then(function (items) { all = items; render(); }).catch(function (e) { clear(list); list.appendChild(el('p', { className: 'tone-text-danger', text: e.message || 'Could not load contacts.' })); }); }
+    search.addEventListener('input', render);
+    showArch.addEventListener('change', reload);
+    add.addEventListener('click', function () { clear(formBox); formBox.appendChild(contactForm(null, function () { clear(formBox); reload(); }, function () { clear(formBox); })); });
+    me.addEventListener('click', function () {
+      me.disabled = true;
+      runAction('ensureMe', function (rid) { return api('ensureMeContact', rid); })
+        .then(function () { toast('Your own contact is ready (marked "Me").'); S.contacts = null; reload(); })
+        .catch(function (e) { toast(e.message || 'Could not add your contact.', true); }).then(function () { me.disabled = false; });
+    });
+    dr.open('Contacts');
+    reload();
+  };
+
+  /** Multi-select of contacts with search and inline "New contact". */
+  function contactPicker(selectedIds, archivedSelected) {
+    var chosen = (selectedIds || []).slice();
+    var wrap = el('div', { className: 'field' });
+    var search = el('input', { type: 'search', placeholder: 'Find a person', 'aria-label': 'Find a contact', maxlength: '100' });
+    var list = el('div', { className: 'pj-check-list', role: 'group', 'aria-label': 'Responsible persons' });
+    var formBox = el('div');
+    var newBtn = btn('New contact', 'btn-ghost btn-sm', 'plus');
+    var meBtn = btn('Assign to me', 'btn-ghost btn-sm', 'user');
+    var summary = el('span', { className: 'hint' });
+    wrap.appendChild(el('span', { className: 'field-label', text: 'Responsible persons' }));
+    wrap.appendChild(search); wrap.appendChild(list); wrap.appendChild(summary);
+    wrap.appendChild(el('div', { className: 'pj-row-actions' }, [meBtn, newBtn])); wrap.appendChild(formBox);
+    wrap.appendChild(el('span', { className: 'hint', text: 'Assigning a contact does not give them access to your workspace. No email is sent unless you write one.' }));
+    var contacts = [];
+    function render() {
+      clear(list);
+      var q = search.value.trim().toLowerCase();
+      var pool = contacts.concat((archivedSelected || []).filter(function (a) { return !contacts.some(function (c) { return c.id === a.id; }); }));
+      var rows = pool.filter(function (c) { return chosen.indexOf(c.id) !== -1 || !q || [c.name, c.email, c.organization].join(' ').toLowerCase().indexOf(q) !== -1; });
+      if (!rows.length) list.appendChild(el('p', { className: 'hint', text: contacts.length ? 'No match.' : 'No contacts yet — add one below.' }));
+      rows.forEach(function (c) {
+        var cb = el('input', { type: 'checkbox', value: c.id });
+        cb.checked = chosen.indexOf(c.id) !== -1;
+        cb.addEventListener('change', function () {
+          if (cb.checked) { if (chosen.indexOf(c.id) === -1) chosen.push(c.id); } else chosen = chosen.filter(function (x) { return x !== c.id; });
+          sum();
+        });
+        list.appendChild(el('label', null, [cb, el('span', null, [c.name + (c.isMe ? ' (me)' : '') + (c.archived ? ' (archived)' : ''), el('span', { className: 'pj-check-sub', text: [c.email || 'no email', c.organization].filter(Boolean).join(' · ') })])]));
+      });
+      sum();
+    }
+    function sum() {
+      var nm = chosen.map(function (id) { var c = contacts.concat(archivedSelected || []).filter(function (x) { return x.id === id; })[0]; return c ? c.name : ''; }).filter(Boolean);
+      summary.textContent = nm.length ? 'Selected: ' + nm.join(', ') : 'Nobody selected yet.';
+    }
+    function load() {
+      var p = S.contacts ? Promise.resolve(S.contacts) : loadContacts(false);
+      return p.then(function (items) { contacts = items; render(); }).catch(function (e) { clear(list); list.appendChild(el('p', { className: 'tone-text-danger', text: e.message || 'Could not load contacts.' })); });
+    }
+    search.addEventListener('input', render);
+    newBtn.addEventListener('click', function () {
+      clear(formBox);
+      formBox.appendChild(contactForm({ name: search.value.trim(), email: '', organization: '', department: '', role: '', phone: '', notes: '' }, function (c) {
+        clear(formBox); if (c && chosen.indexOf(c.id) === -1) chosen.push(c.id); search.value = ''; load();
+      }, function () { clear(formBox); }));
+    });
+    meBtn.addEventListener('click', function () {
+      meBtn.disabled = true;
+      runAction('ensureMe', function (rid) { return api('ensureMeContact', rid); }).then(function (r) {
+        if (chosen.indexOf(r.contact.id) === -1) chosen.push(r.contact.id); S.contacts = null; return load();
+      }).catch(function (e) { toast(e.message || 'Could not add your contact.', true); }).then(function () { meBtn.disabled = false; });
+    });
+    load();
+    return { node: wrap, ids: function () { return chosen.slice(); } };
+  }
+
+  /* ======================= Task editor ======================= */
+  function openTaskEditor(t) {
+    var p = S.data.project;
+    var editable = !p.archived && !p.deleted && !(t && (t.archived || t.deleted));
+    var dr = LP.drawer('pj-task-drawer', 'Project task');
+    var body = dr.body; clear(body);
+    var isNew = !t;
+    t = t || { title: '', description: '', assigneeContactIds: [], assignees: [], startDate: '', deadline: '', priority: 'normal', status: 'pending', progress: 0,
+      isMilestone: false, dependsOn: [], notes: '', tagIds: [], references: [] };
+    var title = el('input', { type: 'text', maxlength: '200', value: t.title, autocomplete: 'off' });
+    var desc = el('textarea', { rows: '3', maxlength: '5000' }); desc.value = t.description;
+    var people = contactPicker(t.assigneeContactIds, (t.assignees || []).filter(function (a) { return a.archived; }));
+    var start = el('input', { type: 'date', value: t.startDate });
+    var deadline = el('input', { type: 'date', value: t.deadline });
+    var status = select(TASK_STATUSES, t.status);
+    var prio = pills('pj-tprio-' + uid(), PRIORITIES, t.priority, function () {}, 'Priority');
+    var range = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(t.progress), 'aria-label': 'Progress percent (slider)' });
+    var num = el('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(t.progress), 'aria-label': 'Progress percent' });
+    var ms = el('input', { type: 'checkbox' }); ms.checked = t.isMilestone;
+    var notes = el('textarea', { rows: '3', maxlength: '10000' }); notes.value = t.notes;
+    var tags = LP.tagPicker ? LP.tagPicker({ selected: t.tagIds }) : null;
+    var refs = LP.referencesEditor ? LP.referencesEditor([], { label: isNew ? 'Reference links' : 'Add reference links' }) : null;
+    var others = S.data.tasks.filter(function (x) { return x.id !== t.id; });
+    var depList = el('div', { className: 'pj-check-list', role: 'group', 'aria-label': 'This task starts after' });
+    var deps = t.dependsOn.slice();
+    if (!others.length) depList.appendChild(el('p', { className: 'hint', text: 'No other tasks in this project yet.' }));
+    others.forEach(function (o) {
+      var cb = el('input', { type: 'checkbox', value: o.id }); cb.checked = deps.indexOf(o.id) !== -1;
+      cb.addEventListener('change', function () { if (cb.checked) deps.push(o.id); else deps = deps.filter(function (x) { return x !== o.id; }); });
+      depList.appendChild(el('label', null, [cb, el('span', null, [o.title, el('span', { className: 'pj-check-sub', text: 'Deadline ' + fmt(o.deadline) })])]));
+    });
+    var syncProgress = function (v) {
+      v = Math.max(0, Math.min(100, parseInt(v, 10) || 0));
+      range.value = String(v); num.value = String(v);
+    };
+    range.addEventListener('input', function () { syncProgress(range.value); });
+    num.addEventListener('input', function () { if (num.value !== '') syncProgress(num.value); });
+    var lockProgress = function () { var c = status.value === 'completed'; if (c) syncProgress(100); range.disabled = c; num.disabled = c; };
+    status.addEventListener('change', lockProgress);
+    lockProgress();
+    var err = errorBox();
+    body.appendChild(err);
+    if (!editable && !isNew) body.appendChild(el('div', { className: 'banner banner-info' }, [icon('info'), el('p', { text: 'Restore this ' + (p.archived || p.deleted ? 'project' : 'task') + ' to edit it.' })]));
+    if (t.overdue) body.appendChild(el('div', { className: 'banner banner-danger' }, [icon('alert'), el('p', { text: 'Overdue: the deadline ' + fmt(t.deadline) + ' has passed.' })]));
+    body.appendChild(field('Task title', title));
+    body.appendChild(field('Description', desc));
+    body.appendChild(people.node);
+    body.appendChild(el('div', { className: 'field-row' }, [field('Start date', start), field('Deadline', deadline)]));
+    body.appendChild(el('label', { className: 'pj-check', style: 'display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600' }, [ms, icon('target'), 'Milestone (a key date shown as a diamond; needs a deadline)']));
+    body.appendChild(el('div', { className: 'field-row' }, [field('Status', status), el('div', { className: 'field' }, [el('span', { className: 'field-label', text: 'Priority' }), prio])]));
+    body.appendChild(el('div', { className: 'field' }, [el('span', { className: 'field-label', text: 'Progress (%)' }), el('div', { className: 'pj-range-row' }, [range, num]),
+      el('span', { className: 'hint', text: 'Completed tasks are always 100%.' })]));
+    body.appendChild(el('div', { className: 'field' }, [el('span', { className: 'field-label', text: 'Starts after (dependencies)' }), depList]));
+    if (tags) body.appendChild(tags.node);
+    body.appendChild(field('Notes', notes));
+    if (refs && editable) body.appendChild(refs.node);
+    if (!isNew) {
+      if (LP.recordLinks && editable) body.appendChild(LP.recordLinks('project_task', t.id, t.references));
+      else if (t.references && t.references.length) body.appendChild(linkList(t.references));
+      if (LP.recordFiles && editable) body.appendChild(LP.recordFiles('project_task', t.id, {}));
+    } else {
+      body.appendChild(el('p', { className: 'hint', text: 'You can attach files after the task is created.' }));
+    }
+    var save = btn(isNew ? 'Add task' : 'Save task', 'btn-primary', 'check');
+    var cancel = btn('Close', 'btn-secondary');
+    save.disabled = !editable;
+    var foot = el('div', { className: 'drawer-foot' }, [cancel, save]);
+    if (!isNew && editable) {
+      var lc = el('div', { className: 'pj-row-actions' });
+      var mail = btn('Email', 'btn-ghost btn-sm', 'mail');
+      mail.addEventListener('click', function () { dr.close(); openEmailComposer(t, 'task_reminder'); });
+      var arch = btn('Archive', 'btn-ghost btn-sm', 'archive');
+      var del = btn('Delete', 'btn-ghost btn-sm', 'trash');
+      [[arch, 'archiveProjectTask', 'Archive "' + t.title + '"? It is excluded from progress until restored.'], [del, 'deleteProjectTask', 'Move "' + t.title + '" to Deleted? You can undelete it below the task list.']].forEach(function (x) {
+        x[0].addEventListener('click', function () {
+          LP.confirm(x[2], { okText: x[0].textContent, danger: x[1] === 'deleteProjectTask' }).then(function (ok) {
+            if (!ok) return; x[0].disabled = true;
+            runAction('pt:' + x[1] + ':' + t.id + ':' + t.version, function (rid) { return api(x[1], t.id, t.version, rid); })
+              .then(function () { dr.close(); toast('Done.'); reloadProject(); }).catch(function (e) { x[0].disabled = false; showErr(err, e.message || 'Could not change the task.'); });
+          });
+        });
+      });
+      lc.appendChild(mail); lc.appendChild(arch); lc.appendChild(del);
+      body.appendChild(lc);
+    }
+    body.appendChild(foot);
+    cancel.addEventListener('click', function () { dr.close(); });
+    save.addEventListener('click', function () {
+      showErr(err, '');
+      if (!title.value.trim()) { showErr(err, 'Enter a task title.'); title.focus(); return; }
+      if (start.value && deadline.value && start.value > deadline.value) { showErr(err, 'The start date cannot be after the deadline.'); start.focus(); return; }
+      if (ms.checked && !deadline.value) { showErr(err, 'A milestone needs a deadline date.'); deadline.focus(); return; }
+      var pr = prio.querySelector('input:checked');
+      var payload = { title: title.value.trim(), description: desc.value, assigneeContactIds: people.ids(), startDate: start.value, deadline: deadline.value,
+        status: status.value, priority: pr ? pr.value : 'normal', progress: parseInt(num.value, 10) || 0, isMilestone: ms.checked, dependsOn: deps,
+        notes: notes.value, tagIds: tags ? tags.ids() : (t.tagIds || []), references: refs ? refs.value() : [] };
+      save.disabled = true;
+      var key = 'savePTask:' + (t.id || 'new') + ':' + JSON.stringify(payload);
+      runAction(key, function (rid) { return isNew ? api('saveProjectTask', p.id, payload, rid) : api('saveProjectTask', p.id, payload, rid, t.id, t.version); })
+        .then(function (res) {
+          toast(isNew ? 'Task added.' : 'Task saved.');
+          if (isNew && res.task) { reloadProject().then(function () { var fresh = S.data.tasks.filter(function (x) { return x.id === res.task.id; })[0]; if (fresh) openTaskEditor(fresh); }); }
+          else { dr.close(); reloadProject(); }
+        })
+        .catch(function (e) { showErr(err, (e.message || 'Could not save the task.') + (e.code === 'CONFLICT' ? ' Close and reopen the task to see the latest version.' : '')); })
+        .then(function () { save.disabled = false; });
+    });
+    dr.open(isNew ? 'New task' : 'Edit task');
+  }
+
+  /* ======================= Email composer (prepare -> preview -> confirmed send) ======================= */
+  function openEmailComposer(task, purpose) {
+    var dr = LP.drawer('pj-email-drawer', 'Email');
+    var body = dr.body; clear(body);
+    var p = S.data.project;
+    var purposeSel = select(PURPOSES, purpose || 'task_reminder');
+    var err = errorBox();
+    var stage = el('div', { className: 'drawer-section' });
+    body.appendChild(el('div', { className: 'banner banner-info' }, [icon('mail'), el('p', { text: 'The email is sent from your own Google account only after you preview it and press Send. Sharing settings of your files are never changed.' })]));
+    body.appendChild(el('p', { className: 'small', text: 'Project: ' + p.name + (task ? ' · Task: ' + task.title : '') }));
+    body.appendChild(field('Purpose', purposeSel));
+    body.appendChild(err); body.appendChild(stage);
+    var draft = null;
+    function loadDraft() {
+      showErr(err, ''); clear(stage); stage.appendChild(el('p', { className: 'muted', text: 'Preparing a draft…' }));
+      api('prepareProjectEmail', task ? task.id : null, p.id, purposeSel.value).then(function (d) { draft = d; editStep(); })
+        .catch(function (e) { clear(stage); showErr(err, e.message || 'Could not prepare the email.'); });
+    }
+    purposeSel.addEventListener('change', loadDraft);
+    function sizeText(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+    var form = {};
+    function editStep() {
+      clear(stage);
+      form.to = el('input', { type: 'email', multiple: true, value: draft.to.join(', '), inputmode: 'email', autocomplete: 'off' });
+      form.cc = el('input', { type: 'email', multiple: true, value: (form.ccVal || draft.cc.join(', ')), inputmode: 'email', autocomplete: 'off' });
+      form.bcc = el('input', { type: 'email', multiple: true, value: (form.bccVal || draft.bcc.join(', ')), inputmode: 'email', autocomplete: 'off' });
+      form.subject = el('input', { type: 'text', maxlength: '200', value: draft.subject });
+      form.body = el('textarea', { rows: '12', maxlength: '20000' }); form.body.value = draft.body;
+      stage.appendChild(field('To', form.to, 'Separate addresses with commas. Up to ' + draft.recipientsMax + ' recipients in total.'));
+      if (draft.missingEmail && draft.missingEmail.length) stage.appendChild(el('div', { className: 'banner banner-warning' }, [icon('alert'), el('p', { text: 'No email address for: ' + draft.missingEmail.join(', ') + '. Add it in Contacts or type it here.' })]));
+      stage.appendChild(el('div', { className: 'field-row' }, [field('Cc', form.cc), field('Bcc', form.bcc)]));
+      stage.appendChild(field('Subject', form.subject));
+      stage.appendChild(field('Message', form.body, 'Replace "[Add your instructions here]" with your instructions.'));
+      form.links = [];
+      if (draft.availableLinks.length) {
+        var ll = el('div', { className: 'pj-check-list', role: 'group', 'aria-label': 'Links to include' });
+        draft.availableLinks.forEach(function (l) {
+          var cb = el('input', { type: 'checkbox', value: l.id }); cb.checked = draft.linkIds.indexOf(l.id) !== -1;
+          form.links.push(cb);
+          ll.appendChild(el('label', null, [cb, el('span', null, [l.label, el('span', { className: 'pj-check-sub', text: l.url })])]));
+        });
+        stage.appendChild(el('div', { className: 'field' }, [el('span', { className: 'field-label', text: 'Include links (listed at the end of the message)' }), ll]));
+      }
+      form.docs = [];
+      var sizeHint = el('span', { className: 'hint' });
+      var updSize = function () {
+        var tot = 0; form.docs.forEach(function (x) { if (x.cb.checked) tot += x.d.sizeBytes || 0; });
+        sizeHint.textContent = 'Attachments: ' + sizeText(tot) + ' of 20 MB.';
+        sizeHint.className = 'hint' + (tot > draft.maxAttachmentBytes ? ' tone-text-danger' : '');
+      };
+      if (draft.availableDocs.length) {
+        var dl = el('div', { className: 'pj-check-list', role: 'group', 'aria-label': 'Files to attach' });
+        draft.availableDocs.forEach(function (d) {
+          var cb = el('input', { type: 'checkbox', value: d.id }); cb.checked = draft.docIds.indexOf(d.id) !== -1;
+          cb.addEventListener('change', updSize);
+          form.docs.push({ cb: cb, d: d });
+          dl.appendChild(el('label', null, [cb, el('span', null, [d.title + (d.filename && d.filename !== d.title ? ' (' + d.filename + ')' : ''),
+            el('span', { className: 'pj-check-sub', text: sizeText(d.sizeBytes || 0) + ' · from the ' + (d.source === 'project_task' ? 'task' : 'project') + ' · ' + d.sharingNote })])]));
+        });
+        stage.appendChild(el('div', { className: 'field' }, [el('span', { className: 'field-label', text: 'Attach files (sent as copies; sharing is not changed)' }), dl, sizeHint]));
+        updSize();
+      } else stage.appendChild(el('p', { className: 'hint', text: 'No files are attached to this ' + (task ? 'task or project' : 'project') + '.' }));
+      var prev = btn('Preview', 'btn-primary', 'arrow');
+      var cancel = btn('Cancel', 'btn-secondary');
+      cancel.addEventListener('click', function () { dr.close(); });
+      prev.addEventListener('click', function () {
+        showErr(err, '');
+        if (!form.to.value.trim()) { showErr(err, 'Add at least one recipient.'); form.to.focus(); return; }
+        if (!form.to.checkValidity() || !form.cc.checkValidity() || !form.bcc.checkValidity()) { showErr(err, 'One of the email addresses is not valid.'); return; }
+        if (!form.subject.value.trim()) { showErr(err, 'Add a subject.'); form.subject.focus(); return; }
+        if (!form.body.value.trim()) { showErr(err, 'Write a message.'); form.body.focus(); return; }
+        var tot = 0; form.docs.forEach(function (x) { if (x.cb.checked) tot += x.d.sizeBytes || 0; });
+        if (tot > draft.maxAttachmentBytes) { showErr(err, 'Attachments are larger than 20 MB in total.'); return; }
+        draft.to = split(form.to.value); draft.cc = split(form.cc.value); draft.bcc = split(form.bcc.value);
+        draft.subject = form.subject.value.trim(); draft.body = form.body.value;
+        draft.linkIds = form.links.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        draft.docIds = form.docs.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.d.id; });
+        if (draft.to.length + draft.cc.length + draft.bcc.length > draft.recipientsMax) { showErr(err, 'Up to ' + draft.recipientsMax + ' recipients in total.'); return; }
+        previewStep();
+      });
+      stage.appendChild(el('div', { className: 'drawer-foot' }, [cancel, prev]));
+    }
+    function split(v) { return String(v || '').split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+    function previewStep() {
+      clear(stage);
+      var links = draft.availableLinks.filter(function (l) { return draft.linkIds.indexOf(l.id) !== -1; });
+      var docs = draft.availableDocs.filter(function (d) { return draft.docIds.indexOf(d.id) !== -1; });
+      var fullBody = draft.body.trim() + (links.length ? '\n\nLinks:\n' + links.map(function (l) { return '- ' + l.label + ': ' + l.url; }).join('\n') : '');
+      var n = draft.to.length + draft.cc.length + draft.bcc.length;
+      stage.appendChild(el('h3', { text: 'Preview' }));
+      stage.appendChild(el('dl', { className: 'kv' }, [el('dt', { text: 'From' }), el('dd', { text: myEmail() || 'Your Google account' }),
+        el('dt', { text: 'To' }), el('dd', { text: draft.to.join(', ') }),
+        draft.cc.length ? el('dt', { text: 'Cc' }) : null, draft.cc.length ? el('dd', { text: draft.cc.join(', ') }) : null,
+        draft.bcc.length ? el('dt', { text: 'Bcc' }) : null, draft.bcc.length ? el('dd', { text: draft.bcc.join(', ') }) : null,
+        el('dt', { text: 'Subject' }), el('dd', { text: draft.subject }),
+        el('dt', { text: 'Attachments' }), el('dd', { text: docs.length ? docs.map(function (d) { return (d.filename || d.title) + ' (' + sizeText(d.sizeBytes || 0) + ')'; }).join(', ') : 'None' })]));
+      if (docs.some(function (d) { return d.sharing === 'private'; })) stage.appendChild(el('div', { className: 'banner banner-warning' }, [icon('lock'), el('p', { text: 'Some files are private: recipients may not be able to open their Drive links, but the attached copies can be read. Sharing is not changed.' })]));
+      stage.appendChild(el('div', { className: 'pj-preview', text: fullBody }));
+      var back = btn('Back to edit', 'btn-secondary', 'edit');
+      var send = btn('Send', 'btn-primary', 'mail');
+      back.addEventListener('click', function () { form.ccVal = draft.cc.join(', '); form.bccVal = draft.bcc.join(', '); editStep(); });
+      send.addEventListener('click', function () {
+        LP.confirm('Send this email to ' + n + ' recipient' + (n === 1 ? '' : 's') + ' from your Google account' + (docs.length ? ' with ' + docs.length + ' attachment' + (docs.length === 1 ? '' : 's') : '') + '?', { okText: 'Send' }).then(function (ok) {
+          if (!ok) return;
+          send.disabled = true; back.disabled = true; showErr(err, '');
+          var out = { projectId: draft.projectId, projectTaskId: draft.projectTaskId, purpose: draft.purpose, to: draft.to, cc: draft.cc, bcc: draft.bcc,
+            subject: draft.subject, body: draft.body, linkIds: draft.linkIds, docIds: draft.docIds, confirm: true };
+          runAction('sendEmail:' + JSON.stringify(out), function (rid) { return api('sendProjectEmail', out, rid); })
+            .then(function () { dr.close(); toast('Email sent.'); if (S.tab === 'emails') renderDetail(); })
+            .catch(function (e) { showErr(err, (e.message || 'The email was not sent.') + (e.retryable ? ' You can press Send again safely; it will not be sent twice.' : '')); send.disabled = false; back.disabled = false; });
+        });
+      });
+      stage.appendChild(el('div', { className: 'drawer-foot' }, [back, send]));
+    }
+    dr.open(task ? 'Email about a task' : 'Project email');
+    loadDraft();
+  }
+
+  if (desktopMql && desktopMql.addEventListener) desktopMql.addEventListener('change', function () { if (S.screen === 'detail' && S.tab === 'tasks' && S.data && !S.root.hidden) renderDetail(); });
+
+  /** Open a project from another module (e.g. My Tasks, Calendar). */
+  LP.openProject = function (id) { S.screen = 'detail'; S.currentId = id; S.data = null; S.tab = 'tasks'; LP.navigate('projects'); };
+  LP.registerModule('projects', { init: init, show: show });
+})();
+</script>

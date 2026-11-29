@@ -17,12 +17,17 @@ test('manifest: execute as accessing user, signed-in access, KL timezone, minima
   assert.notEqual(m.webapp.access, 'ANYONE_ANONYMOUS');
   assert.equal(m.timeZone, 'Asia/Kuala_Lumpur');
   assert.equal(m.runtimeVersion, 'V8');
+  // v2 adds exactly two scopes, both user-initiated and documented in docs/v2/V2_AUDIT_AND_MIGRATION_PLAN.md:
+  // script.send_mail (project email after a reviewed, confirmed send plan) and
+  // script.external_request (genuine XLSX export of the user's own temporary Sheet).
   assert.deepEqual(m.oauthScopes.slice().sort(), [
     'https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/script.external_request',
+    'https://www.googleapis.com/auth/script.send_mail',
     'https://www.googleapis.com/auth/spreadsheets',
     'https://www.googleapis.com/auth/userinfo.email'
   ]);
-  for (const s of m.oauthScopes) assert.ok(!/gmail|calendar|external_request|script\.send_mail|auth\/mail/.test(s), 'no optional scopes in MVP: ' + s);
+  for (const sc of m.oauthScopes) assert.ok(!/gmail|calendar|auth\/drive$|auth\/drive\.readonly|auth\/mail/.test(sc), 'no broad or unneeded scope: ' + sc);
 });
 
 test('manifest enables the Drive API advanced service; code never uses DriveApp (needs full drive scope)', () => {
@@ -31,31 +36,42 @@ test('manifest enables the Drive API advanced service; code never uses DriveApp 
   for (const f of gsFiles()) assert.ok(!/DriveApp\./.test(read(f)), f + ' uses DriveApp');
 });
 
-const PUBLIC_ENDPOINTS = ['doGet', 'getBootstrap', 'provisionWorkspace', 'saveSettings', 'getOperationStatus',
-  'listTasks', 'getTask', 'saveTask', 'setTaskStatus', 'rescheduleTask', 'archiveTask', 'restoreTask',
-  'previewRepeat', 'listGoals', 'saveGoal', 'archiveGoal', 'restoreGoal', 'getReview', 'saveReview', 'setTop3', 'carryForward',
-  'listTags', 'createTag', 'updateTag', 'archiveTag', 'reactivateTag',
-  'uploadDocument', 'addLinkDocument', 'updateDocument', 'linkDocument', 'unlinkDocument', 'archiveDocument', 'restoreDocument',
-  'getDocumentOpenUrl', 'listAttachments', 'getDashboard', 'listDocuments', 'exportFilteredCsv', 'createBackup', 'listBackups', 'listArchivedTasks', 'deleteTaskPermanently'];
+// Snapshot of every publicly callable server function. Adding one must be a deliberate, reviewed change.
+const PUBLIC_ENDPOINTS = ['addLinkDocument', 'addReference', 'applyMigration', 'archiveActivity', 'archiveCategory', 'archiveContact',
+  'archiveDocument', 'archiveProject', 'archiveProjectTask', 'archiveTag', 'archiveTask', 'createBackup', 'createCategory', 'createTag',
+  'deleteActivity', 'deleteActivityPermanently', 'deleteProject', 'deleteProjectPermanently', 'deleteProjectTask', 'deleteProjectTaskPermanently',
+  'deleteTask', 'deleteTaskPermanently', 'doGet', 'ensureMeContact', 'exportData', 'getActivity', 'getBootstrap', 'getCalendarMonth', 'getContact',
+  'getDashboard', 'getDocumentOpenUrl', 'getMigrationReview', 'getOperationStatus', 'getProject', 'getProjectTask', 'getTask', 'linkDocument',
+  'listActivities', 'listArchivedTasks', 'listAttachments', 'listBackups', 'listCategories', 'listContacts', 'listEmailLog', 'listMyTasks',
+  'listProjects', 'listReferences', 'listTags', 'mergeCategories', 'mergeTags', 'prepareProjectEmail', 'previewRepeat', 'provisionWorkspace',
+  'reactivateCategory', 'reactivateContact', 'reactivateTag', 'removeReference', 'reorderCategories', 'reorderProjectTasks', 'rescheduleTask',
+  'restoreActivity', 'restoreDocument', 'restoreProject', 'restoreProjectTask', 'restoreTask', 'saveActivity', 'saveContact', 'saveProject',
+  'saveProjectTask', 'saveSettings', 'saveTask', 'searchDocuments', 'sendProjectEmail', 'setActivityStatus', 'setProjectTaskStatus',
+  'setTaskStatus', 'undeleteActivity', 'undeleteProject', 'undeleteProjectTask', 'undeleteTask', 'unlinkDocument', 'updateCategory',
+  'updateDocument', 'updateReference', 'updateTag', 'uploadDocument'];
 
-test('only the documented endpoints are publicly callable (no trailing underscore)', () => {
-  const publicFns = [];
+function publicFunctions() {
+  const out = [];
   for (const f of gsFiles()) {
     const src = read(f);
-    for (const m of src.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm)) {
-      if (!m[1].endsWith('_')) publicFns.push(m[1]);
-    }
+    const starts = [...src.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm)];
+    starts.forEach((m, i) => {
+      if (m[1].endsWith('_')) return;
+      const end = i + 1 < starts.length ? starts[i + 1].index : src.length;
+      out.push({ name: m[1], file: f, body: src.slice(m.index, end) });
+    });
   }
-  assert.deepEqual(publicFns.sort(), PUBLIC_ENDPOINTS.slice().sort());
+  return out;
+}
+
+test('only the documented endpoints are publicly callable (no trailing underscore)', () => {
+  assert.deepEqual(publicFunctions().map((p) => p.name).sort(), PUBLIC_ENDPOINTS.slice().sort());
 });
 
-test('every public endpoint authenticates via requireIdentity_ or requireWorkspace_', () => {
-  const src = read('Code.gs');
-  for (const fn of PUBLIC_ENDPOINTS.filter((f) => f !== 'doGet')) {
-    const body = src.slice(src.indexOf('function ' + fn + '('));
-    const end = body.indexOf('\n}\n');
-    const fnBody = body.slice(0, end);
-    assert.ok(/require(Identity|Workspace)_\(\)/.test(fnBody), fn + ' must authenticate');
+test('every public endpoint authenticates via requireIdentity_ or requireWorkspace_ and uses the respond_ envelope', () => {
+  for (const fn of publicFunctions().filter((p) => p.name !== 'doGet')) {
+    assert.ok(/require(Identity|Workspace)_\(\)/.test(fn.body), fn.file + ': ' + fn.name + ' must authenticate');
+    assert.ok(/respond_\(/.test(fn.body), fn.file + ': ' + fn.name + ' must use respond_');
   }
 });
 

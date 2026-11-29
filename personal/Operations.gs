@@ -116,3 +116,16 @@ function findOperation_(ss, requestId) {
   }
   return null;
 }
+
+/** Append-only audit entry for any module (secondary write: never fails the user's change). */
+function auditLog_(ss, entityType, entityId, action, oldV, newV, requestId) {
+  try {
+    appendRecords_(openTable_(ss, 'ActivityLog'), [{
+      log_id: newId_(), task_id: entityType === 'task' ? entityId : '', goal_id: '', action: action, changed_at: nowIso_(),
+      old_values_json: JSON.stringify(oldV || {}), new_values_json: JSON.stringify(newV || {}), request_id: requestId || '',
+      entity_type: entityType, entity_id: entityId || ''
+    }]);
+  } catch (e) {
+    try { console.error('LifePlanner audit log write failed: ' + (e && e.name)); } catch (x) { /* ignore */ }
+  }
+}

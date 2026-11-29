@@ -1,0 +1,95 @@
+<style>
+/* LifePlanner OS v2 — export menu */
+.export-menu { position: relative; display: inline-block; }
+.export-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; gap: 4px;
+  padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.export-pop button { min-height: 44px; justify-content: flex-start; text-align: left; }
+.export-pop .export-status { font-size: 13px; color: var(--text-muted); padding: 4px 6px; overflow-wrap: anywhere; }
+.export-pop .export-status a { color: var(--accent-text); font-weight: 600; }
+</style>
+<script>
+/* LifePlanner OS v2 — ClientExport.html
+ * LP.exportMenu(kind, getFilters) -> element: a button with CSV / Excel (.xlsx) / Google Sheets.
+ * Files are created privately in "LifePlanner OS (private)/Exports" by the server (exportData).
+ * Popup-safe: a blank tab is opened synchronously in the click, then pointed at the file. */
+(function () {
+  'use strict';
+  if (!window.LP) return;
+  var LP = window.LP;
+  var FORMATS = [
+    { id: 'csv', label: 'CSV (.csv)', hint: 'Main table only' },
+    { id: 'xlsx', label: 'Excel (.xlsx)', hint: 'All tables, one tab each' },
+    { id: 'sheets', label: 'Google Sheets', hint: 'All tables, one tab each' }
+  ];
+  var openMenu = null;
+
+  function closeAll() { if (openMenu) { openMenu.close(); openMenu = null; } }
+  document.addEventListener('click', function (ev) { if (openMenu && !openMenu.root.contains(ev.target)) closeAll(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && openMenu) { var b = openMenu.button; closeAll(); b.focus(); } });
+
+  function safeUrl(u) { return typeof u === 'string' && /^https:\/\/[^\s<>"']+$/i.test(u) ? u : ''; }
+
+  function runExport(kind, getFilters, format, status) {
+    var filters = {};
+    try { filters = (typeof getFilters === 'function' ? getFilters() : getFilters) || {}; } catch (e) { filters = {}; }
+    // Open synchronously (inside the click) so popup blockers allow it; no opener access.
+    var win = null;
+    try { win = window.open('', '_blank'); if (win) { win.opener = null; try { win.document.title = 'Preparing export…'; } catch (e) { /* cross-origin */ } } } catch (e) { win = null; }
+    var key = 'export:' + kind + ':' + format + ':' + JSON.stringify(filters);
+    LP.clear(status); status.appendChild(document.createTextNode('Preparing your export…'));
+    return LP.api('exportData', kind, filters, format, LP.requestIdFor(key)).then(function (res) {
+      LP.settle(key);
+      var url = safeUrl(res && res.url);
+      LP.clear(status);
+      if (url) {
+        if (win && !win.closed) { try { win.location.href = url; } catch (e) { win = null; } }
+        status.appendChild(document.createTextNode('Saved privately: '));
+        status.appendChild(LP.el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text: res.name }));
+      } else if (win) { try { win.close(); } catch (e) { /* ignore */ } }
+      LP.toast('Export ready (' + (res.rows || 0) + ' row' + (res.rows === 1 ? '' : 's') + ') — saved in your private Exports folder.');
+    }).catch(function (err) {
+      if (win) { try { win.close(); } catch (e) { /* ignore */ } }
+      if (!err || !err.retryable) LP.settle(key);
+      LP.clear(status);
+      status.appendChild(document.createTextNode((err && err.message) || 'Export failed.'));
+      LP.toast((err && err.message) || 'Export failed. Please retry.', true);
+    });
+  }
+
+  LP.exportMenu = function (kind, getFilters) {
+    var button = LP.el('button', { type: 'button', className: 'btn btn-secondary btn-sm', 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+      [LP.icon('file'), LP.el('span', { text: 'Export' })]);
+    var pop = LP.el('div', { className: 'export-pop', role: 'menu', hidden: true });
+    var status = LP.el('p', { className: 'export-status', 'aria-live': 'polite' });
+    var root = LP.el('div', { className: 'export-menu' }, [button, pop]);
+    var busy = false;
+    var api_ = {
+      root: root, button: button,
+      close: function () { pop.hidden = true; button.setAttribute('aria-expanded', 'false'); }
+    };
+    FORMATS.forEach(function (f) {
+      var b = LP.el('button', { type: 'button', role: 'menuitem', className: 'btn btn-ghost btn-sm' },
+        [LP.el('span', null, [LP.el('strong', { text: f.label }), LP.el('br'), LP.el('span', { className: 'small muted', text: f.hint })])]);
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (busy) return;
+        busy = true; button.disabled = true;
+        runExport(kind, getFilters, f.id, status).then(function () { busy = false; button.disabled = false; });
+      });
+      pop.appendChild(b);
+    });
+    pop.appendChild(LP.el('p', { className: 'export-status', text: 'Files stay private in your Drive. Links inside an export are plain text and give nobody access.' }));
+    pop.appendChild(status);
+    button.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var open = pop.hidden;
+      closeAll();
+      if (open) {
+        pop.hidden = false; button.setAttribute('aria-expanded', 'true'); openMenu = api_;
+        var first = pop.querySelector('button'); if (first) first.focus();
+      }
+    });
+    return root;
+  };
+})();
+</script>

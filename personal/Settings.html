@@ -37,10 +37,16 @@
       <p class="hint">Weeks start on Monday. Time zone: Asia/Kuala_Lumpur.</p>
     </section>
 
-    <section class="card drawer-section" aria-labelledby="s-tags-h">
-      <h3 id="s-tags-h">Tag library</h3>
-      <div class="drawer-section" id="s-tags"></div>
-      <p class="hint">One personal tag library for activities and documents. Renaming keeps the old name as an alias; archiving keeps history.</p>
+    <section class="card drawer-section" aria-labelledby="s-manage-h">
+      <h3 id="s-manage-h">Managers &amp; migration</h3>
+      <div class="save-row">
+        <button type="button" class="btn btn-secondary btn-sm" data-open="categories">Category Manager</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-open="tags">Tag Manager</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-open="contacts">Contact Manager</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-open="archive">Archive &amp; deleted</button>
+      </div>
+      <div class="section-row"><span class="hint">Records from the previous version (events and planner items) can be reviewed and moved to My Tasks or Activities. A backup is made first.</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="s-migration-open">Review</button></div>
     </section>
 
     <section class="card drawer-section" aria-labelledby="s-acct-h">

@@ -41,7 +41,7 @@ function build() {
       .map((m) => m[1]).filter((n) => !n.endsWith('_') && n !== 'doGet').map((n) => n + ': ' + n).join(', '))
     .replace(/<\/script/gi, '<\\/script');
   let index = render('Index.html', { appName: 'LifePlanner', appVersion: 'preview' });
-  const marker = '<script>\n/* LifePlanner OS — Client.html';
+  const marker = '<script>\n/* LifePlanner OS v2 — Client.html';
   if (!index.includes(marker)) throw new Error('Client script marker not found');
   index = index.replace(marker, () => '<script>\n' + runtime + '\n</script>\n' + marker);
   fs.writeFileSync(path.join(OUT, 'index.html'), index);

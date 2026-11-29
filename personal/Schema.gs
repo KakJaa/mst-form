@@ -18,7 +18,43 @@ var SCHEMA = Object.freeze({
     ['venue', 's'], ['meeting_url', 's'], ['priority', 's'], ['status', 's'],
     ['estimated_minutes', 'n'], ['actual_minutes', 'n'], ['tag_ids_json', 'j'], ['notes', 's'],
     ['completion_notes', 's'], ['completed_at', 'ts'], ['reminder_offset_minutes', 'n'],
+    ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['version', 'n'],
+    // schema v3 (My Tasks)
+    ['description', 's'], ['due_time', 't'], ['project_id', 's'], ['project_task_id', 's'], ['activity_id', 's'],
+    ['migrated_to', 's'], ['deleted_at', 'ts']
+  ],
+  Activities: [
+    ['activity_id', 's'], ['title', 's'], ['category_id', 's'], ['tag_ids_json', 'j'], ['start_date', 'd'], ['end_date', 'd'],
+    ['all_day', 'b'], ['start_time', 't'], ['end_time', 't'], ['venue', 's'], ['organizer', 's'], ['role', 's'],
+    ['attendance_status', 's'], ['completion_status', 's'], ['notes', 's'], ['project_id', 's'], ['legacy_task_id', 's'],
+    ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['deleted_at', 'ts'], ['version', 'n']
+  ],
+  Projects: [
+    ['project_id', 's'], ['name', 's'], ['description', 's'], ['category_id', 's'], ['tag_ids_json', 'j'], ['owner', 's'],
+    ['start_date', 'd'], ['target_date', 'd'], ['actual_completion_date', 'd'], ['status', 's'], ['priority', 's'], ['notes', 's'],
+    ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['deleted_at', 'ts'], ['version', 'n']
+  ],
+  ProjectTasks: [
+    ['project_task_id', 's'], ['project_id', 's'], ['title', 's'], ['description', 's'], ['assignee_contact_ids_json', 'j'],
+    ['assigned_to_me', 'b'], ['start_date', 'd'], ['deadline', 'd'], ['actual_completion_date', 'd'], ['priority', 's'],
+    ['status', 's'], ['progress', 'n'], ['is_milestone', 'b'], ['depends_on_json', 'j'], ['notes', 's'], ['tag_ids_json', 'j'],
+    ['sort_order', 'n'], ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['deleted_at', 'ts'], ['version', 'n']
+  ],
+  Contacts: [
+    ['contact_id', 's'], ['name', 's'], ['email', 's'], ['normalized_email', 's'], ['organization', 's'], ['department', 's'],
+    ['role', 's'], ['phone', 's'], ['notes', 's'], ['is_me', 'b'], ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['version', 'n']
+  ],
+  ReferenceLinks: [
+    ['reference_id', 's'], ['parent_type', 's'], ['parent_id', 's'], ['label', 's'], ['url', 's'], ['description', 's'],
     ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['version', 'n']
+  ],
+  EmailLog: [
+    ['email_log_id', 's'], ['project_id', 's'], ['project_task_id', 's'], ['purpose', 's'], ['to_json', 'j'], ['cc_json', 'j'],
+    ['bcc_json', 'j'], ['subject', 's'], ['attachment_refs_json', 'j'], ['link_refs_json', 'j'], ['status', 's'], ['error', 's'],
+    ['sent_at', 'ts'], ['request_id', 's']
+  ],
+  MigrationLog: [
+    ['migration_id', 's'], ['step', 's'], ['record_id', 's'], ['from_module', 's'], ['to_module', 's'], ['detail_json', 'j'], ['at', 'ts']
   ],
   Tags: [
     ['tag_id', 's'], ['name', 's'], ['normalized_name', 's'], ['color', 's'], ['active', 'b'],
@@ -34,7 +70,9 @@ var SCHEMA = Object.freeze({
     ['receipt_category', 's'], ['claim_status', 's'], ['upload_request_id', 's'], ['state', 's'],
     ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['version', 'n'],
     // schema v2
-    ['external_url', 's']
+    ['external_url', 's'],
+    // schema v3
+    ['description', 's']
   ],
   DocumentLinks: [
     ['link_id', 's'], ['document_id', 's'], ['entity_type', 's'], ['entity_id', 's'],
@@ -51,7 +89,9 @@ var SCHEMA = Object.freeze({
   Categories: [
     ['category_id', 's'], ['name', 's'], ['icon', 's'], ['color', 's'], ['sort_order', 'n'], ['active', 'b'],
     // reliability additions (documented in docs/DECISIONS.md D-006)
-    ['normalized_name', 's'], ['created_at', 'ts'], ['updated_at', 'ts'], ['version', 'n']
+    ['normalized_name', 's'], ['created_at', 'ts'], ['updated_at', 'ts'], ['version', 'n'],
+    // schema v3
+    ['merged_into_category_id', 's'], ['archived_at', 'ts']
   ],
   Goals: [
     ['goal_id', 's'], ['title', 's'], ['category_id', 's'], ['target_date', 'd'], ['target_value', 'n'],
@@ -60,7 +100,9 @@ var SCHEMA = Object.freeze({
   ],
   ActivityLog: [
     ['log_id', 's'], ['task_id', 's'], ['goal_id', 's'], ['action', 's'], ['changed_at', 'ts'],
-    ['old_values_json', 'j'], ['new_values_json', 'j'], ['request_id', 's']
+    ['old_values_json', 'j'], ['new_values_json', 'j'], ['request_id', 's'],
+    // schema v3: generic audit trail for every module
+    ['entity_type', 's'], ['entity_id', 's']
   ],
   Settings: [
     ['key', 's'], ['value', 's'], ['updated_at', 'ts']
@@ -82,8 +124,9 @@ var SCHEMA = Object.freeze({
 });
 
 var SCHEMA_TAB_ORDER = Object.freeze([
-  'Tasks', 'Categories', 'Tags', 'Goals', 'Recurrence', 'Documents', 'DocumentLinks',
-  'Reviews', 'Reminders', 'ActivityLog', 'Operations', 'Settings'
+  'Tasks', 'Activities', 'Projects', 'ProjectTasks', 'Contacts', 'Categories', 'Tags', 'Goals', 'Recurrence',
+  'Documents', 'DocumentLinks', 'ReferenceLinks', 'EmailLog', 'Reviews', 'Reminders', 'ActivityLog', 'MigrationLog',
+  'Operations', 'Settings'
 ]);
 
 function schemaHeaders_(tab) {

@@ -1,25 +1,34 @@
-# LifePlanner OS 2027
+# LifePlanner OS — Work Management Edition (v2.0)
 
 *Make time for what matters.*
 
-LifePlanner OS is a mobile-first personal planner that runs as a **Google Apps Script web app**. Everyone who signs in gets their **own private Google Sheet and private Google Drive folder** in their own Google account, and nobody can see anyone else's data.
+LifePlanner OS is a mobile-first **work management** app that runs as a **Google Apps Script web app**. Everyone who signs in gets their **own private Google Sheet and private Google Drive folder**, and nobody can see anyone else's data.
 
-**Version 1.0.0-rc1 (release candidate): Sprints 0–6 are built and tested locally.** The live-account checks at the end of this file are still needed before release.
-**NutriFollow** (the clinical follow-up companion) is a **separate project** in [`clinical-demo/`](clinical-demo/README.md). It uses synthetic data only, and connecting it to live patient data is **blocked** until your institution formally approves it.
+**Version 2.0.0: built and tested locally.** It is not yet deployed to your account; deploy it only when you're ready, using the steps below. Your existing v1 data is upgraded **without deleting anything**, and moving old records needs your approval (see [`docs/v2/MIGRATION_GUIDE_v2.0.md`](docs/v2/MIGRATION_GUIDE_v2.0.md)).
+**Patient data:** keep identifiable patient data **outside** this app. NutriFollow is not part of v2. The old synthetic demo stays in [`clinical-demo/`](clinical-demo/README.md) for history only.
 
-## What you can do
+## The five modules
 
-| Area | Features |
+| Module | What it does |
 |---|---|
-| **My Planner** | <ul><li>Quick add with native date and time pickers, venue (suggested from your own history), any web link, category, priority, notes, estimate, tags and goal link.</li><li>Daily, weekly, monthly or annual planning horizon, kept separate from repeats.</li><li>All-day, multi-day ("until") and unscheduled items.</li><li>Save, and Save & add another.</li><li>Today / Week / Month / Year lists with ◀ ▶ navigation, an Overdue section with "Move all to today", a "No date yet" backlog, and today's Top 3.</li></ul> |
-| **Repeats** | <ul><li>Daily, weekly (chosen weekdays), monthly (a day number or e.g. "2nd Tuesday" / "last Friday") and yearly, every N days/weeks/months/years.</li><li>End on a date or after N times.</li><li>A 31st or 29 February that doesn't exist uses the last valid day, or is skipped if you choose.</li><li>Preview of the next dates.</li><li>Each occurrence is checked off separately; you can skip one, or edit "only this one" or "this and following". Your history is kept.</li></ul> |
-| **Activity details** | Complete (with actual minutes and a note), undo, in progress, move to a new date (the same item, not a copy), edit, duplicate, cancel, archive or restore. Every change is recorded in the ActivityLog. |
-| **Files & links** | <ul><li>Attach PDF, JPG, PNG, HEIC, DOCX or XLSX files (10 MB each, 10 per batch, 100 per activity), from Files, Photos or the camera.</li><li>Add any web link.</li><li>Attach an existing document to another activity without making a copy.</li><li>Uploads go one at a time, with retry for any that fail.</li><li>Files stay private in your Drive under "LifePlanner OS (private)/Documents/YYYY-MM".</li></ul> |
-| **Receipts & claims** | Amount, currency, vendor, category and claim status. Totals are kept per currency and never added across currencies. A blank amount means unknown, not zero. Claim status is only what you record. |
-| **Tags** | <ul><li>One reusable personal tag library. Meeting, meeting and #MEETING are the same tag.</li><li>Similar names (e.g. Meetings) ask before creating a new tag.</li><li>Renaming keeps the old name as an alias; archiving keeps history.</li></ul> |
-| **Goals & reviews** | <ul><li>Annual goals track progress either by linked tasks done or by numbers you record, and never count as tasks.</li><li>Weekly, monthly and year-end reviews with automatic stats.</li></ul> |
-| **My Dashboard** | <ul><li>Filters: date presets, search, category, status, type, horizon, priority, venue, tags (Any/All, including tags inherited from attached documents), attachments, and undated items.</li><li>Cards: actionable, completed, pending, overdue, next 7 days, completion rate with its denominator, recorded hours, goals.</li><li>Charts: planned vs completed by month, status, time by category, weekly completions, activity calendar, goal progress. Each chart has a table view, and tapping it applies a filter.</li><li>Matching-activities table, Documents & receipts explorer, and CSV export (saved privately to your Drive).</li></ul> |
-| **Settings** | Display name, light/dark/device theme, four accent colours, planning year, tag library manager, **Back up now** (with a list of recent backups), and help with switching accounts. |
+| **My Tasks** (home) | <ul><li>Greeting, today's date and counters for Overdue / Today / Upcoming / Unscheduled / Completed.</li><li>**Today's progress** = tasks due today that are done ÷ tasks due today (cancelled tasks don't count).</li><li>One tap to complete or undo. Quick Add opens in a drawer.</li><li>Search and filters (category, tags Any/All, priority, status).</li><li>Reschedule, edit, duplicate, archive and delete.</li><li>Files and links on every task.</li><li>Project tasks assigned to you appear here as linked items.</li></ul> |
+| **Activities** | <ul><li>A logbook of meetings, talks, ward rounds, workshops, CME, audits, coverage, leave and similar.</li><li>**Attendance** (scheduled / attended / not attended / cancelled / not applicable) and **completion** (not started / in progress / completed / cancelled / not applicable) are kept separate. On Leave defaults both to Not applicable.</li><li>Multi-day activities and all-day or timed entries, with venue, organiser and your role.</li><li>Search, combined filters and sorting, in card or table view.</li><li>Export to CSV, Excel (.xlsx) or a private Google Sheet.</li></ul> |
+| **Project Planner** | <ul><li>Projects with tasks, assignees from your contacts, milestones and dependencies, and an interactive **Gantt** chart.</li><li>Project email: you review a send plan first, and nothing is sent until you press Send. Every send is logged.</li><li>Exports.</li></ul> |
+| **Calendar** | <ul><li>Month grid in category colours.</li><li>Multi-day activities shown across every day they cover.</li><li>Optional task deadlines, project deadlines and milestones.</li><li>Tap a day to see its agenda.</li></ul> |
+| **Dashboard** | <ul><li>Activity KPIs and charts: by category, tag, month, attendance, completion, trend and hours.</li><li>Click any number to see exactly those records.</li><li>Exports.</li></ul> |
+
+**Manage** (sidebar on a computer; **⋯** on a phone):
+- Colours & theme
+- **Category Manager**: the 14 official work categories. You can rename, recolour, change the icon, reorder, archive, reactivate and merge.
+- **Tag Manager**: your own reusable tags, empty at the start. Duplicates are prevented; you can rename, archive and merge; usage counts are shown.
+- Contact Manager
+- Archive & deleted: restore records, or delete them permanently.
+- Settings & profile: backups and migration review.
+
+**Files & links on every record:**
+- PDF, JPG, PNG, HEIC, DOCX or XLSX, up to 10 MB each and 30 per record. You can take a photo, attach an existing document without copying it, and record receipt and claim details.
+- Several labelled web links per record.
+- Everything stays private in your Drive. The app never changes sharing.
 
 ## Repository layout
 
@@ -39,6 +48,8 @@ docs/                Handover, decisions, progress log, traceability, QA screens
 npm test               # personal planner: unit, contract, security and contrast tests
 npm run test:clinical  # NutriFollow synthetic demo tests
 npm run screenshots    # builds the local DEMO preview and runs browser checks (Playwright + Chromium)
+node tools/build-preview.js && node tools/qa-v2-core.js            # v2 My Tasks / Activities / managers browser QA
+node tools/qa-calendar-dashboard.js                                 # v2 Calendar / Dashboard browser QA
 ```
 The browser checks run the **real server code** against simulated Google services, with fictional data and a "DEMO PREVIEW" banner. They don't replace the real-account checks below.
 
@@ -65,7 +76,11 @@ The browser checks run the **real server code** against simulated Google service
 **Permissions the app asks for:**
 - your email address (to know who you are);
 - Google Sheets (to use its own workbook);
-- `drive.file`, which means only files this app created.
+- `drive.file`, which means only files this app created;
+- **new in v2:** *send email as you*, used only when you press Send on a reviewed project email;
+- **new in v2:** *connect to an external service*, used only to convert your own export into a real Excel file and to attach your own files to a project email.
+
+After the v2 update, Google shows the consent screen again; click **Allow**.
 
 The app **cannot** see your other Drive files, including any patient sheets. Never type patient names, IC/MRN numbers or clinical details into the personal planner.
 
@@ -78,19 +93,20 @@ The app **cannot** see your other Drive files, including any patient sheets. Nev
   4. Never delete the live workbook; LifePlanner only uses the workbook it created.
   5. If you need a full restore, ask your developer for an "adopt existing workbook" step.
 
-## Real-account and device checks (please record results)
+## Real-account and device checks for v2 (please record results)
 | ID | Check |
 |---|---|
-| M1 ✔ | **Done 29 Nov 2026:** setup created the private workspace in the MOH account. |
-| M2 | Reload: your name shows in the greeting. Change the theme in Settings, reload, and the theme is kept. |
-| M3 | Add a task with a date, time, venue and link, then reload: it's still there. Open the Sheet → **Tasks** tab: the row is there. |
-| M4 | A second gov.my colleague opens the link and gets an empty workspace, with none of your data. |
-| M5 | A Gmail account sees "LifePlanner is private". |
-| M6 | iPhone Safari: no sideways scrolling, native date/time pickers, upload a PDF and a photo, open them again, the charts are readable, dark mode works. |
-| M7 | Repeat weekly, complete one occurrence: the others stay pending. Edit "this and following". |
-| M8 | Upload 30 files to one trip across several batches, reload, and all are still attached. Receipts in MYR and SGD show separate totals. |
-| M9 | Dashboard filters (date + category + tag) match the table count. Export CSV opens in your Drive. |
-| M10 | Back up now: a copy appears in the Backups folder. |
+| V1 | Paste the v2 files and **Allow** the new consent screen. The app opens on **My Tasks** with your name. |
+| V2 | The yellow migration banner lists 2 records. Review: "Daftar aktiviti kualiti setup" → My Task, "meeting Dietetik" → Activity. Press **Back up and apply**. A backup appears in Backups. The meeting shows under **Activities** with its JPEG and Google Doc link. |
+| V3 | Add a task due today, then tick it: the progress bar moves. Untick it: it moves back. |
+| V4 | Add an **On Leave** activity: both statuses show *Not applicable*. Change a meeting to *Attended*, reload: it's kept. |
+| V5 | Category Manager: rename "Talk" to "Talk / Lecture" and reload. Then rename it back. |
+| V6 | Tag Manager: create "Quality", add it to a task and an activity, and check the usage count shows both. |
+| V7 | Calendar: a 3-day conference shows on all 3 days. Dashboard: tapping a category bar shows the same number of rows. |
+| V8 | Export Activities as **Excel**: the file opens in Excel or Sheets and sits in "LifePlanner OS (private)/Exports". Sharing is still *Restricted*. |
+| V9 | Project: add a task assigned to **Me**: it shows in My Tasks. Email preview: **check the recipients before pressing Send** (send only to yourself for the first test). |
+| V10 | iPhone Safari: no sideways scrolling on all 5 modules, the bottom bar is usable, upload a photo to an activity, dark mode works. |
+| V11 | A second gov.my colleague gets an empty workspace. A Gmail account is refused. |
 
 ## Troubleshooting
 - **"LifePlanner is private / not invited":** sign in with your gov.my Google account. With several accounts in one browser, use a separate Chrome profile.

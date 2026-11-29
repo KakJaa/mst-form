@@ -27,9 +27,11 @@ test('provisioning creates one private workbook + folders and seeds once', () =>
   assert.equal(res.data.state, 'ready');
   assert.equal(res.data.profile.displayName, 'Aisyah');
   assert.equal(res.data.profile.selectedYear, 2027);
-  assert.equal(res.data.categories.length, 10);
-  assert.equal(res.data.tags.length, 10);
-  assert.equal(res.data.workspace.schemaVersion, 2);
+  assert.equal(res.data.categories.length, 14);
+  assert.equal(res.data.categories[0].name, 'Meeting');
+  assert.equal(res.data.categories[0].color, '#597DBA');
+  assert.equal(res.data.tags.length, 0, 'new users start with an empty tag library');
+  assert.equal(res.data.workspace.schemaVersion, 3);
   assert.equal(res.data.workspace.workbookSharing, 'private');
   assert.equal(world.calls.createSpreadsheet, 1);
   assert.equal(world.calls.createFolder, 2);
@@ -48,8 +50,8 @@ test('repeat provisioning is idempotent: no new resources, no reseeding, prefs p
   assert.equal(again.ok, true);
   assert.equal(world.calls.createSpreadsheet, 1);
   assert.equal(world.calls.createFolder, 2);
-  assert.equal(again.data.categories.length, 10);
-  assert.equal(again.data.tags.length, 10);
+  assert.equal(again.data.categories.length, 14);
+  assert.equal(again.data.tags.length, 0);
   assert.equal(again.data.profile.displayName, 'Aisyah', 'existing preference not overwritten by re-run');
   assert.equal(again.data.profile.theme, 'system');
 });
@@ -81,16 +83,16 @@ test('partially seeded workspace is completed without duplicate categories/tags'
   const ss = app.SpreadsheetApp.openById(props.LP_SPREADSHEET_ID);
   const res = provision(app);
   assert.equal(res.ok, true);
-  assert.equal(app.readAll_(app.openTable_(ss, 'Categories')).length, 10);
-  assert.equal(app.readAll_(app.openTable_(ss, 'Tags')).length, 10);
+  assert.equal(app.readAll_(app.openTable_(ss, 'Categories')).length, 14);
+  assert.equal(app.readAll_(app.openTable_(ss, 'Tags')).length, 0);
 });
 
-test('starter tags are optional', () => {
+test('tag library starts empty (no starter tags unless explicitly requested)', () => {
   const { app } = loadApp();
-  const res = provision(app, Object.assign({}, SETUP, { starterTags: false }));
+  const res = provision(app, Object.assign({}, SETUP));
   assert.equal(res.ok, true);
   assert.equal(res.data.tags.length, 0);
-  assert.equal(res.data.categories.length, 10);
+  assert.equal(res.data.categories.length, 14);
 });
 
 test('concurrent setup while lock is held returns BUSY (retryable), creates nothing', () => {
@@ -210,7 +212,7 @@ test('setup failure names the step and Google reason, with emails/IDs redacted',
   assert.equal(app.safeErrorDetail_(new Error('No access for alice@example.com to 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789')), 'No access for [email] to [id]');
 });
 
-test('existing v1 workspace with data is upgraded to v2 additively on next use', () => {
+test('existing v1 workspace with data is upgraded to schema v3 additively on next use', () => {
   const { app, world } = loadApp();
   provision(app);
   const props = world.userProps['alice@example.com'];
@@ -224,7 +226,7 @@ test('existing v1 workspace with data is upgraded to v2 additively on next use',
   app.writeSettings_(ss, { schema_version: '1' });
   const boot = wire(app.getBootstrap());
   assert.equal(boot.ok, true, JSON.stringify(boot.error));
-  assert.equal(boot.data.workspace.schemaVersion, 2);
+  assert.equal(boot.data.workspace.schemaVersion, 3);
   assert.ok(app.openTable_(ss, 'Recurrence').index.generated_through >= 0);
   assert.equal(boot.data.workspace.taskCount, 1, 'existing data kept');
 });

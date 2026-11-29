@@ -33,7 +33,7 @@ test('bundled Code.gs provisions a workspace end-to-end with fakes', () => {
   fakes.world.scriptProps.ALLOWED_DOMAINS = 'gov.my';
   const res = JSON.parse(JSON.stringify(ctx.provisionWorkspace({ displayName: 'Staff' }, '3f1c2a9e-1b2c-4d5e-8f90-abcdef123456')));
   assert.equal(res.ok, true, JSON.stringify(res.error));
-  assert.equal(res.data.categories.length, 10);
+  assert.equal(res.data.categories.length, 14);
   assert.equal(ctx.doGet()._file, 'Index');
 });
 

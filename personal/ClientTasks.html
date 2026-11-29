@@ -1,0 +1,456 @@
+<script>
+/* LifePlanner OS v2 — ClientTasks.html (module "tasks": My Tasks home page)
+ * Sections: Overdue / Today / Upcoming / Unscheduled / Completed.
+ * Progress = completed eligible tasks due today ÷ eligible tasks due today (server computed).
+ * Project tasks assigned to me appear as linked records (kind 'project_task'). No export here. */
+(function () {
+  'use strict';
+  var LP = window.LP;
+  if (!LP) return;
+  var el = LP.el, icon = LP.icon, clear = LP.clear, api = LP.api, toast = LP.toast, uuid = LP.uuid;
+
+  var SECTIONS = [
+    ['overdue', 'Overdue', 'alert'], ['today', 'Today', 'sun'], ['upcoming', 'Upcoming', 'calendar'],
+    ['unscheduled', 'Unscheduled', 'inbox'], ['completed', 'Completed', 'checked']
+  ];
+  var PRIORITY_LABEL = { low: 'Low', normal: 'Normal', high: 'High' };
+  var S = { root: null, data: null, filters: { search: '', categories: [], tagIds: [], tagMode: 'any', priorities: [], statuses: [] }, seq: 0,
+    collapsed: { completed: true }, busy: {} };
+
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function today() { return (S.data && S.data.date) || (LP.state.boot && LP.state.boot.today); }
+  function activeFilterCount() {
+    var f = S.filters;
+    return f.categories.length + f.tagIds.length + f.priorities.length + f.statuses.length;
+  }
+
+  /* ---------------- Layout ---------------- */
+  function init(root) {
+    S.root = root;
+    clear(root);
+    var head = el('header', { className: 'module-head' }, [
+      el('div', null, [el('h1', { className: 'greeting', 'data-t': 'greet' }), el('p', { className: 'muted', 'data-t': 'date' })]),
+      el('button', { type: 'button', className: 'btn btn-primary', 'data-t': 'add' }, [icon('plus'), 'Add task'])
+    ]);
+    var kpis = el('div', { className: 'kpi-row', 'data-t': 'kpis', role: 'group', 'aria-label': 'Task counts' });
+    var progress = el('div', { className: 'card progress-card' }, [
+      el('div', { className: 'section-row' }, [el('span', { className: 'field-label', text: "Today's progress" }), el('span', { className: 'muted small', 'data-t': 'ptext' })]),
+      el('div', { className: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'data-t': 'pbar' }, [el('span', { className: 'progress-fill' })])
+    ]);
+    var search = el('input', { type: 'search', placeholder: 'Search tasks', 'aria-label': 'Search tasks', autocomplete: 'off', 'data-t': 'search' });
+    var filterBtn = el('button', { type: 'button', className: 'btn btn-secondary', 'data-t': 'filter' }, [icon('filter'), el('span', { text: 'Filters' })]);
+    var toolbar = el('div', { className: 'toolbar' }, [el('div', { className: 'search-box' }, [icon('search'), search]), filterBtn]);
+    var chips = el('div', { className: 'chip-list', 'data-t': 'fchips' });
+    var body = el('div', { className: 'task-sections', 'data-t': 'body', 'aria-live': 'polite' });
+    [head, kpis, progress, toolbar, chips, body].forEach(function (n) { root.appendChild(n); });
+    q('add').addEventListener('click', function () { openEditor(null); });
+    var timer = null;
+    search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { S.filters.search = search.value.trim(); load(); }, 300); });
+    filterBtn.addEventListener('click', openFilters);
+  }
+  function q(name) { return S.root.querySelector('[data-t="' + name + '"]'); }
+
+  function show() {
+    var b = LP.state.boot;
+    LP.setText('[data-t="greet"]', LP.greetingFor(b.nowTime) + ', ' + b.profile.displayName, S.root);
+    LP.setText('[data-t="date"]', LP.longDate(b.today), S.root);
+    load();
+  }
+
+  function load() {
+    var my = ++S.seq;
+    var body = q('body');
+    if (!S.data) { clear(body); body.appendChild(el('div', { className: 'skeleton-list', 'aria-label': 'Loading tasks' }, [el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' })])); }
+    var f = S.filters;
+    var query = { search: f.search, categories: f.categories, tagIds: f.tagIds, tagMode: f.tagMode, priorities: f.priorities, statuses: f.statuses };
+    return api('listMyTasks', query).then(function (data) {
+      if (my !== S.seq) return;
+      S.data = data;
+      render();
+    }).catch(function (e) {
+      if (my !== S.seq) return;
+      clear(body);
+      var retry = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Try again']);
+      retry.addEventListener('click', load);
+      body.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('div', null, [el('p', { text: e.message || 'Could not load your tasks.' }), el('div', { className: 'banner-actions' }, [retry])])]));
+    });
+  }
+
+  function render() {
+    var d = S.data;
+    // KPIs
+    var kp = q('kpis'); clear(kp);
+    SECTIONS.forEach(function (s) {
+      var n = (d[s[0]] || []).length;
+      var b = el('button', { type: 'button', className: 'kpi kpi-' + s[0] + (s[0] === 'overdue' && n ? ' is-alert' : '') }, [
+        el('span', { className: 'kpi-icon' }, [icon(s[2])]), el('span', { className: 'kpi-num', text: String(n) }), el('span', { className: 'kpi-label', text: s[1] })]);
+      b.addEventListener('click', function () {
+        S.collapsed[s[0]] = false; render();
+        var sec = S.root.querySelector('#tasks-sec-' + s[0]); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      kp.appendChild(b);
+    });
+    // Progress
+    var p = d.progress || { total: 0, completed: 0, percent: null };
+    var bar = q('pbar');
+    bar.firstChild.style.width = (p.percent === null ? 0 : p.percent) + '%';
+    bar.setAttribute('aria-valuenow', String(p.percent === null ? 0 : p.percent));
+    bar.setAttribute('aria-label', "Today's progress");
+    LP.setText('[data-t="ptext"]', p.total ? p.completed + ' of ' + plural(p.total, 'task') + ' due today done · ' + p.percent + '%' : 'No tasks due today', S.root);
+    // Filter chips
+    renderFilterChips();
+    // Sections
+    var body = q('body'); clear(body);
+    var total = SECTIONS.reduce(function (n, s) { return n + (d[s[0]] || []).length; }, 0);
+    if (!total) {
+      var add = el('button', { type: 'button', className: 'btn btn-primary' }, [icon('plus'), 'Add your first task']);
+      add.addEventListener('click', function () { openEditor(null); });
+      body.appendChild(el('div', { className: 'empty' }, [icon('checked'), el('p', { text: S.filters.search || activeFilterCount() ? 'No tasks match your search or filters.' : 'No tasks yet. Add what you need to get done — meetings and events belong in Activities.' }), S.filters.search || activeFilterCount() ? null : add]));
+      return;
+    }
+    SECTIONS.forEach(function (s) {
+      var items = d[s[0]] || [];
+      if (!items.length && (s[0] === 'overdue' || s[0] === 'completed')) return;
+      var open = !S.collapsed[s[0]];
+      var toggle = el('button', { type: 'button', className: 'section-toggle', 'aria-expanded': open ? 'true' : 'false' }, [
+        icon(s[2]), el('h2', { text: s[1] }), el('span', { className: 'count-pill', text: String(items.length) }), icon('chevron', open ? 'rot-down' : '')]);
+      toggle.addEventListener('click', function () { S.collapsed[s[0]] = open; render(); });
+      var list = el('ul', { className: 'task-list', hidden: !open });
+      if (!items.length) list.appendChild(el('li', { className: 'hint', text: s[0] === 'today' ? 'Nothing due today.' : 'Nothing here.' }));
+      items.forEach(function (t) { list.appendChild(taskRow(t, s[0])); });
+      body.appendChild(el('section', { id: 'tasks-sec-' + s[0], className: 'task-section sec-' + s[0] }, [toggle, list]));
+    });
+    if (d.completed && d.completed.length) body.appendChild(el('p', { className: 'hint', text: 'Completed shows recent completions. Archived and deleted tasks are in More → Archive & deleted.' }));
+  }
+
+  function dueText(t, section) {
+    if (!t.dueDate) return 'No due date';
+    var td = today();
+    var label = t.dueDate === td ? 'Today' : t.dueDate === LP.addDays(td, 1) ? 'Tomorrow' : t.dueDate === LP.addDays(td, -1) ? 'Yesterday' : LP.shortDate(t.dueDate) + ' · ' + LP.fmtDate(t.dueDate);
+    void section;
+    return label + (t.dueTime ? ' ' + t.dueTime : '');
+  }
+
+  function taskRow(t, section) {
+    var done = t.status === 'completed';
+    var check = el('button', { type: 'button', className: 'task-check' + (done ? ' is-done' : ''), 'aria-pressed': done ? 'true' : 'false',
+      'aria-label': (done ? 'Mark not done: ' : 'Mark done: ') + t.title }, [icon(done ? 'checked' : 'checkbox')]);
+    check.addEventListener('click', function (ev) { ev.stopPropagation(); toggleDone(t, check); });
+    var meta = el('div', { className: 'task-meta' });
+    meta.appendChild(el('span', { className: 'due' + (t.overdue ? ' is-overdue' : ''), text: dueText(t, section) }));
+    if (t.kind === 'project_task') meta.appendChild(el('span', { className: 'cat-chip' }, [icon('gantt'), t.projectName || 'Project']));
+    if (t.categoryId) meta.appendChild(LP.categoryChip(t.categoryId));
+    if (t.priority && t.priority !== 'normal') meta.appendChild(el('span', { className: 'prio prio-' + t.priority, text: PRIORITY_LABEL[t.priority] + ' priority' }));
+    if (t.status === 'in_progress') meta.appendChild(LP.statusChip('task', 'in_progress'));
+    if (t.seriesId) meta.appendChild(el('span', { className: 'muted small' }, [icon('repeat'), 'Repeats']));
+    (t.tagIds || []).slice(0, 3).forEach(function (id) { var n = LP.tagName(id); if (n) meta.appendChild(el('span', { className: 'tag-chip', text: '#' + n })); });
+    if (t.attachments) meta.appendChild(el('span', { className: 'muted small' }, [icon('file'), String(t.attachments)]));
+    if (t.references && t.references.length) meta.appendChild(el('span', { className: 'muted small' }, [icon('link'), String(t.references.length)]));
+    var main = el('button', { type: 'button', className: 'task-main', 'aria-label': 'Open ' + t.title }, [el('span', { className: 'task-title', text: t.title }), meta]);
+    main.addEventListener('click', function () { openDetail(t); });
+    return el('li', { className: 'task-row' + (done ? ' is-done' : '') + (t.overdue ? ' is-overdue' : '') + (t.kind === 'project_task' ? ' is-linked' : '') }, [check, main]);
+  }
+
+  /* ---------------- Mutations ---------------- */
+  function mutate(key, call, okMsg) {
+    if (S.busy[key]) return Promise.resolve(null);
+    S.busy[key] = true;
+    return LP.runAction(key, call).then(function (r) {
+      if (okMsg) toast(okMsg);
+      return load().then(function () { return r; });
+    }).catch(function (e) {
+      if (e.code === 'CONFLICT') { toast('This task was changed elsewhere. The list has been refreshed — please try again.', true); load(); }
+      else toast(e.message || 'Could not save. Please retry.', true);
+      return null;
+    }).then(function (r) { delete S.busy[key]; return r; });
+  }
+  function toggleDone(t, button) {
+    var to = t.status === 'completed' ? (t.kind === 'project_task' ? 'in_progress' : 'pending') : 'completed';
+    if (button) button.disabled = true;
+    var p = t.kind === 'project_task'
+      ? mutate('pt:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setProjectTaskStatus', t.id, to, t.version, rid); }, to === 'completed' ? 'Project task completed.' : 'Marked not done.')
+      : mutate('task:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setTaskStatus', t.id, to, {}, t.version, rid); }, to === 'completed' ? 'Done! Nice work.' : 'Marked not done.');
+    return p.then(function (r) { if (button) button.disabled = false; return r; });
+  }
+
+  /* ---------------- Filters ---------------- */
+  function renderFilterChips() {
+    var box = q('fchips'); clear(box);
+    var f = S.filters;
+    var add = function (label, onRemove) {
+      var b = el('button', { type: 'button', className: 'chip is-on', 'aria-label': 'Remove filter ' + label }, [label, icon('x')]);
+      b.addEventListener('click', function () { onRemove(); load(); });
+      box.appendChild(b);
+    };
+    f.categories.forEach(function (id) { var c = LP.category(id); add(c ? c.name : 'Category', function () { f.categories = f.categories.filter(function (x) { return x !== id; }); }); });
+    f.tagIds.forEach(function (id) { add('#' + (LP.tagName(id) || 'tag'), function () { f.tagIds = f.tagIds.filter(function (x) { return x !== id; }); }); });
+    f.priorities.forEach(function (p) { add(PRIORITY_LABEL[p] + ' priority', function () { f.priorities = f.priorities.filter(function (x) { return x !== p; }); }); });
+    f.statuses.forEach(function (s) { add(LP.statusLabel('task', s), function () { f.statuses = f.statuses.filter(function (x) { return x !== s; }); }); });
+    if (activeFilterCount()) {
+      var c = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Clear all']);
+      c.addEventListener('click', function () { f.categories = []; f.tagIds = []; f.priorities = []; f.statuses = []; load(); });
+      box.appendChild(c);
+    }
+    q('filter').querySelector('span').textContent = activeFilterCount() ? 'Filters (' + activeFilterCount() + ')' : 'Filters';
+  }
+  function checkGroup(title, options, selected) {
+    var chosen = selected.slice();
+    var box = el('fieldset', { className: 'field filter-group' }, [el('legend', { className: 'field-label', text: title })]);
+    var row = el('div', { className: 'chip-list' });
+    options.forEach(function (o) {
+      var on = chosen.indexOf(o[0]) !== -1;
+      var b = el('button', { type: 'button', className: 'chip' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false' }, [o[2] || null, o[1]]);
+      b.addEventListener('click', function () {
+        var i = chosen.indexOf(o[0]);
+        if (i === -1) chosen.push(o[0]); else chosen.splice(i, 1);
+        var now = chosen.indexOf(o[0]) !== -1;
+        b.className = 'chip' + (now ? ' is-on' : ''); b.setAttribute('aria-pressed', now ? 'true' : 'false');
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    return { node: box, value: function () { return chosen.slice(); } };
+  }
+  function openFilters() {
+    var d = LP.drawer('task-filter-drawer', 'Filter My Tasks');
+    clear(d.body);
+    var f = S.filters;
+    var cats = checkGroup('Category', (LP.state.boot.categories || []).filter(function (c) { return !c.archived; }).map(function (c) {
+      var dot = el('span', { className: 'cat-dot' }); dot.style.background = c.color; return [c.id, c.name, dot]; }), f.categories);
+    var tags = checkGroup('Tags', (LP.state.boot.tags || []).filter(function (t) { return !t.archived; }).map(function (t) { return [t.id, '#' + t.name]; }), f.tagIds);
+    var modeAny = el('input', { type: 'radio', name: 'tf-mode', value: 'any' }), modeAll = el('input', { type: 'radio', name: 'tf-mode', value: 'all' });
+    modeAny.checked = f.tagMode !== 'all'; modeAll.checked = f.tagMode === 'all';
+    var mode = el('div', { className: 'radio-row', role: 'radiogroup', 'aria-label': 'Tag match' }, [
+      el('label', { className: 'radio-pill' }, [modeAny, el('span', { text: 'Any selected tag' })]),
+      el('label', { className: 'radio-pill' }, [modeAll, el('span', { text: 'All selected tags' })])]);
+    var pr = checkGroup('Priority', [['high', 'High'], ['normal', 'Normal'], ['low', 'Low']], f.priorities);
+    var st = checkGroup('Status', [['pending', 'Pending'], ['in_progress', 'In progress'], ['completed', 'Completed']], f.statuses);
+    var apply = el('button', { type: 'button', className: 'btn btn-primary' }, [icon('check'), 'Apply filters']);
+    var reset = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Clear']);
+    apply.addEventListener('click', function () {
+      f.categories = cats.value(); f.tagIds = tags.value(); f.tagMode = modeAll.checked ? 'all' : 'any'; f.priorities = pr.value(); f.statuses = st.value();
+      d.close(); load();
+    });
+    reset.addEventListener('click', function () { f.categories = []; f.tagIds = []; f.tagMode = 'any'; f.priorities = []; f.statuses = []; d.close(); load(); });
+    [cats.node, tags.node, (LP.state.boot.tags || []).length ? mode : el('p', { className: 'hint', text: 'No tags yet.' }), pr.node, st.node, el('div', { className: 'save-row' }, [reset, apply])].forEach(function (n) { d.body.appendChild(n); });
+    d.open();
+  }
+
+  /* ---------------- Detail drawer ---------------- */
+  function kv(label, value) { return value ? [el('dt', { text: label }), el('dd', { text: value })] : []; }
+  function openDetail(item) {
+    if (item.kind === 'project_task') return openProjectTaskDetail(item);
+    var d = LP.drawer('task-detail-drawer', 'Task');
+    clear(d.body);
+    d.body.appendChild(el('p', { className: 'muted', text: 'Loading…' }));
+    d.open(item.title);
+    api('getTask', item.id).then(function (t) { renderDetail(d, t); })
+      .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not open this task.' })); });
+  }
+  function renderDetail(d, t) {
+    clear(d.body);
+    var done = t.status === 'completed';
+    var head = el('div', { className: 'detail-head' }, [
+      LP.statusChip('task', t.overdue && !done ? 'overdue' : t.status), t.categoryId ? LP.categoryChip(t.categoryId) : null,
+      t.priority !== 'normal' ? el('span', { className: 'prio prio-' + t.priority, text: PRIORITY_LABEL[t.priority] + ' priority' }) : null]);
+    d.body.appendChild(head);
+    if (t.description) d.body.appendChild(el('p', { className: 'detail-desc', text: t.description }));
+    var dl = el('dl', { className: 'kv' });
+    [].concat(kv('Due', t.dueDate ? LP.longDate(t.dueDate) + (t.dueTime ? ' at ' + t.dueTime : '') : 'Unscheduled'),
+      kv('Start', t.startDate && t.startDate !== t.dueDate ? LP.fmtDate(t.startDate) : ''),
+      kv('Repeats', t.series ? t.series.summary : ''),
+      kv('Tags', (t.tagIds || []).map(LP.tagName).filter(Boolean).map(function (n) { return '#' + n; }).join(' ')),
+      kv('Completed', t.completedAt ? LP.fmtDate(t.completedAt.slice(0, 10)) : ''),
+      kv('Notes', t.notes)).forEach(function (n) { dl.appendChild(n); });
+    d.body.appendChild(dl);
+    // Primary actions
+    var primary = el('div', { className: 'save-row' });
+    var doneBtn = LP.btn(done ? 'Mark not done' : 'Mark done', done ? 'btn-secondary' : 'btn-primary', done ? 'x' : 'check');
+    doneBtn.addEventListener('click', function () { toggleDone(t, doneBtn).then(function (r) { if (r && r.task) renderDetail(d, r.task); }); });
+    var edit = LP.btn('Edit', 'btn-secondary', 'edit');
+    edit.addEventListener('click', function () { d.close(); openEditor(t); });
+    primary.appendChild(doneBtn); primary.appendChild(edit);
+    if (!done && t.status !== 'in_progress') {
+      var start = LP.btn('Start', 'btn-ghost');
+      start.addEventListener('click', function () {
+        mutate('task:status:' + t.id + ':' + t.version + ':in_progress', function (rid) { return api('setTaskStatus', t.id, 'in_progress', {}, t.version, rid); }, 'Marked in progress.')
+          .then(function (r) { if (r && r.task) renderDetail(d, r.task); });
+      });
+      primary.appendChild(start);
+    }
+    d.body.appendChild(primary);
+    // Reschedule
+    if (!done) d.body.appendChild(rescheduleBox(t, d));
+    // Files + links
+    d.body.appendChild(LP.recordFiles('task', t.id, { onChange: function () { /* counts refresh on next list load */ } }));
+    d.body.appendChild(LP.recordLinks('task', t.id, t.references || []));
+    if (t.legacyLink && !(t.references || []).some(function (r) { return r.url === t.legacyLink; })) d.body.appendChild(el('p', { className: 'hint', text: 'Older link field: ' + t.legacyLink }));
+    // Secondary actions
+    var sec = el('div', { className: 'save-row danger-zone' });
+    var dup = LP.btn('Duplicate', 'btn-ghost', 'copy');
+    dup.addEventListener('click', function () {
+      var copy = Object.assign({}, t, { id: null, title: t.title + ' (copy)', status: 'pending', references: t.references || [] });
+      d.close(); openEditor(copy, null, true);
+    });
+    var cancel = LP.btn(t.status === 'cancelled' ? 'Reopen' : 'Cancel task', 'btn-ghost');
+    cancel.addEventListener('click', function () {
+      var to = t.status === 'cancelled' ? 'pending' : 'cancelled';
+      mutate('task:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setTaskStatus', t.id, to, {}, t.version, rid); }, to === 'cancelled' ? 'Task cancelled.' : 'Task reopened.')
+        .then(function (r) { if (r && r.task) renderDetail(d, r.task); });
+    });
+    var arch = LP.btn('Archive', 'btn-ghost', 'archive');
+    arch.addEventListener('click', function () {
+      mutate('task:archive:' + t.id + ':' + t.version, function (rid) { return api('archiveTask', t.id, t.version, rid); }, 'Task archived. Find it in Archive & deleted.')
+        .then(function (r) { if (r) d.close(); });
+    });
+    var del = LP.btn('Delete', 'btn-danger', 'trash');
+    del.addEventListener('click', function () {
+      LP.confirm('Delete "' + t.title + '"? It moves to Archive & deleted, where you can restore it.', { okText: 'Delete', danger: true }).then(function (ok) {
+        if (!ok) return;
+        mutate('task:delete:' + t.id + ':' + t.version, function (rid) { return api('deleteTask', t.id, t.version, rid); }, 'Task deleted. You can restore it from Archive & deleted.')
+          .then(function (r) { if (r) d.close(); });
+      });
+    });
+    [dup, cancel, arch, del].forEach(function (b) { sec.appendChild(b); });
+    d.body.appendChild(sec);
+  }
+  function rescheduleBox(t, d) {
+    var td = today();
+    var box = el('section', { className: 'card drawer-section' }, [el('h3', { text: 'Reschedule' })]);
+    var row = el('div', { className: 'chip-list' });
+    var go = function (dates, label) {
+      mutate('task:resched:' + t.id + ':' + t.version + ':' + JSON.stringify(dates), function (rid) { return api('rescheduleTask', t.id, dates, t.version, rid); }, 'Moved to ' + label + '.')
+        .then(function (r) { if (r && r.task) renderDetail(d, r.task); });
+    };
+    [['Today', td], ['Tomorrow', LP.addDays(td, 1)], ['Next week', LP.addDays(td, 7 - LP.weekdayIdx(td))]].forEach(function (o) {
+      var b = el('button', { type: 'button', className: 'chip' }, [o[0]]);
+      b.addEventListener('click', function () { go({ dueDate: o[1] }, o[0].toLowerCase()); });
+      row.appendChild(b);
+    });
+    var un = el('button', { type: 'button', className: 'chip' }, ['Unscheduled']);
+    un.addEventListener('click', function () { go({ unscheduled: true }, 'Unscheduled'); });
+    row.appendChild(un);
+    var date = el('input', { type: 'date', 'aria-label': 'New due date', value: t.dueDate || '' });
+    var time = el('input', { type: 'time', 'aria-label': 'New due time', value: t.dueTime || '' });
+    var set = LP.btn('Move', 'btn-secondary btn-sm');
+    set.addEventListener('click', function () { if (!date.value) { toast('Choose a date.', true); return; } go({ dueDate: date.value, dueTime: time.value }, LP.fmtDate(date.value)); });
+    box.appendChild(row);
+    box.appendChild(el('div', { className: 'ref-row' }, [date, time, set]));
+    return box;
+  }
+
+  function openProjectTaskDetail(t) {
+    var d = LP.drawer('task-detail-drawer', 'Project task');
+    clear(d.body);
+    d.open(t.title);
+    d.body.appendChild(el('div', { className: 'banner banner-info' }, [icon('gantt'), el('p', { text: 'Linked from the project "' + (t.projectName || '') + '". Changes here update the project.' })]));
+    var dl = el('dl', { className: 'kv' });
+    [].concat(kv('Project', t.projectName), kv('Deadline', t.dueDate ? LP.longDate(t.dueDate) : 'No deadline'), kv('Status', LP.statusLabel('ptask', t.status)),
+      kv('Progress', t.progress !== undefined && t.progress !== null ? t.progress + '%' : ''), kv('Assigned to', (t.assignees || []).join(', ')),
+      kv('Milestone', t.isMilestone ? 'Yes' : '')).forEach(function (n) { dl.appendChild(n); });
+    d.body.appendChild(dl);
+    var row = el('div', { className: 'save-row' });
+    var done = t.status === 'completed';
+    var doneBtn = LP.btn(done ? 'Mark not done' : 'Mark done', done ? 'btn-secondary' : 'btn-primary', done ? 'x' : 'check');
+    doneBtn.addEventListener('click', function () { toggleDone(t, doneBtn).then(function (r) { if (r) d.close(); }); });
+    row.appendChild(doneBtn);
+    var openP = LP.btn('Open in Project Planner', 'btn-secondary', 'gantt');
+    openP.addEventListener('click', function () {
+      d.close();
+      if (typeof LP.openProject === 'function') LP.openProject(t.projectId, t.id); else LP.navigate('projects');
+    });
+    row.appendChild(openP);
+    d.body.appendChild(row);
+    d.body.appendChild(LP.recordFiles('project_task', t.id));
+  }
+
+  /* ---------------- Editor (Quick Add / Edit / Duplicate) ---------------- */
+  function openEditor(t, presetDate, isCopy) {
+    var editing = !!(t && t.id);
+    var d = LP.drawer('task-editor-drawer', 'Task');
+    clear(d.body);
+    var td = today();
+    var title = el('input', { type: 'text', maxlength: '200', required: true, placeholder: 'What needs to be done?', value: (t && t.title) || '' });
+    var desc = el('textarea', { maxlength: '2000', rows: '2', placeholder: 'Details (optional)' }); desc.value = (t && t.description) || '';
+    var due = el('input', { type: 'date', value: t ? (t.dueDate || '') : (presetDate || td) });
+    var dueTime = el('input', { type: 'time', value: (t && t.dueTime) || '' });
+    var unsched = el('input', { type: 'checkbox' }); unsched.checked = !!(t && !t.dueDate && (editing || isCopy));
+    var start = el('input', { type: 'date', value: (t && t.startDate && t.startDate !== t.dueDate) ? t.startDate : '' });
+    var cat = LP.categoryPicker({ value: (t && t.categoryId) || '' });
+    var tags = LP.tagPicker({ selected: (t && t.tagIds) || [] });
+    var prio = LP.select([['normal', 'Normal'], ['high', 'High'], ['low', 'Low']], (t && t.priority) || 'normal');
+    var status = LP.select([['pending', 'Pending'], ['in_progress', 'In progress'], ['completed', 'Completed'], ['cancelled', 'Cancelled']], (t && t.status) || 'pending');
+    var notes = el('textarea', { maxlength: '10000', rows: '3' }); notes.value = (t && t.notes) || '';
+    var refs = editing ? null : LP.referencesEditor((t && t.references) || []);
+    var syncUn = function () { due.disabled = unsched.checked; dueTime.disabled = unsched.checked; start.disabled = unsched.checked; };
+    unsched.addEventListener('change', syncUn); syncUn();
+    // Repeat (new tasks only)
+    var freq = LP.select([['none', 'Does not repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']], 'none');
+    var interval = el('input', { type: 'number', min: '1', max: '99', value: '1', inputmode: 'numeric' });
+    var until = el('input', { type: 'date' });
+    var repeatExtra = el('div', { className: 'field-row' }, [LP.field('Every', interval, 'e.g. 2 = every 2 weeks'), LP.field('Until (optional)', until)]);
+    var syncRep = function () { repeatExtra.hidden = freq.value === 'none'; };
+    freq.addEventListener('change', syncRep); syncRep();
+    var repeatBox = editing ? null : el('div', { className: 'repeat-box' }, [LP.field('Repeat', freq), repeatExtra]);
+    var scope = null;
+    if (editing && t.seriesId) {
+      scope = LP.select([['this', 'Only this task'], ['future', 'This and future repeats']], 'this');
+    }
+    var more = el('details', { className: 'more-fields' }, [el('summary', { text: 'More options' }),
+      LP.field('Start date (optional)', start, 'When you plan to begin. Due date is when it must be done.'),
+      LP.field('Priority', prio), editing ? LP.field('Status', status) : null, LP.field('Notes', notes)]);
+    if (editing && (t.notes || t.priority !== 'normal' || (t.startDate && t.startDate !== t.dueDate))) more.open = true;
+    var err = LP.errorBox();
+    var save = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, [icon('check'), editing ? 'Save changes' : 'Add task']);
+    var form = el('form', { className: 'entry-form', novalidate: true }, [
+      LP.field('Title', title), LP.field('Description', desc),
+      el('div', { className: 'field-row' }, [LP.field('Due date', due), LP.field('Due time (optional)', dueTime)]),
+      el('label', { className: 'check-row' }, [unsched, el('span', { text: 'No due date (unscheduled)' })]),
+      cat.node, tags.node, repeatBox, more, refs ? refs.node : null,
+      editing ? el('p', { className: 'hint', text: 'Files and links are managed in the task details.' }) : null,
+      scope ? LP.field('Apply changes to', scope) : null,
+      err, save]);
+    var rid = uuid();
+    var dirty = false;
+    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); LP.showErr(err, '');
+      var payload = {
+        title: title.value.trim(), description: desc.value, categoryId: cat.value(), tagIds: tags.ids(), priority: prio.value, notes: notes.value,
+        unscheduled: unsched.checked, dueDate: unsched.checked ? '' : due.value, dueTime: unsched.checked ? '' : dueTime.value,
+        startDate: unsched.checked ? '' : start.value
+      };
+      if (!payload.title) { LP.showErr(err, 'Please enter a title.'); title.focus(); return; }
+      if (!payload.unscheduled && !payload.dueDate) { LP.showErr(err, 'Choose a due date, or tick "No due date".'); due.focus(); return; }
+      if (editing) payload.status = status.value;
+      if (t && t.projectId) payload.projectId = t.projectId;
+      if (refs) payload.references = refs.value();
+      if (!editing && freq.value !== 'none') {
+        if (payload.unscheduled) { LP.showErr(err, 'A repeating task needs a due date.'); return; }
+        payload.repeat = { frequency: freq.value, interval: parseInt(interval.value, 10) || 1 };
+        if (until.value) payload.repeat.endDate = until.value;
+      }
+      if (scope) payload.scope = scope.value;
+      save.disabled = true;
+      api('saveTask', payload, rid, editing ? t.id : null, editing ? t.version : null).then(function (r) {
+        dirty = false;
+        d.close();
+        toast(editing ? 'Task saved.' : 'Task added.');
+        if (LP.state.view === 'tasks') load();
+        else if (LP.refreshModule) LP.refreshModule();
+        if (!editing && r && r.task && payload.dueDate && payload.dueDate !== td && LP.state.view === 'tasks') { /* lands in Upcoming */ }
+      }).catch(function (e) {
+        if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') rid = uuid();
+        LP.showErr(err, e.code === 'CONFLICT' ? 'This task was changed elsewhere. Close and reopen it to get the latest version.' : (e.message || 'Could not save. Please retry.') + (e.retryable ? ' Pressing Save again is safe.' : ''));
+      }).then(function () { save.disabled = false; });
+    });
+    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; };
+    d.body.appendChild(form);
+    d.open(editing ? 'Edit task' : isCopy ? 'Duplicate task' : 'Add task');
+  }
+
+  LP.openTaskEditor = function (t, presetDate) { openEditor(t || null, presetDate); };
+  LP.openTaskDetail = function (item) { openDetail(item); };
+  LP.registerModule('tasks', { init: init, show: show });
+})();
+</script>

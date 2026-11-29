@@ -110,7 +110,7 @@ function validCurrency_(c) {
   return s;
 }
 
-var DOC_META_FIELDS = Object.freeze(['title', 'documentType', 'documentDate', 'referenceNo', 'sender', 'notes', 'tagIds',
+var DOC_META_FIELDS = Object.freeze(['title', 'documentType', 'documentDate', 'referenceNo', 'sender', 'notes', 'description', 'tagIds',
   'receiptAmount', 'receiptCurrency', 'receiptVendor', 'receiptCategory', 'claimStatus']);
 
 /** Validate editable metadata into Documents columns (pure; only provided keys). */
@@ -123,6 +123,7 @@ function validateDocMeta_(input, tagIds) {
   if ('referenceNo' in p) out.reference_no = cleanText_(p.referenceNo, { label: 'Reference number', max: 100 });
   if ('sender' in p) out.sender = cleanText_(p.sender, { label: 'Sender', max: 200 });
   if ('notes' in p) out.notes = cleanText_(p.notes, { label: 'Notes', max: 5000, multiline: true });
+  if ('description' in p) out.description = cleanText_(p.description, { label: 'Description', max: 1000, multiline: true });
   if ('tagIds' in p) out.tag_ids_json = JSON.stringify(validateTagIdList_(p.tagIds, tagIds));
   var currency = validCurrency_(p.receiptCurrency === undefined || p.receiptCurrency === '' ? 'MYR' : p.receiptCurrency);
   if ('receiptCurrency' in p) out.receipt_currency = currency;
@@ -153,9 +154,7 @@ function findDoc_(rows, id) {
 
 /** Verify the link target belongs to this workspace. */
 function checkEntity_(ss, entityType, entityId) {
-  oneOf_(entityType, ['task', 'goal'], 'Link target');
-  if (entityType === 'task') return findTask_(loadTasks_(ss).rows, entityId);
-  return findGoal_(loadGoals_(ss).rows, entityId);
+  return checkParent_(ss, entityType, entityId);
 }
 
 /** Month folder Documents/YYYY-MM, created on demand; ID cached in Settings. */
@@ -221,15 +220,36 @@ function toClientDoc_(d, links, taskTitles) {
     url: d.external_url || '', receiptAmountMinor: d.receipt_amount_minor, receiptCurrency: d.receipt_currency || '',
     receiptAmountText: formatMoneyMinor_(d.receipt_amount_minor, d.receipt_currency || 'MYR'),
     receiptVendor: d.receipt_vendor, receiptCategory: d.receipt_category, claimStatus: d.claim_status || '',
-    state: d.state, archived: !!d.archived_at, uploadedAt: d.created_at, version: d.version || 1, links: linked
+    state: d.state, archived: !!d.archived_at, uploadedAt: d.created_at, version: d.version || 1, links: linked,
+    description: d.description || '', isImage: /^image\//.test(d.mime_type || '')
   };
 }
 
 function entityTitles_(ss) {
   var t = {};
-  loadTasks_(ss).rows.forEach(function (x) { t['task:' + x.task_id] = x.title + (x.start_date ? ' (' + x.start_date + ')' : ''); });
-  loadGoals_(ss).rows.forEach(function (x) { t['goal:' + x.goal_id] = x.title; });
+  var add = function (tab, idCol, type, titleCol, dateCol) {
+    try {
+      readAll_(openTable_(ss, tab)).forEach(function (x) { t[type + ':' + x[idCol]] = x[titleCol] + (x[dateCol] ? ' (' + x[dateCol] + ')' : ''); });
+    } catch (e) { /* tab may not exist in very old workbooks */ }
+  };
+  add('Tasks', 'task_id', 'task', 'title', 'due_date');
+  add('Activities', 'activity_id', 'activity', 'title', 'start_date');
+  add('Projects', 'project_id', 'project', 'name', 'start_date');
+  add('ProjectTasks', 'project_task_id', 'project_task', 'title', 'deadline');
   return t;
+}
+
+/** Quick search for "Attach existing" (title, filename, reference). */
+function searchDocuments_(ctx, query) {
+  var q = whitelist_(query || {}, ['search'], 'Query');
+  var s = cleanText_(q.search === undefined ? '' : q.search, { label: 'Search', max: 100 }).toLowerCase();
+  var links = loadLinks_(ctx.ss).rows;
+  var titles = entityTitles_(ctx.ss);
+  return loadDocs_(ctx.ss).rows.filter(function (d) {
+    return !d.archived_at && d.state === 'ready' &&
+      (!s || [d.title, d.original_filename, d.reference_no, d.external_url].join(' ').toLowerCase().indexOf(s) !== -1);
+  }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).slice(0, 30)
+    .map(function (d) { return toClientDoc_(d, links, titles); });
 }
 
 function docsFor_(ss, entityType, entityId) {

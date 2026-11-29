@@ -464,7 +464,8 @@ button.agenda-item:hover { filter: brightness(0.98); }
 
 /* ---------- Desktop ---------- */
 @media (min-width: 1024px) {
-  .shell { display: grid; grid-template-columns: 256px 1fr; }
+  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); }
+  .content { min-width: 0; }
   .sidebar {
     display: flex; flex-direction: column; gap: 24px; position: sticky; top: 0; height: 100vh;
     padding: 24px 16px; border-right: 1px solid var(--border); background: var(--surface);
@@ -487,6 +488,138 @@ button.agenda-item:hover { filter: brightness(0.98); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+/* ================= v2.0 Work Management Edition ================= */
+.bottom-nav.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding-left: 6px; padding-right: 6px; }
+.bottom-nav.five .nav-btn { font-size: 11px; min-height: 54px; padding: 0 2px; }
+.side-secondary { border-top: 1px solid var(--border); padding-top: 12px; }
+.side-secondary .nav-btn { min-height: 40px; font-size: 14px; }
+.nav-btn.row { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 15px; min-height: 48px; width: 100%; color: var(--text); }
+.confirm-layer { z-index: 200 !important; }
+.popover.confirm-layer { top: 30vh; }
+.toast-region { z-index: 300; }
+.drawer-top .drawer-head h2 { font-size: 20px; overflow-wrap: anywhere; }
+
+.module-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px; }
+.module-head h1 { font-size: 26px; line-height: 1.2; }
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar select { width: auto; min-width: 150px; flex: 0 1 auto; }
+.search-box { position: relative; flex: 1 1 220px; min-width: 0; }
+.search-box .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.search-box input { padding-left: 40px; width: 100%; }
+.seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.seg-btn { min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+button.chip { border: 1px solid transparent; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 36px; }
+.chip.is-on { background: var(--accent); color: var(--on-accent); }
+.chip-new { background: var(--lavender); color: var(--lavender-text); }
+a.chip { text-decoration: none; }
+.tag-chip { font-size: 13px; color: var(--accent-text); font-weight: 600; }
+.cat-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--text); }
+.cat-chip .icon { width: 14px; height: 14px; color: var(--text-muted); }
+.cat-chip.muted { color: var(--text-muted); font-weight: 500; }
+.cat-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.status-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.tone-ok { background: var(--success-soft); color: var(--success); }
+.tone-info { background: var(--accent-soft); color: var(--accent-text); }
+.tone-neutral { background: var(--surface-2); color: var(--text); }
+.tone-bad { background: var(--danger-soft); color: var(--danger); }
+.tone-warn { background: var(--warning-soft); color: var(--warning); }
+.tone-muted { background: var(--surface-2); color: var(--text-muted); }
+.prio { font-size: 13px; font-weight: 700; }
+.prio-high { color: var(--danger); }
+.prio-low { color: var(--text-muted); }
+.count-pill { min-width: 28px; padding: 0 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-size: 13px; font-weight: 700; text-align: center; }
+.rot-down { transform: rotate(90deg); }
+.rot-up { transform: rotate(-90deg); }
+.icon.rot-down, .icon.rot-up { transition: transform .15s; }
+
+/* My Tasks */
+.kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.kpi-row .kpi { align-items: center; text-align: center; padding: 10px 4px; gap: 2px; cursor: pointer; font: inherit; color: var(--text); }
+.kpi-row .kpi-icon { width: 28px; height: 28px; background: var(--accent-soft); color: var(--accent-text); }
+.kpi-num { font-size: 22px; font-weight: 700; line-height: 1.1; }
+.kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.kpi.is-alert { border-color: var(--danger); }
+.kpi.is-alert .kpi-icon { background: var(--danger-soft); color: var(--danger); }
+.kpi.is-alert .kpi-num { color: var(--danger); }
+.progress-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.progress > .progress-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
+.task-sections { display: flex; flex-direction: column; gap: 14px; }
+.task-section { display: flex; flex-direction: column; gap: 6px; }
+.section-toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 2px; border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.section-toggle h2 { font-size: 18px; flex: 1; }
+.sec-overdue .section-toggle { color: var(--danger); }
+.task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.task-row { display: flex; align-items: stretch; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.task-row.is-overdue { border-left: 4px solid var(--danger); }
+.task-row.is-linked { border-left: 4px solid var(--lavender); }
+.task-row.is-done .task-title { text-decoration: line-through; color: var(--text-muted); }
+.task-check { flex: none; width: 52px; min-height: 52px; border: 0; background: transparent; color: var(--accent); cursor: pointer; display: grid; place-items: center; border-radius: 14px 0 0 14px; }
+.task-check .icon { width: 26px; height: 26px; }
+.task-check.is-done { color: var(--success); }
+.task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 10px 0; border: 0; background: transparent; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.task-title { font-weight: 600; overflow-wrap: anywhere; }
+.task-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--text-muted); }
+.task-meta .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.task-meta .muted.small { display: inline-flex; align-items: center; gap: 4px; }
+.due.is-overdue { color: var(--danger); font-weight: 700; }
+.detail-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.detail-desc { white-space: pre-wrap; }
+.danger-zone { border-top: 1px solid var(--border); padding-top: 14px; }
+.more-fields > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--accent-text); }
+.more-fields[open] { display: flex; flex-direction: column; gap: 14px; }
+.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.check-row input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+.skeleton-list { display: flex; flex-direction: column; gap: 10px; }
+.skeleton { height: 64px; border-radius: 14px; background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Activities */
+.activity-cards { display: flex; flex-direction: column; gap: 10px; }
+.act-card { padding: 0; border-left: 5px solid var(--sage); overflow: hidden; }
+.act-head { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; width: 100%; padding: 14px 14px 6px; border: 0; background: transparent; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.act-head > .icon { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--text-muted); }
+.act-date { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.act-title { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.act-statuses { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 4px 14px 14px; }
+.mini-field { display: flex; flex-direction: column; gap: 2px; flex: 1 1 140px; min-width: 0; }
+.status-select { min-height: 40px; font-weight: 700; border-radius: 10px; }
+.act-details { display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.table-wrap .data-table td, .table-wrap .data-table th { padding: 8px 10px; vertical-align: middle; }
+.table-wrap .status-select { min-width: 130px; min-height: 36px; font-size: 13px; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.pager:empty { display: none; }
+
+/* Shared managers, refs, files */
+.manager-list { display: flex; flex-direction: column; gap: 8px; }
+.manager-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); flex-wrap: wrap; }
+.manager-row .doc-main { flex: 1 1 160px; min-width: 0; }
+.manager-row .doc-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.manager-row.is-archived { opacity: .7; }
+.mig-row .radio-row { flex: 1 1 100%; }
+.ref-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ref-row input[type=text] { flex: 1 1 120px; min-width: 0; }
+.ref-row input[type=url] { flex: 2 1 180px; min-width: 0; }
+.ref-row select { flex: 1 1 160px; }
+.ref-row input[type=color] { width: 52px; min-height: 44px; padding: 2px; flex: none; }
+.refs-rows { display: flex; flex-direction: column; gap: 8px; }
+.ref-link { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--accent-text); overflow-wrap: anywhere; }
+.plain-list { margin: 6px 0 0; padding-left: 18px; }
+.tag-picker .chip-list { margin: 4px 0; }
+.filter-group { border: 0; padding: 0; margin: 0; }
+@media (max-width: 420px) {
+  .kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .kpi-label { font-size: 11px; }
+  .kpi-num { font-size: 19px; }
+  .module-head h1 { font-size: 22px; }
+}
+@media (min-width: 1024px) {
+  .side-nav.side-secondary { margin-top: 0; }
+  .activity-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 </style>
 
@@ -523,7 +656,38 @@ button.agenda-item:hover { filter: brightness(0.98); }
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M21 15l-8-4V5a1.5 1.5 0 0 0-3 0v6l-8 4v2l8-2v4l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-4l8 2z"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-.9 2-1.8 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.7 2.5 3 5.2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+  <symbol id="i-presentation" viewBox="0 0 24 24"><path d="M3 4h18M4 4v11h16V4M12 15v3M8 21l4-3 4 3"/><path d="M8 11l3-3 2 2 3-3"/></symbol>
+  <symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M5 3v6a5 5 0 0 0 10 0V3"/><path d="M10 14v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v5"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 21v-4h6v4M8 7h2M14 7h2M8 11h2M14 11h2"/></symbol>
+  <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M6 3v8a2 2 0 0 0 4 0V3M8 11v10M17 21V3c-2.5 1-3.5 4-3.5 7.5S15 14 17 14"/></symbol>
+  <symbol id="i-clipcheck" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-cliplist" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></symbol>
+  <symbol id="i-hospital" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="1.5"/><path d="M8 7V3h8v4M12 10v6M9 13h6M7 21v-3h3v3M14 21v-3h3v3"/></symbol>
+  <symbol id="i-palm" viewBox="0 0 24 24"><path d="M12 21c0-5 .5-9 1-11"/><path d="M13 10c-2-3-6-3.5-8-1.5 3 0 5 .8 8 1.5zM13 10c1-3.5 4.5-5 7.5-3.5-2.8.6-5 1.8-7.5 3.5zM13 10c2.5-1 6 0 7 3-2.4-1-4.5-1.6-7-3zM13 10c-1.5-3-1-6 1-7.5"/><path d="M7 21h10"/></symbol>
+  <symbol id="i-chef" viewBox="0 0 24 24"><path d="M7 14v6h10v-6"/><path d="M7 14a4 4 0 0 1-1-7.8A4.5 4.5 0 0 1 12 4a4.5 4.5 0 0 1 6 2.2A4 4 0 0 1 17 14z"/><path d="M7 17h10"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+  <symbol id="i-gantt" viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M7 8h7M10 12h8M7 16h5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+  <symbol id="i-checkbox" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/></symbol>
+  <symbol id="i-checked" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12.5l3 3 5-6"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0L5 13.3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol>
 </svg>
 
   <!-- Safe denial page. No data, no storage access. Values are HTML-escaped by printing scriptlets. -->

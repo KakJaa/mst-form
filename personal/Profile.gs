@@ -32,19 +32,7 @@ function profileFromSettings_(settings, identity) {
   };
 }
 
-function listCategories_(ss) {
-  return readAll_(openTable_(ss, 'Categories'))
-    .filter(function (c) { return c.active; })
-    .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); })
-    .map(function (c) { return { id: c.category_id, name: c.name, icon: c.icon, color: c.color }; });
-}
 
-function listActiveTags_(ss) {
-  return readAll_(openTable_(ss, 'Tags'))
-    .filter(function (t) { return t.active && !t.archived_at && !t.merged_into_tag_id; })
-    .sort(function (a, b) { return a.normalized_name < b.normalized_name ? -1 : 1; })
-    .map(function (t) { return { id: t.tag_id, name: t.name, color: t.color }; });
-}
 
 /** Bootstrap before storage exists: identity-only, no workspace access. */
 function bootstrapOnboarding_(identity) {
@@ -56,7 +44,7 @@ function bootstrapOnboarding_(identity) {
     today: now.date,
     defaults: {
       selectedYear: APP.DEFAULT_YEAR, theme: 'system', accent: 'forest',
-      starterTags: STARTER_TAGS.slice(), categories: DEFAULT_CATEGORIES.map(function (c) { return c.name; })
+      starterTags: [], categories: DEFAULT_CATEGORIES.map(function (c) { return c.name; })
     },
     accents: ACCENTS,
     app: { name: APP.NAME, tagline: APP.TAGLINE, version: APP.VERSION }
@@ -65,33 +53,40 @@ function bootstrapOnboarding_(identity) {
 
 function bootstrapReady_(ctx) {
   var now = localNow_();
-  ensureOccurrences_(ctx.ss, null);
-  var tasks = readAll_(openTable_(ctx.ss, 'Tasks'));
   var props = userProps_();
-  var wbSharing = sharingStatus_(props.getProperty(USER_PROP.SPREADSHEET_ID));
-  var docsSharing = sharingStatus_(props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID));
+  var tasks = readAll_(openTable_(ctx.ss, 'Tasks'));
   return {
     state: 'ready',
     identity: { email: ctx.identity.email },
     profile: profileFromSettings_(ctx.settings, ctx.identity),
     today: now.date,
     nowTime: now.time,
-    categories: listCategories_(ctx.ss),
+    categories: listCategories_(ctx, { includeArchived: true }),
     tags: listTags_(ctx, {}),
-    summary: summarizeTasks_(tasks, now.date, now.time, localDateOf_),
-    todayItems: todaysItems_(tasks, now.date, now.time),
-    venues: recentVenues_(tasks),
-    goals: listGoals_(ctx, {}),
+    venues: recentVenues_(ctx.ss),
+    migration: migrationStatus_(ctx.ss),
     workspace: {
       schemaVersion: parseInt(ctx.settings.schema_version, 10) || null,
       provisionedAt: ctx.settings.provisioned_at || null,
-      workbookSharing: wbSharing,
-      documentsSharing: docsSharing,
-      taskCount: tasks.length
+      workbookSharing: sharingStatus_(props.getProperty(USER_PROP.SPREADSHEET_ID)),
+      documentsSharing: sharingStatus_(props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID)),
+      taskCount: tasks.filter(isMyTaskRow_).length
     },
     accents: ACCENTS,
-    app: { name: APP.NAME, tagline: APP.TAGLINE, version: APP.VERSION }
+    app: { name: APP.NAME, tagline: APP.TAGLINE, version: APP.VERSION, edition: 'Work Management Edition' }
   };
+}
+
+/** Distinct recent venues from tasks + activities (suggestions). */
+function recentVenues_(ss) {
+  var rows = [];
+  ['Activities', 'Tasks'].forEach(function (tab) { try { rows = rows.concat(readAll_(openTable_(ss, tab))); } catch (e) { /* ignore */ } });
+  var seen = {}, out = [];
+  rows.sort(function (a, b) { return (a.updated_at || '') < (b.updated_at || '') ? 1 : -1; }).forEach(function (r) {
+    var v = String(r.venue || '').trim(); var k = v.toLowerCase();
+    if (v && !seen[k] && out.length < 40) { seen[k] = true; out.push(v); }
+  });
+  return out;
 }
 
 /** Validate a settings change (pure; unit-tested). Only provided fields change. */

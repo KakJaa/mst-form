@@ -1,0 +1,478 @@
+<style>
+/* LifePlanner OS v2 — Dashboard module (activity-based) */
+.dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.dash-head h1 { font-size: 24px; margin: 0; }
+.dash-filters { margin-bottom: 14px; }
+.dash-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.dash-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dash-section { margin: 18px 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dash-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dash-kpis .kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 88px; }
+.dash-kpis .kpi[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.dash-kpis .kpi-sub { font-size: 12px; color: var(--text-muted); }
+.dash-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.dash-charts .chart-card h2 { font-size: 16px; margin: 0; }
+.dash-charts .chart-card .hint { margin: 0; }
+button.hbar { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hbar-label { display: inline-flex; align-items: center; gap: 6px; }
+.hbar-label .icon { width: 14px; height: 14px; flex: none; }
+.dash-svg { width: 100%; height: auto; }
+.dash-svg .val { fill: var(--text); font-size: 11px; font-weight: 600; }
+.dash-svg .line { fill: none; stroke: var(--series-1); stroke-width: 2; }
+.dash-svg .pt { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
+.dash-svg .seg { stroke: var(--surface); stroke-width: 2; }
+.dash-svg g[role="button"] { cursor: pointer; }
+.dash-svg .donut-total { fill: var(--text); font-size: 20px; font-weight: 700; }
+.dash-svg .donut-sub { fill: var(--text-muted); font-size: 11px; }
+.donut-wrap { display: grid; grid-template-columns: minmax(120px, 160px) minmax(0, 1fr); gap: 12px; align-items: center; }
+.donut-legend { display: flex; flex-direction: column; gap: 4px; }
+.donut-legend button { display: flex; align-items: center; gap: 8px; min-height: 36px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; border-radius: 8px; padding: 2px 6px; cursor: pointer; }
+.donut-legend button:hover, .donut-legend button:focus-visible { background: var(--surface-2); }
+.donut-legend .num { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dash-drill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dash-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.dash-detail-head h2 { font-size: 18px; margin: 0; }
+.dash-table-wrap { width: 100%; overflow-x: auto; }
+.dash-table td, .dash-table th { vertical-align: top; }
+.dash-table .notes { max-width: 220px; color: var(--text-muted); }
+.dash-links a, .dash-card a { color: var(--accent-text); font-weight: 600; overflow-wrap: anywhere; }
+.dash-cards { display: none; flex-direction: column; gap: 10px; }
+.dash-card { display: flex; flex-direction: column; gap: 6px; }
+.dash-card .agenda-meta { margin: 0; }
+.dash-pager { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.dash-pager .btn { min-height: 44px; }
+.chart-table .data-table { margin-top: 6px; }
+@media (min-width: 600px) { .dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .dash-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); } .dash-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .dash-table-wrap { display: none; } .dash-cards { display: flex; } }
+</style>
+<script>
+/* LifePlanner OS v2 — ClientDashboard.html (module "dashboard")
+ * Activity-only KPIs/charts from getDashboard(filters, drill). Every chart is clickable (drills the
+ * detail table, shows an active-filter chip) and has a "Show as table" alternative.
+ * Counting rules are the server's (unique activity ids, start-month buckets, overlapping tag counts). */
+(function () {
+  'use strict';
+  if (!window.LP) return;
+  var LP = window.LP;
+  var el = LP.el;
+  var NS = 'http://www.w3.org/2000/svg';
+  // Status colours: fixed map (validated: adjacent CVD ≥ 7, normal ≥ 16); always shown with text + percent.
+  var STATUS_COLOR = {
+    attendance: { scheduled: '#257DE0', attended: '#008A17', not_attended: '#EC4647', cancelled: '#D28E05', not_applicable: '#9C9C9C' },
+    completion: { not_started: '#257DE0', in_progress: '#D28E05', completed: '#008A17', cancelled: '#EC4647', not_applicable: '#9C9C9C' }
+  };
+  var KPI_CARDS = [
+    ['total', 'Total activities', 'tone-accent'], ['attended', 'Attended', 'tone-success'], ['not_attended', 'Not attended', 'tone-danger'],
+    ['scheduled', 'Scheduled', ''], ['completed', 'Completed', 'tone-success'], ['incomplete', 'Incomplete', '', 'Not started + in progress'],
+    ['in_progress', 'In progress', ''], ['cancelled', 'Cancelled', '', 'Attendance'], ['not_applicable_attendance', 'Not applicable', '', 'Attendance (e.g. leave)'],
+    ['not_applicable_completion', 'Not applicable', '', 'Completion']
+  ];
+  var KPI_LABEL = {};
+  KPI_CARDS.forEach(function (k) { KPI_LABEL[k[0]] = k[1] + (k[3] ? ' (' + k[3] + ')' : ''); });
+
+  var S = { root: null, data: null, seq: 0, drill: {}, page: 1, pageSize: 25, ui: {}, filters: null };
+
+  function today() { return (LP.state.boot && LP.state.boot.today) || LP.toIso(new Date()); }
+  function defaultFilters() { return { year: today().slice(0, 4), month: '', from: '', to: '', search: '', category: '', tagIds: [], tagMode: 'any', attendance: '', completion: '', projectId: '' }; }
+  function safeUrl(u) { return typeof u === 'string' && /^https?:\/\/[^\s<>"']+$/i.test(u) ? u : ''; }
+  function svg(tag, attrs, kids) {
+    var n = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, String(attrs[k])); });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function option(value, text, selected) { var o = el('option', { value: value, text: text }); if (selected) o.selected = true; return o; }
+  function field(label, control, id) { control.id = id; return el('div', { className: 'field' }, [el('label', { 'for': id, text: label }), control]); }
+
+  /** Filters sent to the server (and to Export). */
+  function apiFilters() {
+    var f = S.filters, out = {};
+    if (f.month) out.month = f.month;
+    else if (f.from || f.to) { if (f.from) out.from = f.from; if (f.to) out.to = f.to; }
+    else out.year = f.year || 'all';
+    if (f.search) out.search = f.search;
+    if (f.category) out.categories = [f.category];
+    if (f.tagIds.length) { out.tagIds = f.tagIds.slice(); out.tagMode = f.tagMode; }
+    if (f.attendance) out.attendance = [f.attendance];
+    if (f.completion) out.completion = [f.completion];
+    if (f.projectId) out.projectId = f.projectId;
+    return out;
+  }
+
+  /* ---------------- Static UI ---------------- */
+  function init(section) {
+    S.root = section;
+    S.filters = defaultFilters();
+    var head = el('div', { className: 'dash-head' }, [el('h1', { text: 'Dashboard' })]);
+    if (LP.exportMenu) head.appendChild(LP.exportMenu('dashboard', apiFilters));
+    section.appendChild(head);
+    section.appendChild(buildFilters());
+    var u = S.ui;
+    u.status = el('div', { 'aria-live': 'polite' });
+    u.kpis = el('div', { className: 'dash-kpis', role: 'group', 'aria-label': 'Key figures' });
+    u.charts = el('div', { className: 'dash-charts' });
+    u.detail = el('section', { className: 'card dash-section', id: 'dash-detail', 'aria-label': 'Matching activities' });
+    section.appendChild(u.status);
+    section.appendChild(el('section', { className: 'dash-section', 'aria-label': 'Key figures' }, [u.kpis]));
+    section.appendChild(u.charts);
+    section.appendChild(u.detail);
+    document.addEventListener('lp:activity-changed', function () { if (!S.root.hidden) load(); });
+  }
+
+  function buildFilters() {
+    var u = S.ui, f = S.filters;
+    u.year = el('select');
+    var y0 = +today().slice(0, 4);
+    u.year.appendChild(option('all', 'All years'));
+    for (var y = y0 + 1; y >= y0 - 8; y--) u.year.appendChild(option(String(y), String(y), String(y) === f.year));
+    u.month = el('select', null, [option('', 'Whole year')].concat(LP.MONTHS.map(function (m, i) { return option(('0' + (i + 1)).slice(-2), m); })));
+    u.from = el('input', { type: 'date' });
+    u.to = el('input', { type: 'date' });
+    u.search = el('input', { type: 'search', placeholder: 'Title, venue, notes, tag…', autocomplete: 'off' });
+    u.cat = el('select');
+    u.tags = el('select', { multiple: true, size: '3' });
+    u.tagMode = el('select', null, [option('any', 'Any selected tag'), option('all', 'All selected tags')]);
+    u.att = el('select', null, [option('', 'Any attendance')].concat(Object.keys(STATUS_COLOR.attendance).map(function (s) { return option(s, LP.statusLabel('attendance', s)); })));
+    u.comp = el('select', null, [option('', 'Any completion')].concat(Object.keys(STATUS_COLOR.completion).map(function (s) { return option(s, LP.statusLabel('completion', s)); })));
+    u.proj = el('select', null, [option('', 'Any project')]);
+    var onChange = function () {
+      f.year = u.year.value;
+      f.month = u.month.value && u.year.value !== 'all' ? u.year.value + '-' + u.month.value : '';
+      f.from = u.from.value; f.to = u.to.value;
+      if (f.from && f.to && f.to < f.from) { LP.toast('The "to" date is before the "from" date.', true); return; }
+      f.category = u.cat.value; f.tagMode = u.tagMode.value;
+      f.tagIds = Array.prototype.filter.call(u.tags.options, function (o) { return o.selected && o.value; }).map(function (o) { return o.value; });
+      f.attendance = u.att.value; f.completion = u.comp.value; f.projectId = u.proj.value;
+      S.drill = {}; S.page = 1; load();
+    };
+    [u.year, u.month, u.from, u.to, u.cat, u.tags, u.tagMode, u.att, u.comp, u.proj].forEach(function (c) { c.addEventListener('change', onChange); });
+    var t = null;
+    u.search.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { f.search = u.search.value.trim(); S.drill = {}; S.page = 1; load(); }, 300); });
+    var clearBtn = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', text: 'Clear Filters' });
+    clearBtn.addEventListener('click', function () {
+      S.filters = f = defaultFilters();
+      u.year.value = f.year; u.month.value = ''; u.from.value = ''; u.to.value = ''; u.search.value = ''; u.cat.value = '';
+      u.tagMode.value = 'any'; u.att.value = ''; u.comp.value = ''; u.proj.value = '';
+      Array.prototype.forEach.call(u.tags.options, function (o) { o.selected = false; });
+      S.drill = {}; S.page = 1; load();
+    });
+    u.windowText = el('p', { className: 'hint', 'aria-live': 'polite' });
+    var grid = el('div', { className: 'dash-filter-grid' }, [
+      field('Year', u.year, 'dash-f-year'), field('Month', u.month, 'dash-f-month'), field('From', u.from, 'dash-f-from'), field('To', u.to, 'dash-f-to'),
+      field('Search', u.search, 'dash-f-search'), field('Category', u.cat, 'dash-f-cat'), field('Tags', u.tags, 'dash-f-tags'), field('Tag match', u.tagMode, 'dash-f-tagmode'),
+      field('Attendance', u.att, 'dash-f-att'), field('Completion', u.comp, 'dash-f-comp'), field('Linked project', u.proj, 'dash-f-proj')
+    ]);
+    return el('div', { className: 'card filter-card dash-filters' }, [grid, el('div', { className: 'dash-filter-actions' }, [clearBtn, u.windowText])]);
+  }
+
+  function refreshLookups() {
+    var u = S.ui, boot = LP.state.boot || {};
+    var keep = u.cat.value;
+    LP.clear(u.cat); u.cat.appendChild(option('', 'All categories'));
+    (boot.categories || []).forEach(function (c) { u.cat.appendChild(option(c.id, c.name + (c.archived ? ' (archived)' : ''), c.id === keep)); });
+    LP.clear(u.tags);
+    (boot.tags || []).forEach(function (t) { u.tags.appendChild(option(t.id, t.name, S.filters.tagIds.indexOf(t.id) !== -1)); });
+    if (!(boot.tags || []).length) u.tags.appendChild(el('option', { value: '', disabled: true, text: 'No tags yet' }));
+    LP.api('listProjects', {}).then(function (res) {
+      var list = Array.isArray(res) ? res : (res && (res.items || res.projects)) || [];
+      var k = u.proj.value;
+      LP.clear(u.proj); u.proj.appendChild(option('', 'Any project'));
+      list.forEach(function (p) { if (p && p.id) u.proj.appendChild(option(p.id, p.name || 'Untitled project', p.id === k)); });
+    }).catch(function () { /* Projects module not installed */ });
+  }
+
+  /* ---------------- Data ---------------- */
+  function load() {
+    var seq = ++S.seq, u = S.ui;
+    LP.clear(u.status);
+    u.status.appendChild(el('p', { className: 'muted small', text: 'Loading…' }));
+    var drill = {};
+    Object.keys(S.drill).forEach(function (k) { if (k !== 'label') drill[k] = S.drill[k]; });
+    drill.page = S.page; drill.pageSize = S.pageSize;
+    LP.api('getDashboard', apiFilters(), drill).then(function (data) {
+      if (seq !== S.seq) return;
+      S.data = data; LP.clear(u.status); render();
+    }).catch(function (err) {
+      if (seq !== S.seq) return;
+      LP.clear(u.status);
+      var retry = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', text: 'Retry' });
+      retry.addEventListener('click', load);
+      u.status.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [LP.icon('alert'), el('p', { text: (err && err.message) || 'Could not load the dashboard.' }), retry]));
+    });
+  }
+  function drillTo(d, label) {
+    S.drill = d; S.drill.label = label; S.page = 1; load();
+    setTimeout(function () { try { S.ui.detail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }, 50);
+  }
+
+  /* ---------------- Render ---------------- */
+  function render() {
+    var d = S.data, u = S.ui;
+    var w = d.window || {};
+    u.windowText.textContent = w.from || w.to ? 'Showing activities from ' + (LP.fmtDate(w.from) || 'the start') + ' to ' + (LP.fmtDate(w.to) || 'today and later') + '.' : 'Showing all years.';
+    renderKpis(d);
+    renderCharts(d);
+    renderDetail(d);
+  }
+
+  function renderKpis(d) {
+    var u = S.ui; LP.clear(u.kpis);
+    KPI_CARDS.forEach(function (k) {
+      var v = d.kpis[k[0]] || 0;
+      var pressed = S.drill.kpi === k[0];
+      var b = el('button', { type: 'button', className: 'kpi', 'aria-pressed': pressed ? 'true' : 'false', 'aria-label': KPI_LABEL[k[0]] + ': ' + v + '. Show these activities.' }, [
+        el('span', { className: 'kpi-head' }, [el('span', { className: 'kpi-icon ' + (k[2] || 'tone-lavender') }, [LP.icon(k[0] === 'total' ? 'book' : k[0] === 'not_attended' ? 'alert' : 'check')]), k[1]]),
+        el('span', { className: 'kpi-value', text: String(v) }),
+        k[3] ? el('span', { className: 'kpi-sub', text: k[3] }) : null
+      ]);
+      b.addEventListener('click', function () { if (pressed) drillTo({}, ''); else drillTo({ kpi: k[0] }, KPI_LABEL[k[0]]); });
+      u.kpis.appendChild(b);
+    });
+  }
+
+  function chartCard(title, hint, body, table, note) {
+    var kids = [el('h2', { text: title })];
+    if (hint) kids.push(el('p', { className: 'hint', text: hint }));
+    kids.push(body);
+    if (note) kids.push(el('p', { className: 'hint', text: note }));
+    kids.push(el('details', { className: 'chart-table' }, [el('summary', { text: 'Show as table' }), table]));
+    return el('section', { className: 'card chart-card' }, kids);
+  }
+  function dataTable(headers, rows) {
+    return el('table', { className: 'data-table' }, [
+      el('thead', null, [el('tr', null, headers.map(function (h) { return el('th', { scope: 'col', text: h }); }))]),
+      el('tbody', null, rows.map(function (r) { return el('tr', null, r.map(function (c) { return el('td', { text: String(c) }); })); }))
+    ]);
+  }
+  function empty(text) { return el('p', { className: 'muted', text: text }); }
+
+  function hbars(list, opts) {
+    if (!list.length) return empty(opts.emptyText || 'No activities match these filters.');
+    var max = Math.max.apply(null, list.map(function (x) { return opts.value(x); })) || 1;
+    var wrap = el('div', { className: 'hbars' });
+    list.forEach(function (x) {
+      var val = opts.value(x);
+      var fill = el('span', { className: 'hbar-fill' + (opts.color ? '' : ' series-2') });
+      fill.style.width = Math.max(2, Math.round((val / max) * 100)) + '%';
+      if (opts.color) fill.style.background = opts.color(x);
+      var lab = el('span', { className: 'hbar-label', title: x.name }, [opts.icon ? LP.icon(opts.icon(x)) : null, x.name]);
+      var row = el('button', { type: 'button', className: 'hbar', 'aria-label': x.name + ': ' + opts.text(x) + '. Show these activities.' },
+        [lab, el('span', { className: 'hbar-track' }, [fill]), el('span', { className: 'hbar-value', text: opts.text(x) })]);
+      row.addEventListener('click', function () { opts.click(x); });
+      wrap.appendChild(row);
+    });
+    return wrap;
+  }
+
+  function vbars(points, click) {
+    var W = 360, H = 190, padL = 8, padB = 24, padT = 18;
+    var max = Math.max.apply(null, points.map(function (p) { return p.count; })) || 1;
+    var n = points.length || 1, slot = (W - padL * 2) / n, bw = Math.max(6, Math.min(26, slot - 4));
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart dash-svg', role: 'img', 'aria-label': 'Activities by start month' });
+    s.appendChild(svg('line', { 'class': 'baseline', x1: padL, x2: W - padL, y1: H - padB, y2: H - padB }));
+    points.forEach(function (p, i) {
+      var h = Math.round(((H - padB - padT) * p.count) / max);
+      var x = padL + i * slot + (slot - bw) / 2, y = H - padB - h;
+      var g = svg('g', { role: 'button', tabindex: '0', 'aria-label': p.label + ': ' + p.count + ' activities' }, [
+        svg('rect', { 'class': 'hit', x: padL + i * slot, y: padT - 14, width: slot, height: H - padT }),
+        p.count ? svg('rect', { 'class': 'mark series-1', x: x, y: y, width: bw, height: h, rx: 3 }) : null,
+        svg('text', { 'class': 'val', x: x + bw / 2, y: y - 4, 'text-anchor': 'middle' }, [p.count ? String(p.count) : '']),
+        svg('text', { 'class': 'axis', x: x + bw / 2, y: H - 8, 'text-anchor': 'middle' }, [n > 12 && i % 2 ? '' : p.short]),
+        svg('title', null, [p.label + ': ' + p.count])
+      ]);
+      g.addEventListener('click', function () { click(p); });
+      g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); click(p); } });
+      s.appendChild(g);
+    });
+    return s;
+  }
+
+  function lineChart(trend, click) {
+    var pts = trend.points;
+    if (!pts.length) return empty('No activities yet.');
+    var W = 360, H = 180, padX = 20, padT = 20, padB = 24;
+    var max = Math.max.apply(null, pts.map(function (p) { return p.count; })) || 1;
+    var step = pts.length > 1 ? (W - padX * 2) / (pts.length - 1) : 0;
+    var xy = pts.map(function (p, i) { return [padX + (pts.length > 1 ? i * step : (W - padX * 2) / 2), H - padB - ((H - padB - padT) * p.count) / max]; });
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart dash-svg', role: 'img', 'aria-label': trend.label });
+    s.appendChild(svg('line', { 'class': 'baseline', x1: padX, x2: W - padX, y1: H - padB, y2: H - padB }));
+    if (xy.length > 1) s.appendChild(svg('polyline', { 'class': 'line', points: xy.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') }));
+    var peak = 0; pts.forEach(function (p, i) { if (p.count > pts[peak].count) peak = i; });
+    pts.forEach(function (p, i) {
+      var label = i === peak || i === pts.length - 1;
+      var g = svg('g', { role: 'button', tabindex: '0', 'aria-label': p.label + ': ' + p.count + ' activities' }, [
+        svg('rect', { 'class': 'hit', x: xy[i][0] - Math.max(8, step / 2), y: padT - 10, width: Math.max(16, step), height: H - padT }),
+        svg('circle', { 'class': 'pt', cx: xy[i][0], cy: xy[i][1], r: 4.5 }),
+        label ? svg('text', { 'class': 'val', x: xy[i][0], y: xy[i][1] - 8, 'text-anchor': 'middle' }, [String(p.count)]) : null,
+        svg('text', { 'class': 'axis', x: xy[i][0], y: H - 8, 'text-anchor': 'middle' }, [pts.length > 12 && i % 2 ? '' : p.label]),
+        svg('title', null, [p.label + ': ' + p.count])
+      ]);
+      g.addEventListener('click', function () { click(p); });
+      g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); click(p); } });
+      s.appendChild(g);
+    });
+    return s;
+  }
+
+  function arcPath(cx, cy, r, a0, a1) {
+    var p = function (a) { return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
+    var s = p(a0), e = p(a1), large = a1 - a0 > Math.PI ? 1 : 0;
+    return 'M ' + s[0].toFixed(2) + ' ' + s[1].toFixed(2) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + e[0].toFixed(2) + ' ' + e[1].toFixed(2);
+  }
+  function donut(kind, dist, total) {
+    var colors = STATUS_COLOR[kind];
+    var s = svg('svg', { viewBox: '0 0 160 160', 'class': 'chart dash-svg', role: 'img', 'aria-label': (kind === 'attendance' ? 'Attendance' : 'Completion') + ' distribution' });
+    var cx = 80, cy = 80, r = 58, sw = 22, a = 0;
+    if (!total) s.appendChild(svg('circle', { cx: cx, cy: cy, r: r, fill: 'none', stroke: 'var(--surface-2)', 'stroke-width': sw }));
+    dist.forEach(function (x) {
+      if (!x.count) return;
+      var frac = x.count / total;
+      var g = svg('g', { role: 'button', tabindex: '0', 'aria-label': x.label + ': ' + x.count + ' (' + x.pct + '%)' });
+      if (frac >= 0.9999) g.appendChild(svg('circle', { cx: cx, cy: cy, r: r, fill: 'none', stroke: colors[x.status], 'stroke-width': sw }));
+      else {
+        g.appendChild(svg('path', { d: arcPath(cx, cy, r, a, a + frac * 2 * Math.PI), fill: 'none', stroke: colors[x.status], 'stroke-width': sw }));
+        // 2px surface gap between adjacent segments
+        g.appendChild(svg('line', { 'class': 'seg', x1: (cx + (r - sw / 2 - 1) * Math.sin(a)).toFixed(2), y1: (cy - (r - sw / 2 - 1) * Math.cos(a)).toFixed(2),
+          x2: (cx + (r + sw / 2 + 1) * Math.sin(a)).toFixed(2), y2: (cy - (r + sw / 2 + 1) * Math.cos(a)).toFixed(2) }));
+      }
+      g.appendChild(svg('title', null, [x.label + ': ' + x.count + ' (' + x.pct + '%)']));
+      g.addEventListener('click', function () { drillStatus(kind, x); });
+      g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); drillStatus(kind, x); } });
+      s.appendChild(g);
+      a += frac * 2 * Math.PI;
+    });
+    s.appendChild(svg('text', { 'class': 'donut-total', x: cx, y: cy + 4, 'text-anchor': 'middle' }, [String(total)]));
+    s.appendChild(svg('text', { 'class': 'donut-sub', x: cx, y: cy + 20, 'text-anchor': 'middle' }, ['activities']));
+    var legend = el('div', { className: 'donut-legend' });
+    dist.forEach(function (x) {
+      var sw2 = el('span', { className: 'legend-swatch' }); sw2.style.background = colors[x.status];
+      var b = el('button', { type: 'button', 'aria-label': x.label + ': ' + x.count + ' (' + x.pct + '%). Show these activities.' },
+        [sw2, el('span', { text: x.label }), el('span', { className: 'num', text: x.count + ' · ' + x.pct + '%' })]);
+      b.addEventListener('click', function () { drillStatus(kind, x); });
+      legend.appendChild(b);
+    });
+    return el('div', { className: 'donut-wrap' }, [s, legend]);
+  }
+  function drillStatus(kind, x) {
+    var d = {}; d[kind] = x.status;
+    drillTo(d, (kind === 'attendance' ? 'Attendance' : 'Completion') + ': ' + x.label);
+  }
+
+  function renderCharts(d) {
+    var u = S.ui, c = d.charts, total = d.kpis.total;
+    LP.clear(u.charts);
+    u.charts.appendChild(chartCard('Activities by category', 'Each activity counted once.',
+      hbars(c.byCategory, { value: function (x) { return x.count; }, text: function (x) { return String(x.count); }, color: function (x) { return x.color; },
+        icon: function (x) { return x.icon || 'tag'; }, click: function (x) { drillTo({ categoryId: x.categoryId }, 'Category: ' + x.name); } }),
+      dataTable(['Category', 'Activities'], c.byCategory.map(function (x) { return [x.name, x.count]; }))));
+    u.charts.appendChild(chartCard('Activities by tag', null,
+      hbars(c.byTag, { emptyText: 'No tagged activities.', value: function (x) { return x.count; }, text: function (x) { return String(x.count); },
+        click: function (x) { drillTo({ tagId: x.tagId }, 'Tag: ' + x.name); } }),
+      dataTable(['Tag', 'Activities (overlapping)'], c.byTag.map(function (x) { return [x.name, x.count]; })),
+      'Tag counts overlap — an activity with several tags counts in each.'));
+    var months = c.byMonth.map(function (m) { return { month: m.month, label: m.label, short: m.label.slice(0, 3), count: m.count }; });
+    u.charts.appendChild(chartCard('Activities by month', 'Grouped by the month each activity starts.',
+      months.length ? vbars(months, function (p) { drillTo({ startMonth: p.month }, 'Starts in ' + p.label); }) : empty('No activities match these filters.'),
+      dataTable(['Start month', 'Activities'], months.map(function (m) { return [m.label, m.count]; }))));
+    u.charts.appendChild(chartCard('Attendance', 'On Leave is “Not applicable”, never “Not attended”.', donut('attendance', c.attendance, total),
+      dataTable(['Status', 'Activities', 'Percent'], c.attendance.map(function (x) { return [x.label, x.count, x.pct + '%']; }))));
+    u.charts.appendChild(chartCard('Completion', null, donut('completion', c.completion, total),
+      dataTable(['Status', 'Activities', 'Percent'], c.completion.map(function (x) { return [x.label, x.count, x.pct + '%']; }))));
+    u.charts.appendChild(chartCard(c.trend.granularity === 'year' ? 'Trend by year' : 'Trend by month', c.trend.label,
+      lineChart(c.trend, function (p) {
+        if (c.trend.granularity === 'year') drillTo({ startYear: p.key }, 'Starts in ' + p.label);
+        else drillTo({ startMonth: p.key }, 'Starts in ' + p.label + ' ' + p.key.slice(0, 4));
+      }),
+      dataTable([c.trend.granularity === 'year' ? 'Year' : 'Month', 'Activities'], c.trend.points.map(function (p) { return [c.trend.granularity === 'year' ? p.label : p.key, p.count]; }))));
+    u.charts.appendChild(chartCard('Hours by category', 'Timed activities that start and end on the same day.',
+      hbars(c.hoursByCategory, { emptyText: 'No timed activities.', value: function (x) { return x.minutes; }, text: function (x) { return x.hours + ' h'; },
+        color: function (x) { return x.color; }, icon: function (x) { return x.icon || 'tag'; },
+        click: function (x) { drillTo({ categoryId: x.categoryId }, 'Category: ' + x.name); } }),
+      dataTable(['Category', 'Hours', 'Timed activities'], c.hoursByCategory.map(function (x) { return [x.name, x.hours, x.count]; })),
+      c.untimedCount ? c.untimedCount + ' all-day, untimed or multi-day ' + (c.untimedCount === 1 ? 'activity is' : 'activities are') + ' not included in hours.' : null));
+  }
+
+  /* ---------------- Detail table ---------------- */
+  function timeText(a) {
+    if (a.allDay || !a.startTime) return a.endDate ? 'Multi-day' : 'All day';
+    return a.startTime + (a.endTime ? '–' + a.endTime : '');
+  }
+  function dateText(a) { return LP.fmtDate(a.startDate) + (a.endDate ? ' – ' + LP.fmtDate(a.endDate) : ''); }
+  function catName(a) { var c = LP.category(a.categoryId); return c ? c.name : (a.categoryId ? 'Category' : 'No category'); }
+  function tagsText(a) { return (a.tagIds || []).map(function (t) { return LP.tagName(t); }).filter(Boolean).join(', '); }
+  function notesPreview(a) { var n = String(a.notes || '').replace(/\s+/g, ' '); return n.length > 90 ? n.slice(0, 90) + '…' : n; }
+  function linksNode(a) {
+    var refs = (a.references || []).filter(function (r) { return safeUrl(r.url); });
+    if (!refs.length) return document.createTextNode('—');
+    var span = el('span', { className: 'dash-links' });
+    refs.forEach(function (r, i) {
+      if (i) span.appendChild(document.createTextNode(', '));
+      span.appendChild(el('a', { href: safeUrl(r.url), target: '_blank', rel: 'noopener noreferrer', text: r.label || r.url }));
+    });
+    return span;
+  }
+  function openActivity(a) {
+    if (LP.openActivityEditor) LP.openActivityEditor(a, null);
+  }
+
+  function renderDetail(d) {
+    var u = S.ui, rows = d.rows;
+    LP.clear(u.detail);
+    var head = el('div', { className: 'dash-detail-head' }, [el('h2', { text: 'Activities (' + rows.total + ')' })]);
+    u.detail.appendChild(head);
+    var drill = el('div', { className: 'dash-drill active-filters', 'aria-live': 'polite' });
+    if (S.drill.label) {
+      var chip = el('span', { className: 'chip' }, [el('span', { text: S.drill.label })]);
+      var x = el('button', { type: 'button', className: 'chip-remove', 'aria-label': 'Clear ' + S.drill.label, text: '×' });
+      x.addEventListener('click', function () { drillTo({}, ''); });
+      chip.appendChild(x);
+      drill.appendChild(chip);
+    }
+    u.detail.appendChild(drill);
+    if (!rows.items.length) { u.detail.appendChild(empty('No activities match.')); return; }
+    var headers = ['Date', 'Title', 'Category', 'Tags', 'Attendance', 'Completion', 'Venue', 'Time', 'Notes', 'Files', 'Links'];
+    var tbody = el('tbody');
+    rows.items.forEach(function (a) {
+      var title = LP.openActivityEditor ? el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: a.title }) : el('span', { text: a.title });
+      if (LP.openActivityEditor) title.addEventListener('click', function () { openActivity(a); });
+      tbody.appendChild(el('tr', null, [
+        el('td', { text: dateText(a) }), el('td', null, [title]), el('td', null, [LP.categoryChip(a.categoryId)]), el('td', { text: tagsText(a) || '—' }),
+        el('td', null, [LP.statusChip('attendance', a.attendanceStatus)]), el('td', null, [LP.statusChip('completion', a.completionStatus)]),
+        el('td', { text: a.venue || '—' }), el('td', { text: timeText(a) }), el('td', { className: 'notes', text: notesPreview(a) || '—' }),
+        el('td', { text: String((a.attachments || []).length) }), el('td', null, [linksNode(a)])
+      ]));
+    });
+    u.detail.appendChild(el('div', { className: 'dash-table-wrap' }, [el('table', { className: 'data-table dash-table' }, [
+      el('thead', null, [el('tr', null, headers.map(function (h) { return el('th', { scope: 'col', text: h }); }))]), tbody])]));
+    var cards = el('div', { className: 'dash-cards' });
+    rows.items.forEach(function (a) {
+      var meta = [el('span', null, [LP.icon('calendar'), dateText(a)]), el('span', null, [LP.icon('clock'), timeText(a)])];
+      if (a.venue) meta.push(el('span', null, [LP.icon('pin'), a.venue]));
+      if ((a.attachments || []).length) meta.push(el('span', null, [LP.icon('file'), a.attachments.length + ' file' + (a.attachments.length === 1 ? '' : 's')]));
+      var titleNode = LP.openActivityEditor ? el('button', { type: 'button', className: 'btn btn-ghost btn-sm', text: a.title }) : el('strong', { text: a.title });
+      if (LP.openActivityEditor) titleNode.addEventListener('click', function () { openActivity(a); });
+      var kids = [titleNode, el('div', { className: 'chip-list' }, [LP.categoryChip(a.categoryId), LP.statusChip('attendance', a.attendanceStatus), LP.statusChip('completion', a.completionStatus)]),
+        el('div', { className: 'agenda-meta' }, meta)];
+      if (tagsText(a)) kids.push(el('div', { className: 'small muted', text: 'Tags: ' + tagsText(a) }));
+      if (a.notes) kids.push(el('div', { className: 'small', text: notesPreview(a) }));
+      if ((a.references || []).length) kids.push(el('div', { className: 'small' }, [linksNode(a)]));
+      cards.appendChild(el('article', { className: 'card dash-card', 'aria-label': a.title + ', ' + catName(a) }, kids));
+    });
+    u.detail.appendChild(cards);
+    if (rows.pages > 1) {
+      var prev = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', text: 'Previous' });
+      var next = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', text: 'Next' });
+      prev.disabled = rows.page <= 1; next.disabled = rows.page >= rows.pages;
+      prev.addEventListener('click', function () { S.page = Math.max(1, rows.page - 1); load(); });
+      next.addEventListener('click', function () { S.page = rows.page + 1; load(); });
+      u.detail.appendChild(el('div', { className: 'dash-pager' }, [prev, el('span', { className: 'small muted', text: 'Page ' + rows.page + ' of ' + rows.pages }), next]));
+    }
+  }
+
+  LP.registerModule('dashboard', {
+    init: init,
+    show: function () { refreshLookups(); load(); }
+  });
+})();
+</script>

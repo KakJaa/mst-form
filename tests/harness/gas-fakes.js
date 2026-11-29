@@ -316,11 +316,34 @@ function createGoogleFakes(opts = {}) {
     createHtmlOutputFromFile: (name) => ({ getContent: () => '<!--' + name + '-->' })
   };
 
+  /* ---------- MailApp / UrlFetchApp / ScriptApp (local tests never send or fetch anything real) ---------- */
+  world.sentEmails = [];
+  world.fetches = [];
+  const MailApp = {
+    sendEmail(msg) {
+      if (world.failNext.sendEmail) { delete world.failNext.sendEmail; throw new Error('Service invoked too many times: email'); }
+      world.sentEmails.push(JSON.parse(JSON.stringify(Object.assign({}, msg, { attachments: (msg.attachments || []).map((b) => ({ name: b.name, mime: b.mime, size: (b.bytes || []).length })) }))));
+    },
+    getRemainingDailyQuota: () => 100 - world.sentEmails.length
+  };
+  const UrlFetchApp = {
+    fetch(url, opts) {
+      world.fetches.push({ url, headers: (opts && opts.headers) || {} });
+      if (world.failNext.fetch) { delete world.failNext.fetch; return { getResponseCode: () => 500, getContentText: () => 'error', getBlob: () => null }; }
+      const m = /\/files\/([^/?]+)\?alt=media/.exec(url);
+      let bytes = [80, 75, 3, 4].concat('fake-xlsx-content'.split('').map((c) => c.charCodeAt(0)));
+      let name = 'export.xlsx';
+      if (m && world.files[m[1]]) { const f = world.files[m[1]]; bytes = f.blob ? f.blob.bytes : []; name = f.name; }
+      return { getResponseCode: () => 200, getContentText: () => 'ok', getBlob: () => ({ bytes, name, mime: 'application/octet-stream', getBytes: () => bytes, setName(n) { this.name = n; return this; }, getName() { return this.name; } }) };
+    }
+  };
+  const ScriptApp = { getOAuthToken: () => 'fake-oauth-token-for-tests' };
+
   const consoleSink = { errors: [], error: (m) => consoleSink.errors.push(String(m)), log() {}, warn() {} };
 
   return {
     world,
-    globals: { Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console: consoleSink }
+    globals: { MailApp, UrlFetchApp, ScriptApp, Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console: consoleSink }
   };
 }
 

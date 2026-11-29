@@ -12,7 +12,6 @@
   <div id="demo-banner" class="banner banner-demo" role="status" hidden>
     DEMO PREVIEW — synthetic data only. Nothing is saved to Google.
   </div>
-
   <div id="version-banner" class="banner banner-danger" role="alert" hidden style="border-radius:0">
     <svg class="icon"><use href="#i-alert"/></svg><p id="version-banner-text"></p>
   </div>
@@ -22,7 +21,7 @@
     <div class="boot-inner">
       <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
       <div class="spinner" role="progressbar" aria-label="Loading"></div>
-      <p id="boot-message" class="muted">Opening your private planner…</p>
+      <p id="boot-message" class="muted">Opening your private workspace…</p>
       <div id="boot-error" class="banner banner-danger" role="alert" hidden>
         <svg class="icon"><use href="#i-alert"/></svg>
         <div><p id="boot-error-text"></p>
@@ -34,18 +33,28 @@
 
   <?!= include_('Onboarding') ?>
 
-  <!-- Main application shell -->
+  <!-- Main application shell (v2.0 Work Management Edition) -->
   <div id="shell" class="shell" hidden>
     <aside class="sidebar" aria-label="Primary">
       <div class="topbar-brand">
         <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
         <span><?= appName ?></span>
       </div>
-      <nav class="side-nav" aria-label="Pages">
-        <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon"><use href="#i-planner"/></svg>My Planner</button>
-        <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>My Dashboard</button>
+      <nav class="side-nav" aria-label="Modules">
+        <button type="button" class="nav-btn" data-nav="tasks"><svg class="icon"><use href="#i-checked"/></svg>My Tasks</button>
+        <button type="button" class="nav-btn" data-nav="activities"><svg class="icon"><use href="#i-book"/></svg>Activities</button>
+        <button type="button" class="nav-btn" data-nav="projects"><svg class="icon"><use href="#i-gantt"/></svg>Project Planner</button>
+        <button type="button" class="nav-btn" data-nav="calendar"><svg class="icon"><use href="#i-calendar"/></svg>Calendar</button>
+        <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>Dashboard</button>
       </nav>
-      <button type="button" class="nav-btn" data-open-appearance aria-label="Change colours and theme"><svg class="icon"><use href="#i-palette"/></svg>Colours &amp; theme</button>
+      <nav class="side-nav side-secondary" aria-label="Manage">
+        <button type="button" class="nav-btn" data-open-appearance><svg class="icon"><use href="#i-palette"/></svg>Colours &amp; theme</button>
+        <button type="button" class="nav-btn" data-open="categories"><svg class="icon"><use href="#i-tag"/></svg>Category Manager</button>
+        <button type="button" class="nav-btn" data-open="tags"><svg class="icon"><use href="#i-tag"/></svg>Tag Manager</button>
+        <button type="button" class="nav-btn" data-open="contacts"><svg class="icon"><use href="#i-users"/></svg>Contact Manager</button>
+        <button type="button" class="nav-btn" data-open="archive"><svg class="icon"><use href="#i-archive"/></svg>Archive &amp; deleted</button>
+        <button type="button" class="nav-btn" data-open-settings><svg class="icon"><use href="#i-settings"/></svg>Settings</button>
+      </nav>
       <button type="button" class="side-profile" data-open-settings aria-label="Open profile and settings">
         <span class="avatar" aria-hidden="true" data-initials></span>
         <span class="who"><div data-display-name style="font-weight:700"></div><div class="muted small" data-email></div></span>
@@ -60,24 +69,37 @@
         </div>
         <div class="topbar-actions">
           <button type="button" class="icon-btn" data-open-appearance aria-label="Change colours and theme"><svg class="icon"><use href="#i-palette"/></svg></button>
+          <button type="button" class="icon-btn" id="more-btn" aria-label="More: managers, archive and settings" aria-haspopup="true"><svg class="icon"><use href="#i-more"/></svg></button>
           <button type="button" class="avatar" data-open-settings data-initials aria-label="Open profile and settings"></button>
         </div>
       </header>
 
+      <div id="migration-banner" class="banner banner-warning" role="status" hidden>
+        <svg class="icon"><use href="#i-info"/></svg>
+        <div><p id="migration-banner-text"></p>
+          <div class="banner-actions"><button type="button" class="btn btn-secondary btn-sm" id="migration-open">Review now</button></div>
+        </div>
+      </div>
+
       <main class="main" id="main">
-        <?!= include_('Planner') ?>
-        <?!= include_('Dashboard') ?>
+        <section id="view-tasks" class="view module" aria-label="My Tasks"></section>
+        <section id="view-activities" class="view module" aria-label="Activities" hidden></section>
+        <section id="view-projects" class="view module" aria-label="Project Planner" hidden></section>
+        <section id="view-calendar" class="view module" aria-label="Calendar" hidden></section>
+        <section id="view-dashboard" class="view module" aria-label="Dashboard" hidden></section>
       </main>
     </div>
 
-    <nav class="bottom-nav" aria-label="Pages">
-      <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon icon-lg"><use href="#i-planner"/></svg>My Planner</button>
-      <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon icon-lg"><use href="#i-dashboard"/></svg>My Dashboard</button>
+    <nav class="bottom-nav five" aria-label="Modules">
+      <button type="button" class="nav-btn" data-nav="tasks"><svg class="icon icon-lg"><use href="#i-checked"/></svg>Tasks</button>
+      <button type="button" class="nav-btn" data-nav="activities"><svg class="icon icon-lg"><use href="#i-book"/></svg>Activities</button>
+      <button type="button" class="nav-btn" data-nav="projects"><svg class="icon icon-lg"><use href="#i-gantt"/></svg>Projects</button>
+      <button type="button" class="nav-btn" data-nav="calendar"><svg class="icon icon-lg"><use href="#i-calendar"/></svg>Calendar</button>
+      <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon icon-lg"><use href="#i-dashboard"/></svg>Dashboard</button>
     </nav>
   </div>
 
   <?!= include_('Settings') ?>
-  <?!= include_('TaskDetail') ?>
 
   <!-- Quick colours & theme panel (available on every screen) -->
   <div id="appearance-backdrop" class="popover-backdrop" hidden></div>
@@ -96,10 +118,35 @@
     <p class="hint" id="ap-status" role="status">Changes apply instantly and are saved to your account.</p>
   </div>
 
+  <!-- Mobile "More" menu -->
+  <div id="more-backdrop" class="popover-backdrop" hidden></div>
+  <div id="more-panel" class="popover card" role="menu" aria-label="More" hidden>
+    <button type="button" class="nav-btn row" data-open="categories" role="menuitem"><svg class="icon"><use href="#i-tag"/></svg>Category Manager</button>
+    <button type="button" class="nav-btn row" data-open="tags" role="menuitem"><svg class="icon"><use href="#i-tag"/></svg>Tag Manager</button>
+    <button type="button" class="nav-btn row" data-open="contacts" role="menuitem"><svg class="icon"><use href="#i-users"/></svg>Contact Manager</button>
+    <button type="button" class="nav-btn row" data-open="archive" role="menuitem"><svg class="icon"><use href="#i-archive"/></svg>Archive &amp; deleted</button>
+    <button type="button" class="nav-btn row" data-open-settings role="menuitem"><svg class="icon"><use href="#i-settings"/></svg>Settings &amp; profile</button>
+  </div>
+
+  <!-- Accessible confirm dialog -->
+  <div id="confirm-backdrop" class="popover-backdrop confirm-layer" hidden></div>
+  <div id="confirm-dialog" class="popover card confirm-layer" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" hidden>
+    <p id="confirm-text"></p>
+    <div class="save-row">
+      <button type="button" class="btn btn-secondary" id="confirm-no">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirm-yes">OK</button>
+    </div>
+  </div>
+
   <div id="toasts" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <?!= include_('Client') ?>
-  <?!= include_('ClientDocs') ?>
-  <?!= include_('ClientDash') ?>
+  <?!= include_('ClientShared') ?>
+  <?!= include_('ClientExport') ?>
+  <?!= include_('ClientTasks') ?>
+  <?!= include_('ClientActivities') ?>
+  <?!= include_('ClientProjects') ?>
+  <?!= include_('ClientCalendar') ?>
+  <?!= include_('ClientDashboard') ?>
 </body>
 </html>
