@@ -1,6 +1,12 @@
 # Development progress log: LifePlanner OS
 Newest entry first. Record only real evidence and never invent results.
 
+## 2026-11-29 (later): first real-account trial by the owner
+- Real test (owner, MOH account): the app loaded and the gov.my domain allowlist admitted the owner, so **the identity and allowlist work in production**.
+- Setup failed at step `create_folder`: DriveApp requires the full Drive scope (V-01 failed). Fixed by switching to the Drive API advanced service under `drive.file` (D-013). Setup errors now name the failing step and give a redacted Google reason.
+- Added `ALLOWED_DOMAINS` (gov.my, D-012) and a 4-file copy-paste bundle in `deploy/apps-script/`.
+- Local evidence: `npm test` 84/84 and browser QA 36/36. Real-account retry is pending.
+
 ## 2026-11-29: Sprint 0 + Sprint 1 (foundation)
 **Branch:** `claude/lifeplanner-os-2027-g49n2o` · **App version:** `0.1.0-sprint1` · **Schema:** v1
 

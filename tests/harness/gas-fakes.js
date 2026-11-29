@@ -30,6 +30,7 @@ function createGoogleFakes(opts = {}) {
       this.id = nextId(kind === 'folder' ? 'fld' : 'fil');
       this.kind = kind; this.name = name; this.owner = owner; this.parentId = parentId || 'root:' + owner;
       this.trashed = false; this.sharing = 'PRIVATE'; this.sharedWith = [];
+      this.mimeType = kind === 'folder' ? 'application/vnd.google-apps.folder' : 'application/vnd.google-apps.spreadsheet';
       world.files[this.id] = this;
     }
   }
@@ -54,7 +55,9 @@ function createGoogleFakes(opts = {}) {
     };
     return api;
   }
-  const DriveApp = {
+  // Real runtime (verified 29 Nov 2026): DriveApp calls fail under the drive.file scope.
+  const driveAppDenied = (m) => () => { throw new Error('Specified permissions are not sufficient to call DriveApp.' + m + '. Required permissions: https://www.googleapis.com/auth/drive'); };
+  const DriveAppReal = {
     Access: { PRIVATE: 'PRIVATE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' },
     createFolder(name) {
       world.calls.createFolder++;
@@ -68,6 +71,44 @@ function createGoogleFakes(opts = {}) {
     getFileById(id) {
       const it = world.files[id]; ensureAccess(it);
       return wrapItem(it);
+    }
+  };
+
+  const DriveApp = { Access: DriveAppReal.Access, createFolder: driveAppDenied('createFolder'), getFolderById: driveAppDenied('getFolderById'), getFileById: driveAppDenied('getFileById') };
+
+  /* ---------- Drive API v3 advanced service (works with drive.file) ---------- */
+  const Drive = {
+    Files: {
+      create(resource) {
+        const parent = resource.parents && resource.parents[0];
+        if (parent) ensureAccess(world.files[parent]);
+        if (resource.mimeType === 'application/vnd.google-apps.folder') {
+          world.calls.createFolder++;
+          const f = new FakeDriveItem('folder', resource.name, world.currentUser, parent);
+          return { id: f.id, name: f.name, mimeType: f.mimeType };
+        }
+        if (resource.mimeType === 'application/vnd.google-apps.spreadsheet') {
+          if (world.failNext.createSpreadsheet) { delete world.failNext.createSpreadsheet; throw new Error('Service error: Spreadsheets'); }
+          world.calls.createSpreadsheet++;
+          const ss = new FakeSpreadsheet(resource.name, world.currentUser);
+          if (parent) ss.item.parentId = parent;
+          return { id: ss.id, name: resource.name, mimeType: ss.item.mimeType };
+        }
+        throw new Error('Unsupported mimeType in fake');
+      },
+      get(id, opts) {
+        const it = world.files[id]; ensureAccess(it);
+        return { id: it.id, mimeType: it.mimeType, trashed: it.trashed, owners: [{ emailAddress: it.owner }] };
+      }
+    },
+    Permissions: {
+      list(id) {
+        const it = world.files[id]; ensureAccess(it);
+        const perms = [{ type: 'user', role: 'owner' }];
+        if (it.sharing === 'ANYONE_WITH_LINK') perms.push({ type: 'anyone', role: 'reader' });
+        if (it.sharing === 'DOMAIN_WITH_LINK') perms.push({ type: 'domain', role: 'reader' });
+        return { permissions: perms };
+      }
     }
   };
 
@@ -245,7 +286,7 @@ function createGoogleFakes(opts = {}) {
 
   return {
     world,
-    globals: { DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console: consoleSink }
+    globals: { Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console: consoleSink }
   };
 }
 

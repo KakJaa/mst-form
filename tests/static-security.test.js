@@ -25,6 +25,12 @@ test('manifest: execute as accessing user, signed-in access, KL timezone, minima
   for (const s of m.oauthScopes) assert.ok(!/gmail|calendar|external_request|script\.send_mail|auth\/mail/.test(s), 'no optional scopes in MVP: ' + s);
 });
 
+test('manifest enables the Drive API advanced service; code never uses DriveApp (needs full drive scope)', () => {
+  const m = JSON.parse(read('appsscript.json'));
+  assert.deepEqual(m.dependencies.enabledAdvancedServices, [{ userSymbol: 'Drive', serviceId: 'drive', version: 'v3' }]);
+  for (const f of gsFiles()) assert.ok(!/DriveApp\./.test(read(f)), f + ' uses DriveApp');
+});
+
 test('only the documented endpoints are publicly callable (no trailing underscore)', () => {
   const publicFns = [];
   for (const f of gsFiles()) {

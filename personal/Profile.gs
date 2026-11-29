@@ -67,10 +67,8 @@ function bootstrapReady_(ctx) {
   var now = localNow_();
   var tasks = readAll_(openTable_(ctx.ss, 'Tasks'));
   var props = userProps_();
-  var wbSharing = 'unknown';
-  var docsSharing = 'unknown';
-  try { wbSharing = sharingStatus_(DriveApp.getFileById(props.getProperty(USER_PROP.SPREADSHEET_ID))); } catch (e) { /* reported as unknown */ }
-  try { docsSharing = sharingStatus_(DriveApp.getFolderById(props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID))); } catch (e) { /* reported as unknown */ }
+  var wbSharing = sharingStatus_(props.getProperty(USER_PROP.SPREADSHEET_ID));
+  var docsSharing = sharingStatus_(props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID));
   return {
     state: 'ready',
     identity: { email: ctx.identity.email },

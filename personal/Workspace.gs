@@ -26,32 +26,59 @@ function provisionState_() {
   return userProps_().getProperty(USER_PROP.PROVISION_STATE) || PROVISION_STATES.NONE;
 }
 
+/* ---------- Drive access via the Drive API advanced service (v3) ----------
+ * The simple built-in Drive service requires the FULL Drive scope, which would
+ * let the app reach every file in the account (including unrelated or sensitive
+ * files). The Drive API works with drive.file: the app can only see files IT
+ * created. */
+
+var MIME_FOLDER = 'application/vnd.google-apps.folder';
+var MIME_SHEET = 'application/vnd.google-apps.spreadsheet';
+
+/** Create a folder or spreadsheet owned by the caller; returns its ID. */
+function driveCreate_(name, mimeType, parentId) {
+  var resource = { name: name, mimeType: mimeType };
+  if (parentId) resource.parents = [parentId];
+  var f = Drive.Files.create(resource);
+  if (!f || !f.id) fail_(ERR.STORAGE_ERROR, 'Google Drive did not return the new item.', true);
+  return f.id;
+}
+
 /**
- * Open a Drive item by a server-held ID and verify it belongs to the caller
- * and is not trashed. Fails closed; never falls back to searching Drive.
+ * Open a Drive item by a server-held ID and verify it is the expected type,
+ * owned by the caller and not trashed. Fails closed; never searches Drive.
+ * Under drive.file, files the app did not create are not even visible.
  */
 function openOwnedFile_(id, identity, kind) {
-  var item;
+  var meta;
   try {
-    item = kind === 'folder' ? DriveApp.getFolderById(id) : DriveApp.getFileById(id);
+    meta = Drive.Files.get(id, { fields: 'id,mimeType,trashed,owners(emailAddress)' });
   } catch (e) {
     fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' could not be opened. It may have been deleted or access was removed.');
   }
-  if (item.isTrashed()) {
+  var expected = kind === 'folder' ? MIME_FOLDER : MIME_SHEET;
+  if (!meta || meta.mimeType !== expected) {
+    fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' is not the expected type.');
+  }
+  if (meta.trashed) {
     fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' is in the Drive trash. Restore it from Drive, then reopen LifePlanner.');
   }
-  var owner = item.getOwner();
-  var ownerEmail = owner ? normalizeEmail_(owner.getEmail()) : '';
-  if (ownerEmail !== identity.email) {
+  var owners = (meta.owners || []).map(function (o) { return normalizeEmail_(o.emailAddress); });
+  if (owners.indexOf(identity.email) === -1) {
     fail_(ERR.STORAGE_ERROR, 'Workspace ownership check failed. LifePlanner only uses storage owned by your account.');
   }
-  return item;
+  return meta;
 }
 
-/** Report (not change) the link-sharing state of workspace storage. */
-function sharingStatus_(item) {
+/** Report (not change) sharing: 'private' if only individual people have access, else 'link_shared'. */
+function sharingStatus_(id) {
   try {
-    return item.getSharingAccess() === DriveApp.Access.PRIVATE ? 'private' : 'link_shared';
+    var res = Drive.Permissions.list(id, { fields: 'permissions(type,role)' });
+    var perms = (res && res.permissions) || [];
+    for (var i = 0; i < perms.length; i++) {
+      if (perms[i].type === 'anyone' || perms[i].type === 'domain') return 'link_shared';
+    }
+    return 'private';
   } catch (e) {
     return 'unknown';
   }
@@ -133,12 +160,11 @@ function provisionSteps_(identity, profile, mark) {
     // 1. Root folder
     mark('create_folder');
     var rootId = props.getProperty(USER_PROP.ROOT_FOLDER_ID);
-    var root;
     if (rootId) {
-      root = openOwnedFile_(rootId, identity, 'folder');
+      openOwnedFile_(rootId, identity, 'folder');
     } else {
-      root = DriveApp.createFolder(APP.ROOT_FOLDER_NAME);
-      props.setProperty(USER_PROP.ROOT_FOLDER_ID, root.getId());
+      rootId = driveCreate_(APP.ROOT_FOLDER_NAME, MIME_FOLDER, null);
+      props.setProperty(USER_PROP.ROOT_FOLDER_ID, rootId);
       created.rootFolder = true;
     }
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'root_folder');
@@ -149,8 +175,8 @@ function provisionSteps_(identity, profile, mark) {
     if (docsId) {
       openOwnedFile_(docsId, identity, 'folder');
     } else {
-      var docs = root.createFolder(APP.DOCUMENTS_FOLDER_NAME);
-      props.setProperty(USER_PROP.DOCUMENTS_FOLDER_ID, docs.getId());
+      docsId = driveCreate_(APP.DOCUMENTS_FOLDER_NAME, MIME_FOLDER, rootId);
+      props.setProperty(USER_PROP.DOCUMENTS_FOLDER_ID, docsId);
       created.documentsFolder = true;
     }
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'documents_folder');
@@ -163,11 +189,12 @@ function provisionSteps_(identity, profile, mark) {
       openOwnedFile_(ssId, identity, 'workbook');
       ss = SpreadsheetApp.openById(ssId);
     } else {
-      ss = SpreadsheetApp.create(APP.WORKBOOK_NAME);
-      props.setProperty(USER_PROP.SPREADSHEET_ID, ss.getId());
+      // Created directly inside the private folder (no move needed).
+      ssId = driveCreate_(APP.WORKBOOK_NAME, MIME_SHEET, rootId);
+      props.setProperty(USER_PROP.SPREADSHEET_ID, ssId);
       created.workbook = true;
-      mark('move_workbook_into_folder');
-      DriveApp.getFileById(ss.getId()).moveTo(root);
+      mark('open_workbook');
+      ss = SpreadsheetApp.openById(ssId);
     }
     try { ss.setSpreadsheetTimeZone(APP.TIMEZONE); } catch (e) { /* non-fatal */ }
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'workbook');
