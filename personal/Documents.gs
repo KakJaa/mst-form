@@ -406,7 +406,11 @@ function setDocArchived_(ctx, docId, archived, expectedVersion, requestId) {
 /** Authorized open: verifies the file is the caller's own and still exists. */
 function getDocumentOpenUrl_(ctx, docId) {
   var row = findDoc_(loadDocs_(ctx.ss).rows, docId);
-  if (row.external_url && !row.drive_file_id) return { url: row.external_url, kind: 'link' };
+  if (row.external_url && !row.drive_file_id) {
+    // Re-validate on read: the Sheet could have been edited by hand.
+    if (!/^https?:\/\/[^\s<>"']+$/i.test(row.external_url)) fail_(ERR.VALIDATION, 'This link is not a valid web address.');
+    return { url: row.external_url, kind: 'link' };
+  }
   if (!row.drive_file_id || row.state !== 'ready') fail_(ERR.STORAGE_ERROR, 'This upload did not finish. Please upload the file again.');
   var meta;
   try {

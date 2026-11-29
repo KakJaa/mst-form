@@ -1,6 +1,30 @@
 # Development progress log: LifePlanner OS
 Newest entry first. Record only real evidence and never invent results.
 
+## 2026-11-29: Sprints 3–7, release candidate 1.0.0-rc1 (schema v2)
+**Owner request:** "complete all sprint". Sprint 8 stays BLOCKED (clinical approval gate).
+
+- **Sprint 3:**
+  - repeat engine (daily, weekly, monthly day-number or ordinal, yearly; clamp or skip; end date or count) with stable slot keys and bounded generation;
+  - edit "this occurrence" or "this and following" (history kept), skip an occurrence;
+  - goals (manual or linked-task progress), reviews (week, month, year), Top 3, Move all to today;
+  - the **+** button now starts a new entry; the link field accepts any web address.
+- **Sprint 4:** tag library (normalized names, aliases, rename, archive, similar-name check, picker and manager); private Drive uploads (type and signature checks, 10 MB, retry and orphan reconciliation); links; one document attached to many activities; unlink; archive; receipts in minor units per currency.
+- **Sprint 5:** dashboard on one filtered cohort with tags inherited from documents; cards, SVG charts with table views and drill-down; Documents & receipts explorer; formula-safe CSV export saved privately.
+- **Sprint 6:** Back up now; automatic schema v2 migration; links re-checked on open; version-mismatch banner; README and handover rewritten.
+- **Sprint 7:** NutriFollow synthetic demo, built as a separate project by a delegated agent; its tests were re-run independently here.
+- **Bugs caught by tests and fixed:**
+  - the tag suggestion list could cover the Save button;
+  - repeat-preview answers could arrive out of order;
+  - a stacked drawer sat underneath its own backdrop;
+  - charts were sized too small on desktop;
+  - the today list showed overdue items twice.
+- **Evidence:**
+  - `npm test` 141/141;
+  - `npm run test:clinical` 63/63;
+  - `npm run screenshots` 71/71.
+- **Not run:** owner checks M2–M10 and a NutriFollow browser check.
+
 ## 2026-11-29: Sprint 2 (core activities), app version 0.2.0-sprint2, schema v1 unchanged
 **Sprint 1 gate (real account, owner):** M1 passed: the private workspace was created in the owner's MOH Drive through the Drive API under `drive.file`. Login, the gov.my allowlist and onboarding work in production.
 

@@ -101,7 +101,22 @@ function createGoogleFakes(opts = {}) {
         f.size = f.blob ? f.blob.bytes.length : 0;
         return { id: f.id, name: f.name, mimeType: f.mimeType };
       },
+      copy(resource, fileId) {
+        const src = world.spreadsheets[fileId];
+        if (!src) throw new Error('File not found');
+        ensureAccess(src.item);
+        const ss = new FakeSpreadsheet(resource.name, world.currentUser);
+        ss.sheets = JSON.parse(JSON.stringify(src.sheets)).map((sh) => Object.assign(new FakeSheet(sh.name), sh));
+        if (resource.parents) ss.item.parentId = resource.parents[0];
+        ss.item.createdTime = new Date().toISOString();
+        return { id: ss.id, name: resource.name };
+      },
       list(opts) {
+        const inParent = /'([^']+)' in parents/.exec((opts && opts.q) || '');
+        if (inParent) {
+          const files = Object.values(world.files).filter((f) => f.parentId === inParent[1] && !f.trashed && f.owner === world.currentUser);
+          return { files: files.map((f) => ({ id: f.id, name: f.name, createdTime: f.createdTime || '', webViewLink: 'https://docs.google.com/spreadsheets/d/' + f.id })) };
+        }
         const m = /key='([^']+)' and value='([^']+)'/.exec((opts && opts.q) || '');
         const files = Object.values(world.files).filter((f) => (f.owner === world.currentUser) && !f.trashed &&
           m && f.appProperties && f.appProperties[m[1]] === m[2]);

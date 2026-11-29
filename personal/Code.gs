@@ -271,3 +271,13 @@ function listDocuments(filters) {
 function exportFilteredCsv(kind, filters, requestId) {
   return respond_(requestId, function () { return exportFilteredCsv_(requireWorkspace_(), kind, filters, requestId); });
 }
+
+/* ---------- Sprint 6: backup ---------- */
+
+function createBackup(requestId) {
+  return respond_(requestId, function () { return createBackup_(requireWorkspace_(), requestId); });
+}
+
+function listBackups() {
+  return respond_(null, function () { return listBackups_(requireWorkspace_()); });
+}

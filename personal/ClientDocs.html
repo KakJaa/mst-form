@@ -177,6 +177,7 @@
     var w = window.open('', '_blank');
     if (btn) btn.disabled = true;
     api('getDocumentOpenUrl', d.id).then(function (r) {
+      if (!/^https?:\/\//i.test(r.url)) { if (w) w.close(); toast('This link is not a valid web address.', true); return; }
       if (w) { try { w.opener = null; } catch (e) { /* ignore */ } w.location.href = r.url; }
       else toast('Allow pop-ups to open files.', true);
     }).catch(function (err) { if (w) w.close(); toast(err.message || 'Could not open the file.', true); })
@@ -494,6 +495,22 @@
     load();
   }
 
+  /* ======================= Backups (Settings) ======================= */
+  function showBackups(list) {
+    var box = $('#s-backup-list');
+    if (!box) return;
+    clear(box);
+    if (!list.length) { box.appendChild(el('span', { text: 'No backups yet. Saves a dated copy of your workbook in your private Backups folder.' })); return; }
+    box.appendChild(el('span', { text: 'Recent backups (newest first):' }));
+    var ul = el('ul', { className: 'list-plain' });
+    list.slice(0, 5).forEach(function (b) {
+      var a = el('a', { href: b.url, target: '_blank', rel: 'noopener noreferrer', text: b.name });
+      ul.appendChild(el('li', null, [a]));
+    });
+    box.appendChild(ul);
+  }
+  function renderBackups() { api('listBackups').then(showBackups).catch(function () { /* optional */ }); }
+
   /* ======================= Hooks into the core client ======================= */
   // Load attachments whenever the activity drawer opens or changes task.
   var detailObserver = new MutationObserver(function () {
@@ -512,7 +529,13 @@
     var dr = $('#detail-drawer');
     if (dr) detailObserver.observe(dr, { attributes: true, attributeFilter: ['hidden'] });
     var sd = $('#settings-drawer');
-    if (sd) new MutationObserver(function () { if (!sd.hidden) renderTagManager(); }).observe(sd, { attributes: true, attributeFilter: ['hidden'] });
+    if (sd) new MutationObserver(function () { if (!sd.hidden) { renderTagManager(); renderBackups(); } }).observe(sd, { attributes: true, attributeFilter: ['hidden'] });
+    var bk = $('#s-backup-now');
+    if (bk) bk.addEventListener('click', function () {
+      bk.disabled = true;
+      api('createBackup', uuid()).then(function (r) { toast('Backup saved: ' + r.name); showBackups(r.backups); })
+        .catch(function (e) { toast(e.message || 'Backup failed.', true); }).then(function () { bk.disabled = false; });
+    });
     window.addEventListener('beforeunload', function (e) {
       if (att.queue.some(function (q) { return q.state === 'queued' || q.state === 'uploading'; })) { e.preventDefault(); e.returnValue = ''; }
     });

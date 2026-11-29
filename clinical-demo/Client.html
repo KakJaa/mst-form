@@ -1,0 +1,577 @@
+<script>
+/* NutriFollow (SYNTHETIC DEMO) — Client.html
+ * Vanilla JS. Rules: server text rendered with textContent only; success shown only after the
+ * server confirms; inputs kept on failure; the same request ID is reused when retrying the same
+ * change. No browser storage, no console logging, no external requests. */
+(function () {
+  'use strict';
+  var CLIENT_VERSION = '0.7.0-sprint7-synthetic';
+  var TZ = 'Asia/Kuala_Lumpur';
+
+  var VIEW_LABELS = { due_today: 'Due today', overdue: 'Overdue', upcoming: 'Upcoming', completed: 'Completed', discharge_review: 'Discharge review', missing_data: 'Missing data / sync issues' };
+  var VIEW_ORDER = ['overdue', 'due_today', 'upcoming', 'completed', 'discharge_review', 'missing_data'];
+  var OP_LABELS = { overdue: 'Overdue', due_today: 'Due today', upcoming: 'Scheduled', completed: 'Completed', unscheduled: 'No due time set',
+    discharged_outstanding: 'Discharged — outstanding', discharged_no_follow_up: 'Discharged — no follow-up' };
+  var OUTCOME_LABELS = { performed: 'Performed', attempted_not_seen: 'Attempted — not seen', deferred: 'Deferred', not_applicable: 'Not applicable', voided: 'Voided (entered in error)' };
+  var AUDIT_LABELS = { met: 'Met', not_met: 'Not met', pending: 'Pending (not yet qualifying)', unknown: 'Unknown — needs review', not_enabled: 'Rule off', not_assessable: 'Not assessable yet' };
+  var REASON_LABELS = {
+    no_clinician_due_set: 'No clinician-set due time', open_follow_up_without_due: 'Open follow-up without due time', no_next_due_set: 'No next follow-up set',
+    missing_first_assessment: 'First assessment missing — manual review', invalid_first_assessment_at: 'First assessment value invalid — manual review',
+    missing_admission: 'Admission time missing', invalid_admission_at: 'Admission time invalid', invalid_expected_discharge_at: 'Expected discharge invalid',
+    invalid_actual_discharge_at: 'Actual discharge invalid', unknown_risk: 'Risk value not recognised (never assumed low)', unknown_status: 'Source status not recognised',
+    discharge_time_missing: 'Discharged without discharge time', missing_ward: 'Ward missing', missing_from_source: 'Missing from source — reconcile (not a discharge)',
+    duplicate_conflict: 'Conflicting duplicate rows in source', source_correction: 'Source corrected a key time — review', readmission: 'Readmission (new episode)',
+    expected_discharge_within_24h: 'Expected discharge within 24 h', expected_discharge_passed: 'Expected discharge time passed',
+    discharged_with_outstanding_follow_up: 'Discharged with outstanding follow-up', discharged_without_performed_follow_up: 'Discharged without performed follow-up'
+  };
+
+  var state = { boot: null, tab: 'queue', view: 'overdue', queue: null, dash: null, setup: null, pending: {}, current: null, history: null };
+
+  /* ---------------- Utilities ---------------- */
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'text') n.textContent = String(v);
+      else if (k === 'className') n.className = v;
+      else if (k === 'onclick') n.addEventListener('click', v);
+      else n.setAttribute(k, v === true ? '' : String(v));
+    });
+    (children || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function rid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return (b + 256).toString(16).slice(1); }).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+  }
+  /** Same request ID while the same change is retried; cleared after confirmed success. */
+  function pendingId(key) { if (!state.pending[key]) state.pending[key] = rid(); return state.pending[key]; }
+  function donePending(key) { delete state.pending[key]; }
+  var dtf = new Intl.DateTimeFormat('en-MY', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  function fmt(iso) { if (!iso) return '—'; var d = new Date(iso); return isNaN(d.getTime()) ? '—' : dtf.format(d); }
+  function localInput(iso) {
+    if (!iso) return '';
+    var d = new Date(new Date(iso).getTime() + 8 * 3600000);
+    return d.toISOString().slice(0, 16);
+  }
+  function nowLocalInput() { return localInput(new Date().toISOString()); }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 3500);
+  }
+  function showError(msg) { $('error-text').textContent = msg; $('error-banner').hidden = !msg; }
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve) {
+      var runner = google.script.run.withSuccessHandler(function (res) {
+        resolve(res && typeof res.ok === 'boolean' ? res : { ok: false, error: { code: 'STORAGE_ERROR', message: 'Unexpected response. Nothing was confirmed.', retryable: true } });
+      }).withFailureHandler(function () {
+        resolve({ ok: false, error: { code: 'NETWORK', message: 'Connection problem. Nothing was confirmed. Please retry.', retryable: true } });
+      });
+      runner[fn].apply(runner, args);
+    });
+  }
+  function pill(text, cls) { return el('span', { className: 'pill ' + (cls || 'pill-neutral'), text: text }); }
+  function kv(pairs) {
+    var dl = el('dl', { className: 'kv' });
+    pairs.forEach(function (p) { if (!p) return; dl.appendChild(el('dt', { text: p[0] })); dl.appendChild(el('dd', { text: p[1] })); });
+    return dl;
+  }
+  function setBusy(btn, busy, label) { btn.disabled = busy; if (label) btn.textContent = busy ? 'Saving…' : label; }
+
+  /* ---------------- Boot ---------------- */
+  function boot() {
+    call('getBootstrap').then(function (res) {
+      if (!res.ok) { $('boot-text').textContent = res.error.message; return; }
+      state.boot = res.data;
+      if (res.data.app.version !== CLIENT_VERSION) showError('App files are out of sync (server ' + res.data.app.version + '). Ask the admin to redeploy.');
+      $('who-email').textContent = res.data.user.email;
+      $('who-role').textContent = res.data.user.role === 'admin' ? 'Clinical admin (demo)' : 'Clinician (demo)';
+      document.querySelector('[data-tab="setup"]').hidden = res.data.user.role !== 'admin';
+      $('boot').hidden = true;
+      if (!res.data.provisioned) {
+        if (res.data.user.role === 'admin') { switchTab('setup'); }
+        else { $('boot').hidden = false; $('boot-text').textContent = 'The synthetic demo workbook is not set up yet. Ask the clinical admin.'; }
+        return;
+      }
+      $('sync-section').hidden = false;
+      renderSync(res.data.sync);
+      switchTab('queue');
+      // Bounded freshness: reconcile on load only when the last sync is stale or failed.
+      if (res.data.sync.stale || res.data.sync.failed) refresh();
+    });
+  }
+
+  function renderSync(sync) {
+    if (!sync) return;
+    $('sync-time').textContent = sync.last_success_at ? fmt(sync.last_success_at) : 'Never';
+    $('sync-label').textContent = sync.last_success_label || '';
+    var warn = sync.failed ? 'Last sync FAILED (' + (sync.last_error_code || 'error') + '). The list may be incomplete.'
+      : sync.stale ? 'Source data is older than ' + sync.freshness_minutes + ' minutes. Refresh before acting.' : '';
+    $('stale-text').textContent = warn;
+    $('stale-banner').hidden = !warn;
+  }
+
+  function refresh() {
+    var btn = $('refresh-btn');
+    setBusy(btn, true);
+    btn.textContent = 'Refreshing…';
+    return call('refreshSource', pendingId('refresh')).then(function (res) {
+      btn.disabled = false; btn.textContent = 'Refresh';
+      donePending('refresh');
+      if (!res.ok) { showError('Sync failed: ' + res.error.message + ' Outstanding cases may be missing from this list.'); }
+      else { showError(''); toast('Synced: ' + res.data.counts.new + ' new, ' + res.data.counts.updated + ' updated, ' + res.data.counts.missing + ' missing from source.'); }
+      return loadTab();
+    });
+  }
+
+  function switchTab(tab) {
+    state.tab = tab;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === tab)); });
+    $('view-queue').hidden = tab !== 'queue';
+    $('view-dashboard').hidden = tab !== 'dashboard';
+    $('view-setup').hidden = tab !== 'setup';
+    loadTab();
+  }
+  function loadTab() {
+    if (state.tab === 'queue') return loadQueue();
+    if (state.tab === 'dashboard') return loadDashboard();
+    return loadSetup();
+  }
+
+  /* ---------------- Queue ---------------- */
+  function loadQueue() {
+    if (!state.boot || !state.boot.provisioned) return Promise.resolve();
+    var filter = {};
+    if ($('f-ward').value) filter.ward = $('f-ward').value;
+    if ($('f-risk').value) filter.risk = $('f-risk').value;
+    return call('getQueue', filter).then(function (res) {
+      if (!res.ok) { showError(res.error.message); return; }
+      state.queue = res.data;
+      renderSync(res.data.sync);
+      fillWards($('f-ward'), res.data.wards);
+      fillWards($('d-ward'), res.data.wards);
+      renderQueue();
+    });
+  }
+  function fillWards(select, wards) {
+    var cur = select.value;
+    while (select.options.length > 1) select.remove(1);
+    wards.forEach(function (w) { select.appendChild(el('option', { value: w, text: w })); });
+    select.value = wards.indexOf(cur) !== -1 ? cur : '';
+  }
+  function renderQueue() {
+    var q = state.queue;
+    var tabs = $('queue-views'); clear(tabs);
+    VIEW_ORDER.forEach(function (v) {
+      tabs.appendChild(el('button', { type: 'button', role: 'tab', 'aria-selected': String(state.view === v),
+        text: VIEW_LABELS[v] + ' (' + q.counts[v] + ')', onclick: function () { state.view = v; renderQueue(); } }));
+    });
+    $('sort-rule').textContent = 'Sort: ' + q.sort_rule + ' Counts are distinct episodes (' + q.total_episodes + ' in this filter). An episode can appear in more than one view so nothing is hidden.';
+    var list = $('queue-list'); clear(list);
+    var items = q.views[state.view] || [];
+    if (!items.length) { list.appendChild(el('div', { className: 'empty', text: 'No synthetic episodes in ' + VIEW_LABELS[state.view] + '.' })); return; }
+    items.forEach(function (it) { list.appendChild(caseCard(it)); });
+  }
+  function opPill(op) {
+    var cls = { overdue: 'pill-overdue', due_today: 'pill-due_today', upcoming: 'pill-upcoming', completed: 'pill-completed' }[op] || 'pill-neutral';
+    return pill(OP_LABELS[op] || op, cls);
+  }
+  function caseCard(it) {
+    var discharged = it.source_status === 'discharged';
+    var chips = el('div', { className: 'chips' }, [pill(it.ward || 'No ward'), pill('Risk: ' + (it.risk_label === 'high' ? 'High' : 'Unknown'), it.risk_label === 'high' ? 'pill-neutral' : 'pill-lav'),
+      pill(discharged ? 'Discharged (source)' : it.source_status === 'active' ? 'Inpatient (source)' : 'Status unknown', 'pill-neutral')]);
+    var reasons = el('div', { className: 'chips' });
+    it.reasons.forEach(function (r) { reasons.appendChild(pill(REASON_LABELS[r] || r, 'pill-lav')); });
+    var last = it.last_follow_up ? (OUTCOME_LABELS[it.last_follow_up.outcome] || it.last_follow_up.outcome) + ' · ' + fmt(it.last_follow_up.performed_at || it.last_follow_up.entered_at) : 'None recorded';
+    var actions = el('div', { className: 'btn-row' }, [
+      el('button', { type: 'button', className: 'btn btn-primary', text: 'Record follow-up', onclick: function () { openRecord(it); } }),
+      discharged ? null : el('button', { type: 'button', className: 'btn btn-secondary', text: it.open_tasks.length ? 'Change / add due' : 'Set due time', onclick: function () { openDue(it); } }),
+      el('button', { type: 'button', className: 'btn btn-secondary', text: 'History', onclick: function () { openHistory(it.episode_id); } })
+    ]);
+    return el('article', { className: 'card case', 'aria-label': 'Synthetic case ' + it.source_case_key }, [
+      el('div', { className: 'case-head' }, [el('span', { className: 'case-key', text: it.source_case_key }), opPill(it.operational)]),
+      chips,
+      kv([
+        ['Next due (clinician-set)', it.next_due_at ? fmt(it.next_due_at) : 'Not set'],
+        ['Last follow-up', last],
+        ['Admitted', fmt(it.admission_at)],
+        ['First assessment', it.first_assessment_at ? fmt(it.first_assessment_at) : 'Missing — manual review'],
+        ['Audit-qualifying from', it.audit.eligible_from_at ? fmt(it.audit.eligible_from_at) + ' (not a due time)' : '—'],
+        ['24 h audit (demo rule)', AUDIT_LABELS[it.audit.state] || it.audit.state],
+        it.expected_discharge_at ? ['Expected discharge', fmt(it.expected_discharge_at)] : null,
+        discharged ? ['Actual discharge', fmt(it.actual_discharge_at)] : null,
+        discharged ? ['Pre-discharge 24 h (demo)', AUDIT_LABELS[it.pre_discharge.state] || it.pre_discharge.state] : null,
+        it.readmission_of_case ? ['Readmission of', it.readmission_of_case + ' (separate episode)'] : null,
+        it.assigned_clinician ? ['Clinician', it.assigned_clinician] : null
+      ]),
+      it.reasons.length ? reasons : null,
+      actions
+    ]);
+  }
+
+  /* ---------------- Record follow-up ---------------- */
+  function openDialog(id) { var d = $(id); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+  function closeDialog(d) { if (d.close) d.close(); else d.removeAttribute('open'); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) { b.addEventListener('click', function () { closeDialog(b.closest('dialog')); }); });
+
+  function openRecord(it) {
+    state.current = it;
+    $('rec-case').textContent = 'Synthetic case ' + it.source_case_key + ' · ' + (it.ward || '') + (it.open_tasks.length ? ' · applies to the earliest open follow-up' : ' · no open follow-up: saved as an unscheduled contact');
+    $('form-record').reset();
+    $('rec-time').value = nowLocalInput();
+    $('rec-time').max = nowLocalInput();
+    $('rec-error').hidden = true;
+    $('rec-next').disabled = it.source_status === 'discharged';
+    donePending('record');
+    openDialog('dlg-record');
+  }
+  $('rec-suggest').addEventListener('click', function () {
+    if (state.queue) $('rec-next').value = state.queue.suggested_next_due_local;
+    $('rec-next-confirm').checked = false;
+    $('rec-next-confirm').focus();
+  });
+  $('form-record').addEventListener('input', function () { donePending('record'); });
+  $('form-record').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var it = state.current;
+    var input = { episodeId: it.episode_id, outcome: $('rec-outcome').value };
+    if ($('rec-time').value) input.performedAt = $('rec-time').value;
+    if ($('rec-reason').value.trim()) input.reason = $('rec-reason').value;
+    if ($('rec-ref').value.trim()) input.recordReference = $('rec-ref').value;
+    if ($('rec-next').value) { input.nextDueAt = $('rec-next').value; input.nextDueReason = $('rec-next-reason').value; input.nextDueConfirmed = $('rec-next-confirm').checked; }
+    if (it.open_tasks.length) {
+      var first = it.open_tasks.slice().sort(function (a, b) { return (a.current_due_at || 'z') < (b.current_due_at || 'z') ? -1 : 1; })[0];
+      input.followupId = first.followup_id; input.expectedVersion = first.version;
+    }
+    var btn = $('rec-submit'); setBusy(btn, true, 'Save follow-up');
+    call('recordFollowUp', input, pendingId('record')).then(function (res) {
+      setBusy(btn, false, 'Save follow-up');
+      if (!res.ok) { $('rec-error').textContent = res.error.message; $('rec-error').hidden = false; return; }
+      donePending('record');
+      closeDialog($('dlg-record'));
+      toast('Saved: ' + (OUTCOME_LABELS[input.outcome] || input.outcome) + (res.data.taskStatus === 'attempted' || res.data.taskStatus === 'deferred' ? ' — still outstanding.' : '.'));
+      loadQueue();
+    });
+  });
+
+  /* ---------------- Due time ---------------- */
+  function openDue(it) {
+    state.current = it;
+    $('due-case').textContent = 'Synthetic case ' + it.source_case_key + '. Due times are entered by clinicians; the audit time is never used as a due time.';
+    $('form-due').reset();
+    var sel = $('due-task'); clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'New follow-up occurrence' }));
+    it.open_tasks.forEach(function (t) {
+      sel.appendChild(el('option', { value: t.followup_id, text: 'Change: due ' + fmt(t.current_due_at) + ' (original ' + fmt(t.original_due_at) + ', ' + t.status + ')' }));
+    });
+    $('due-error').hidden = true;
+    donePending('due');
+    openDialog('dlg-due');
+  }
+  $('due-suggest').addEventListener('click', function () {
+    if (state.queue) $('due-at').value = state.queue.suggested_next_due_local;
+    $('due-confirm').checked = false; $('due-confirm').focus();
+  });
+  $('form-due').addEventListener('input', function () { donePending('due'); });
+  $('form-due').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var it = state.current;
+    var input = { dueAt: $('due-at').value, reason: $('due-reason').value, confirmed: $('due-confirm').checked };
+    var tid = $('due-task').value;
+    if (tid) {
+      input.followupId = tid;
+      it.open_tasks.forEach(function (t) { if (t.followup_id === tid) input.expectedVersion = t.version; });
+    }
+    var btn = $('due-submit'); setBusy(btn, true, 'Save due time');
+    call('setNextDue', it.episode_id, input, pendingId('due')).then(function (res) {
+      setBusy(btn, false, 'Save due time');
+      if (!res.ok) { $('due-error').textContent = res.error.message; $('due-error').hidden = false; return; }
+      donePending('due');
+      closeDialog($('dlg-due'));
+      toast('Due time saved.');
+      loadQueue();
+    });
+  });
+
+  /* ---------------- History + corrections ---------------- */
+  function openHistory(episodeId) {
+    var body = $('his-body'); clear(body);
+    body.appendChild(el('p', { className: 'muted', text: 'Loading…' }));
+    openDialog('dlg-history');
+    call('getEpisode', episodeId).then(function (res) {
+      clear(body);
+      if (!res.ok) { body.appendChild(el('div', { className: 'banner banner-danger', text: res.error.message })); return; }
+      state.history = res.data;
+      renderHistory(res.data);
+    });
+  }
+  function renderHistory(d) {
+    var body = $('his-body'); clear(body);
+    $('his-title').textContent = 'History · ' + d.source_case_key;
+    body.appendChild(el('p', { className: 'small muted', text: 'Events are append-only. Corrections add a new entry linked to the original; nothing is overwritten.' }));
+    body.appendChild(el('h3', { text: 'Follow-ups (' + d.tasks.length + ')' }));
+    if (!d.tasks.length) body.appendChild(el('p', { className: 'muted small', text: 'None.' }));
+    d.tasks.forEach(function (t) {
+      body.appendChild(el('div', { className: 'history-item' }, [kv([
+        ['Status', t.status + (t.closure_reason ? ' — ' + t.closure_reason : '')], ['Current due', fmt(t.current_due_at)], ['Original due', fmt(t.original_due_at)],
+        ['Reason', t.reason || '—'], ['Created by', t.created_by]
+      ])]));
+    });
+    body.appendChild(el('h3', { text: 'Events (' + d.events.length + ')' }));
+    if (!d.events.length) body.appendChild(el('p', { className: 'muted small', text: 'None.' }));
+    d.events.forEach(function (e) {
+      var item = el('div', { className: 'history-item' + (e.superseded_by ? ' superseded' : '') }, [kv([
+        ['Outcome', OUTCOME_LABELS[e.outcome] || e.outcome], ['Actual time', fmt(e.performed_at)], ['Entered', fmt(e.entered_at) + ' by ' + e.entered_by],
+        e.reason ? ['Reason', e.reason] : null, e.record_reference ? ['Reference', e.record_reference] : null,
+        e.supersedes_event_id ? ['Correction of', 'earlier entry — ' + e.correction_reason] : null,
+        e.superseded_by ? ['Superseded', 'by a later correction'] : null
+      ])]);
+      if (!e.superseded_by && e.outcome !== 'voided') {
+        item.appendChild(el('button', { type: 'button', className: 'btn btn-secondary', text: 'Correct this entry', onclick: function () { item.appendChild(correctionForm(e)); this.disabled = true; } }));
+      }
+      body.appendChild(item);
+    });
+    var needsAck = d.reasons.indexOf('source_correction') !== -1 || d.reasons.indexOf('readmission') !== -1;
+    if (needsAck) body.appendChild(ackForm(d));
+  }
+  function correctionForm(e) {
+    var key = 'correct:' + e.event_id;
+    var outcome = el('select', { id: 'c-out-' + e.event_id });
+    Object.keys(OUTCOME_LABELS).forEach(function (k) { if (k !== 'voided') outcome.appendChild(el('option', { value: k, text: OUTCOME_LABELS[k] })); });
+    outcome.value = e.outcome;
+    var time = el('input', { type: 'datetime-local', id: 'c-time-' + e.event_id, value: localInput(e.performed_at) });
+    var reason = el('input', { type: 'text', id: 'c-reason-' + e.event_id, maxlength: '300', value: e.reason || '' });
+    var why = el('input', { type: 'text', id: 'c-why-' + e.event_id, maxlength: '300', required: true });
+    var voidBox = el('input', { type: 'checkbox', id: 'c-void-' + e.event_id });
+    var err = el('div', { className: 'banner banner-danger', role: 'alert', hidden: true });
+    var submit = el('button', { type: 'submit', className: 'btn btn-primary', text: 'Save correction' });
+    var form = el('form', { className: 'stack', novalidate: true }, [
+      el('div', { className: 'field' }, [el('label', { for: outcome.id, text: 'Corrected outcome' }), outcome]),
+      el('div', { className: 'field' }, [el('label', { for: time.id, text: 'Corrected actual time' }), time]),
+      el('div', { className: 'field' }, [el('label', { for: reason.id, text: 'Outcome reason' }), reason]),
+      el('div', { className: 'field' }, [el('label', { for: why.id, text: 'Why is this being corrected? (required)' }), why]),
+      el('label', { className: 'check' }, [voidBox, el('span', { text: 'Entered in error — void this entry instead' })]),
+      err, submit
+    ]);
+    form.addEventListener('input', function () { donePending(key); });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var input = { correctionReason: why.value };
+      if (voidBox.checked) input.void = true;
+      else { input.outcome = outcome.value; if (time.value) input.performedAt = time.value; if (reason.value.trim()) input.reason = reason.value; }
+      setBusy(submit, true, 'Save correction');
+      call('correctFollowUp', e.event_id, input, pendingId(key)).then(function (res) {
+        setBusy(submit, false, 'Save correction');
+        if (!res.ok) { err.textContent = res.error.message; err.hidden = false; return; }
+        donePending(key);
+        toast('Correction saved (original kept).');
+        openHistory(state.history.episode_id);
+        loadQueue();
+      });
+    });
+    return form;
+  }
+  function ackForm(d) {
+    var key = 'ack:' + d.episode_id;
+    var note = el('input', { type: 'text', id: 'ack-note', maxlength: '300' });
+    var err = el('div', { className: 'banner banner-danger', role: 'alert', hidden: true });
+    var btn = el('button', { type: 'submit', className: 'btn btn-secondary', text: 'Mark source change reviewed' });
+    var form = el('form', { className: 'card stack', novalidate: true }, [
+      el('h3', { text: 'Source change review' }),
+      el('div', { className: 'field' }, [el('label', { for: 'ack-note', text: 'Review note (required)' }), note]), err, btn
+    ]);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      setBusy(btn, true, 'Mark source change reviewed');
+      call('acknowledgeReview', d.episode_id, { reason: note.value, expectedVersion: d.version }, pendingId(key)).then(function (res) {
+        setBusy(btn, false, 'Mark source change reviewed');
+        if (!res.ok) { err.textContent = res.error.message; err.hidden = false; return; }
+        donePending(key); toast('Review recorded.'); openHistory(d.episode_id); loadQueue();
+      });
+    });
+    return form;
+  }
+
+  /* ---------------- Dashboard ---------------- */
+  function loadDashboard() {
+    if (!state.boot || !state.boot.provisioned) return Promise.resolve();
+    var filter = $('d-ward').value ? { ward: $('d-ward').value } : {};
+    return call('getDashboard', filter).then(function (res) {
+      if (!res.ok) { showError(res.error.message); return; }
+      state.dash = res.data; renderSync(res.data.sync); renderDashboard(res.data);
+    });
+  }
+  function kpi(value, label) { return el('div', { className: 'kpi' }, [el('div', { className: 'kpi-value', text: String(value) }), el('div', { className: 'kpi-label', text: label })]); }
+  function pct(r) { return r === null ? 'n/a' : r + '%'; }
+  function renderDashboard(k) {
+    var b = $('dash-body'); clear(b);
+    var e = k.episodes;
+    b.appendChild(el('p', { className: 'small muted', text: 'Synthetic KPIs as of ' + fmt(k.as_of) + ' · ' + e.denominator + ' ' + e.denominator_label + (k.ward ? ' · ' + k.ward : ' · all wards') + '. Not for clinical use.' }));
+    b.appendChild(el('div', { className: 'kpis' }, [
+      kpi(e.active, 'active episodes (of ' + e.denominator + ')'), kpi(e.overdue, 'episodes overdue'), kpi(e.due_today, 'episodes due today'),
+      kpi(e.upcoming, 'episodes upcoming'), kpi(k.performed_today.count, k.performed_today.label), kpi(e.missing_data, 'episodes with missing data'),
+      kpi(e.discharge_review, 'episodes for discharge review'), kpi(e.completed, 'episodes completed')
+    ]));
+    var dc = k.due_cohort;
+    b.appendChild(el('section', { className: 'card stack' }, [
+      el('h2', { text: 'Due-cohort completion' }),
+      el('p', { className: 'kpi-value', text: pct(dc.completion_rate) }),
+      el('p', { className: 'small', text: (dc.performed_on_time + dc.performed_late) + ' ' + dc.numerator_label + ' / ' + dc.eligible + ' ' + dc.denominator_label + '.' }),
+      kv([['On time', String(dc.performed_on_time) + ' (' + pct(dc.on_time_rate) + ')'], ['Late', String(dc.performed_late)], ['Outstanding (open, attempted, deferred)', String(dc.outstanding)], ['Closed — excluded', String(dc.closed_excluded)]])
+    ]));
+    [k.audit_24h, k.pre_discharge].forEach(function (m) {
+      b.appendChild(el('section', { className: 'card stack' }, [
+        el('h2', { text: m.label }),
+        el('p', { className: 'kpi-value', text: pct(m.rate) }),
+        el('p', { className: 'small', text: m.met + ' met / ' + m.denominator + ' ' + m.denominator_label + '.' }),
+        kv([['Met', String(m.met)], ['Not met', String(m.not_met)], ['Pending', String(m.pending)], ['Unknown (not a pass)', String(m.unknown)]])
+      ]));
+    });
+    var max = 1;
+    k.by_ward.forEach(function (w) { max = Math.max(max, w.episodes); });
+    var bars = el('div', { className: 'bars', role: 'img', 'aria-label': 'Episodes by ward: overdue, due today and completed' });
+    k.by_ward.forEach(function (w) {
+      var track = el('div', { className: 'bar-track' });
+      [['seg-overdue', w.overdue], ['seg-due', w.due_today], ['seg-done', w.completed]].forEach(function (s) {
+        var seg = el('span', { className: 'bar-seg ' + s[0] }); seg.style.width = (s[1] / max * 100) + '%'; track.appendChild(seg);
+      });
+      bars.appendChild(el('div', { className: 'bar-row' }, [el('span', { text: w.ward }), track, el('span', { text: String(w.episodes) })]));
+      bars.appendChild(el('p', { className: 'small muted', text: w.ward + ': ' + w.overdue + ' overdue, ' + w.due_today + ' due today, ' + w.completed + ' completed of ' + w.episodes + ' episodes' }));
+    });
+    b.appendChild(el('section', { className: 'card stack' }, [el('h2', { text: 'By ward (episodes)' }),
+      el('div', { className: 'legend' }, [legend('seg-overdue', 'Overdue'), legend('seg-due', 'Due today'), legend('seg-done', 'Completed')]), bars]));
+    var tmax = 1;
+    k.trend.forEach(function (t) { tmax = Math.max(tmax, t.performed_events); });
+    var trend = el('div', { className: 'trend', role: 'img', 'aria-label': 'Performed follow-up events per day, last 7 days' });
+    k.trend.forEach(function (t) {
+      var bar = el('div', { className: 'trend-bar' }); bar.style.height = (t.performed_events / tmax * 90) + '%';
+      trend.appendChild(el('div', { className: 'trend-col' }, [el('span', { text: String(t.performed_events) }), bar, el('span', { text: t.date.slice(8) })]));
+    });
+    b.appendChild(el('section', { className: 'card stack' }, [el('h2', { text: 'Performed follow-up events, last 7 days' }), trend]));
+  }
+  function legend(cls, text) { var i = el('i', { className: cls }); return el('span', {}, [i, text]); }
+
+  /* ---------------- Setup (admin) ---------------- */
+  function loadSetup() {
+    return call('getAdminSetup').then(function (res) {
+      if (!res.ok) { showError(res.error.message); return; }
+      state.setup = res.data; renderSetup(res.data);
+    });
+  }
+  function section(title, children) { return el('section', { className: 'card stack' }, [el('h2', { text: title })].concat(children)); }
+  function actionButton(label, key, run, cls) {
+    var btn = el('button', { type: 'button', className: 'btn ' + (cls || 'btn-secondary'), text: label });
+    var out = el('div', { className: 'small', role: 'status' });
+    btn.addEventListener('click', function () {
+      setBusy(btn, true, label);
+      run(pendingId(key)).then(function (res) {
+        setBusy(btn, false, label);
+        out.textContent = res.ok ? 'Done.' : res.error.message;
+        out.className = 'banner ' + (res.ok ? 'banner-info' : 'banner-danger');
+        if (res.ok) { donePending(key); afterSetupChange(res); }
+      });
+    });
+    return el('div', { className: 'stack' }, [btn, out]);
+  }
+  function afterSetupChange() {
+    call('getBootstrap').then(function (r) {
+      if (r.ok) { state.boot = r.data; if (r.data.provisioned) { $('sync-section').hidden = false; renderSync(r.data.sync); } }
+      loadSetup();
+    });
+  }
+  function renderSetup(s) {
+    var b = $('setup-body'); clear(b);
+    b.appendChild(el('div', { className: 'banner banner-warning' }, [el('strong', { text: 'Live source: BLOCKED (Sprint 8 gate closed).' }),
+      el('span', { text: 'This demo reads only the bundled synthetic fixture. Never enter real patient data anywhere in this app or its workbook.' })]));
+    var seed = el('input', { type: 'checkbox', id: 'seed-demo', checked: true });
+    b.appendChild(section(s.provisioned ? 'Demo workbook' : 'Set up the synthetic demo workbook', [
+      el('p', { className: 'small', text: s.provisioned ? 'Workbook exists. Running setup again only adds missing tabs or columns; it never deletes or overwrites.' :
+        'Creates ONE private demo workbook in your Drive. Share it (Editor) only with allowlisted clinicians; the sheet ACL is the real data boundary.' }),
+      el('label', { className: 'check' }, [seed, el('span', { text: 'Also sync snapshot A and load synthetic clinician entries (demo only, once)' })]),
+      actionButton(s.provisioned ? 'Repair / re-run setup' : 'Create demo workbook', 'provision', function (id) { return call('provisionWorkbook', { seedDemo: seed.checked }, id); }, 'btn-primary')
+    ]));
+    if (!s.provisioned) return;
+    var snap = el('select', { id: 'snap' });
+    s.snapshots.forEach(function (x) { snap.appendChild(el('option', { value: String(x.index), text: x.label })); });
+    snap.value = String(s.demo_snapshot);
+    var preview = el('div', { className: 'small' });
+    b.appendChild(section('Synthetic source snapshot', [
+      el('div', { className: 'field' }, [el('label', { for: 'snap', text: 'Snapshot the fixture adapter returns' }), snap]),
+      actionButton('Apply snapshot and sync', 'snapshot', function (id) { return call('setDemoSnapshot', Number(snap.value), id); }, 'btn-primary'),
+      el('button', { type: 'button', className: 'btn btn-secondary', text: 'Preview sync (no changes written)', onclick: function () {
+        call('previewSync').then(function (r) {
+          clear(preview);
+          if (!r.ok) { preview.textContent = r.error.message; return; }
+          var c = r.data.counts;
+          preview.appendChild(el('p', { text: 'Rows ' + c.rows + ' · new ' + c.new + ' · updated ' + c.updated + ' · unchanged ' + c.unchanged + ' · conflicts ' + c.conflicts + ' · missing ' + c.missing + ' · readmissions ' + c.readmissions + ' · rejected ' + c.rejected }));
+          r.data.changes.forEach(function (ch) { preview.appendChild(el('p', { className: 'muted', text: ch.source_case_key + ': ' + ch.types.join(', ') })); });
+        });
+      } }), preview
+    ]));
+    var rule = el('input', { type: 'checkbox', id: 'rule24', checked: s.rules.rule_24h_enabled });
+    var fresh = el('input', { type: 'number', id: 'fresh', min: '5', max: '1440', step: '1', value: String(s.rules.freshness_limit_minutes), inputmode: 'numeric' });
+    b.appendChild(section('Rules (demo, not clinically approved)', [
+      el('label', { className: 'check' }, [rule, el('span', { text: 'Show the 24 h audit measure (earliest qualifying time = first assessment + 24 h; never a due deadline)' })]),
+      el('div', { className: 'field' }, [el('label', { for: 'fresh', text: 'Stale-sync warning after (minutes)' }), fresh]),
+      el('p', { className: 'small muted', text: 'Pre-discharge window policy: ' + s.rules.pre_discharge_window_policy + ' (demo assumption). Rule version ' + s.rules.rule_version + '.' }),
+      actionButton('Save rules', 'rules', function (id) { return call('saveRuleSettings', { rule24hEnabled: rule.checked, freshnessMinutes: Number(fresh.value) }, id); })
+    ]));
+    var ta = el('textarea', { id: 'mapping-json', spellcheck: 'false', rows: '14' });
+    ta.value = s.mapping ? JSON.stringify(s.mapping.mapping, null, 2) : '';
+    var val = s.mapping ? s.mapping.validation : { ok: false, errors: ['No mapping'], warnings: [] };
+    var mapStatus = el('div', { className: 'banner ' + (val.ok ? 'banner-info' : 'banner-danger') }, [el('span', { text: (s.mapping ? s.mapping.version + ': ' : '') + (val.ok ? 'valid' : 'invalid') })]);
+    val.errors.concat(val.warnings).forEach(function (m) { mapStatus.appendChild(el('span', { className: 'small', text: m })); });
+    b.appendChild(section('Source header mapping (versioned)', [
+      el('p', { className: 'small muted', text: 'Synthetic source headers: ' + s.source_headers.join(', ') }), mapStatus,
+      el('div', { className: 'field' }, [el('label', { for: 'mapping-json', text: 'Mapping JSON' }), ta]),
+      actionButton('Validate and save as new version', 'mapping', function (id) {
+        var parsed;
+        try { parsed = JSON.parse(ta.value); } catch (e) { return Promise.resolve({ ok: false, error: { message: 'Mapping is not valid JSON.' } }); }
+        return call('saveMapping', parsed, id);
+      })
+    ]));
+    var adapter = el('input', { type: 'text', id: 'live-adapter', value: 'live_google_sheet' });
+    var appr = el('input', { type: 'text', id: 'live-approval', placeholder: 'Institution approval reference' });
+    var srcId = el('input', { type: 'text', id: 'live-source', placeholder: 'Approved source ID' });
+    var list = el('ul', { className: 'small' });
+    s.live_gate.checklist.forEach(function (c) { list.appendChild(el('li', { text: c })); });
+    b.appendChild(section('Live source gate — BLOCKED', [
+      el('p', { className: 'small', text: 'Every item below must be completed and signed off outside this demo before a separate, reviewed Sprint 8 release. Requests here are refused or blocked and never stored.' }),
+      list,
+      el('div', { className: 'field' }, [el('label', { for: 'live-adapter', text: 'Adapter' }), adapter]),
+      el('div', { className: 'field' }, [el('label', { for: 'live-approval', text: 'Approval reference' }), appr]),
+      el('div', { className: 'field' }, [el('label', { for: 'live-source', text: 'Source ID' }), srcId]),
+      actionButton('Request live source (will be refused/blocked)', 'live', function (id) {
+        var cfg = { adapter: adapter.value };
+        if (appr.value || srcId.value) cfg.approval = { institution_approval_ref: appr.value, approved_source_id: srcId.value };
+        return call('saveSourceConfig', cfg, id);
+      }, 'btn-danger')
+    ]));
+    var roles = el('ul', { className: 'small' });
+    s.roles.forEach(function (r) { roles.appendChild(el('li', { text: r.email + ' — ' + r.role })); });
+    b.appendChild(section('Access (CLINICAL_ROLES Script Property)', [el('p', { className: 'small muted', text: 'Edit in Apps Script Project Settings. Unknown accounts are denied.' }), roles]));
+    var logs = el('div', { className: 'history' });
+    s.sync_log.forEach(function (l) {
+      logs.appendChild(el('div', { className: 'history-item', text: fmt(l.finished_at) + ' · ' + l.status + (l.error_code ? ' (' + l.error_code + ')' : '') + ' · ' + (l.snapshot_label || '') +
+        ' · new ' + l.count_new + ', updated ' + l.count_updated + ', missing ' + l.count_missing + ', conflicts ' + l.count_conflicts + ', rejected ' + l.count_rejected + ' · ' + l.actor }));
+    });
+    b.appendChild(section('Sync log (last 10)', [logs]));
+    var audit = el('div', { className: 'history' });
+    s.audit.forEach(function (a) { audit.appendChild(el('div', { className: 'history-item', text: fmt(a.event_at) + ' · ' + a.action + ' · ' + a.actor + (a.reason ? ' · ' + a.reason : '') })); });
+    b.appendChild(section('Audit log (latest 30)', [audit]));
+  }
+
+  /* ---------------- Wiring ---------------- */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); }); });
+  $('refresh-btn').addEventListener('click', refresh);
+  $('f-ward').addEventListener('change', loadQueue);
+  $('f-risk').addEventListener('change', loadQueue);
+  $('d-ward').addEventListener('change', loadDashboard);
+  boot();
+})();
+</script>

@@ -1,7 +1,7 @@
 # Requirements traceability: LifePlanner OS
 Baseline: Master Handover v1.4 (`docs/source/LifePlanner_OS_2027_Development_Handover_v1.4.md`) and package v1.0.
 Status values follow the Playbook: **planned · coded · tested locally · verified deployed · deferred · blocked**.
-Updated: 29 Nov 2026 (Sprint 2).
+Updated: 29 Nov 2026 (release candidate 1.0.0-rc1).
 
 | ID | Source | Requirement (short) | Sprint | Status | Evidence / artifact |
 |---|---|---|---|---|---|
@@ -26,9 +26,10 @@ Updated: 29 Nov 2026 (Sprint 2).
 | FR-01c | B | KPI cards due today / completed today / overdue / next 7 days from real data | 1 | tested locally | `Tasks.gs` `summarizeTasks_`; `tests/tasks-summary.test.js` |
 | FR-01d | B | Default categories (10) seeded once | 1 | tested locally | `DEFAULT_CATEGORIES`, seed tests |
 | FR-01e | B, C | CRUD, Save & add another, edit, duplicate, complete (actual minutes)/undo, reschedule/carry forward, cancel, archive/restore, activity log, Day/Week/Month/Year lists, overdue, backlog | 2 | tested locally + browser · **real account NOT RUN** | `Tasks.gs`; `tests/tasks.test.js`; `docs/qa/sprint2/` |
-| FR-02 | B | Recurrence, goals, reviews, top 3, carry forward | 3 | planned | — |
-| FR-03 | P, Q | Attachments (30 across batches), document-only entry, receipts, claims | 4–5 | planned (Documents folder already provisioned) | — |
-| FR-04 | R3 | Tag library: normalization, immutable IDs, aliases, rename, archive, Any/All | 4 | normalization coded + tested; library planned | `normalizeTagName_` tests |
-| FR-05 | B, P, R3 | Dashboard filters, charts, cohort, export | 5 | planned (Sprint 1 shows real workspace facts only) | — |
-| CL-01 | S | NutriFollow separate project, synthetic only | 7 | planned; live connection **blocked** | `clinical-demo/README.md`; static test "clinical boundary" |
+| FR-02 | B | Recurrence (stable slots, clamp/skip, edit scopes, skip), goals (separate progress), reviews, top 3, carry forward | 3 | tested locally + browser · **real account NOT RUN** | `Recurrence.gs`, `Goals.gs`, `Reviews.gs`; `tests/recurrence-goals.test.js` |
+| FR-03 | P, Q | Attachments (30+ across batches), links, document-only entry, receipts per currency, claims (manual) | 4–5 | tested locally + browser · **iPhone/real Drive NOT RUN** | `Documents.gs`; `tests/documents.test.js` |
+| FR-04 | R3 | Tag library: normalization, immutable IDs, aliases, rename, archive, similar check, Any/All; merge hidden (not implemented) | 4 | tested locally + browser | `Tags.gs`; tag tests (500+ labels) |
+| FR-05 | B, P, R3 | Dashboard filters, single cohort, cards, charts + table views, drill-down, documents explorer, CSV export | 5 | tested locally + browser | `Dashboard.gs`; `tests/dashboard.test.js` |
+| CL-01 | S | NutriFollow separate project, synthetic only | 7 | tested locally (63) · browser NOT RUN · live **BLOCKED** | `clinical-demo/`; `npm run test:clinical` |
 | OPT-01 | G, I, K | Optional AI, reminders, Calendar, monetization | after core | deferred | `docs/DECISIONS.md` |
+| NFR-03f | L, P | Backup (private copy), additive schema v2 migration, link re-validation | 6 | tested locally | `Backup.gs`; `tests/backup.test.js`; migration test |

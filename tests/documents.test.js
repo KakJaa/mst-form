@@ -200,3 +200,13 @@ test('TWO-ACCOUNT ISOLATION: B cannot open, link, edit or attach to A documents/
   assert.equal(wire(app.listAttachments('task', trip.id)).error.code, 'NOT_FOUND');
   assert.equal(up(app, 'b.pdf', PDF, { linkType: 'task', linkId: trip.id }).error.code, 'NOT_FOUND');
 });
+
+test('hand-edited javascript: link in the Sheet is refused on open', () => {
+  const { app, world } = ready();
+  const d = wire(app.addLinkDocument(wire({ url: 'https://example.com/ok' }), rid())).data.document;
+  const ss = app.SpreadsheetApp.openById(world.userProps['alice@example.com'].LP_SPREADSHEET_ID);
+  const t = app.openTable_(ss, 'Documents');
+  const row = app.readAll_(t).find((x) => x.document_id === d.id);
+  app.updateRecordCells_(t, row._row, { external_url: 'javascript:alert(document.cookie)' });
+  assert.equal(wire(app.getDocumentOpenUrl(d.id)).error.code, 'VALIDATION');
+});

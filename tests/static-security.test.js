@@ -36,7 +36,7 @@ const PUBLIC_ENDPOINTS = ['doGet', 'getBootstrap', 'provisionWorkspace', 'saveSe
   'previewRepeat', 'listGoals', 'saveGoal', 'archiveGoal', 'restoreGoal', 'getReview', 'saveReview', 'setTop3', 'carryForward',
   'listTags', 'createTag', 'updateTag', 'archiveTag', 'reactivateTag',
   'uploadDocument', 'addLinkDocument', 'updateDocument', 'linkDocument', 'unlinkDocument', 'archiveDocument', 'restoreDocument',
-  'getDocumentOpenUrl', 'listAttachments', 'getDashboard', 'listDocuments', 'exportFilteredCsv'];
+  'getDocumentOpenUrl', 'listAttachments', 'getDashboard', 'listDocuments', 'exportFilteredCsv', 'createBackup', 'listBackups'];
 
 test('only the documented endpoints are publicly callable (no trailing underscore)', () => {
   const publicFns = [];

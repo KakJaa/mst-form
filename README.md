@@ -2,119 +2,108 @@
 
 *Make time for what matters.*
 
-LifePlanner OS is a mobile-first personal planner built as a **Google Apps Script web app**. Each person who signs in gets their **own private Google Sheet and private Google Drive folder** in their own Google account. The planner and dashboard read and write those files; nobody else's data is visible to them.
+LifePlanner OS is a mobile-first personal planner that runs as a **Google Apps Script web app**. Everyone who signs in gets their **own private Google Sheet and private Google Drive folder** in their own Google account, and nobody can see anyone else's data.
 
-**NutriFollow** (the clinical follow-up companion) is a **separate project** in `clinical-demo/`. It is scheduled for Sprint 7, uses synthetic data only, and stays blocked from live patient data until the institution authorizes it.
+**Version 1.0.0-rc1 (release candidate): Sprints 0–6 are built and tested locally.** The live-account checks at the end of this file are still needed before release.
+**NutriFollow** (the clinical follow-up companion) is a **separate project** in [`clinical-demo/`](clinical-demo/README.md). It uses synthetic data only, and connecting it to live patient data is **blocked** until your institution formally approves it.
 
-> **Status: Sprint 0 + Sprint 1 (foundation).** Sign-in, the invite allowlist, private workspace setup, the profile and settings, and the responsive planner shell all work. Saving activities comes in Sprint 2. See [`docs/IMPLEMENTATION_HANDOVER.md`](docs/IMPLEMENTATION_HANDOVER.md).
-> **Nothing has been deployed yet.** Deployment needs your Google account and your approval.
+## What you can do
 
----
+| Area | Features |
+|---|---|
+| **My Planner** | <ul><li>Quick add with native date and time pickers, venue (suggested from your own history), any web link, category, priority, notes, estimate, tags and goal link.</li><li>Daily, weekly, monthly or annual planning horizon, kept separate from repeats.</li><li>All-day, multi-day ("until") and unscheduled items.</li><li>Save, and Save & add another.</li><li>Today / Week / Month / Year lists with ◀ ▶ navigation, an Overdue section with "Move all to today", a "No date yet" backlog, and today's Top 3.</li></ul> |
+| **Repeats** | <ul><li>Daily, weekly (chosen weekdays), monthly (a day number or e.g. "2nd Tuesday" / "last Friday") and yearly, every N days/weeks/months/years.</li><li>End on a date or after N times.</li><li>A 31st or 29 February that doesn't exist uses the last valid day, or is skipped if you choose.</li><li>Preview of the next dates.</li><li>Each occurrence is checked off separately; you can skip one, or edit "only this one" or "this and following". Your history is kept.</li></ul> |
+| **Activity details** | Complete (with actual minutes and a note), undo, in progress, move to a new date (the same item, not a copy), edit, duplicate, cancel, archive or restore. Every change is recorded in the ActivityLog. |
+| **Files & links** | <ul><li>Attach PDF, JPG, PNG, HEIC, DOCX or XLSX files (10 MB each, 10 per batch, 100 per activity), from Files, Photos or the camera.</li><li>Add any web link.</li><li>Attach an existing document to another activity without making a copy.</li><li>Uploads go one at a time, with retry for any that fail.</li><li>Files stay private in your Drive under "LifePlanner OS (private)/Documents/YYYY-MM".</li></ul> |
+| **Receipts & claims** | Amount, currency, vendor, category and claim status. Totals are kept per currency and never added across currencies. A blank amount means unknown, not zero. Claim status is only what you record. |
+| **Tags** | <ul><li>One reusable personal tag library. Meeting, meeting and #MEETING are the same tag.</li><li>Similar names (e.g. Meetings) ask before creating a new tag.</li><li>Renaming keeps the old name as an alias; archiving keeps history.</li></ul> |
+| **Goals & reviews** | <ul><li>Annual goals track progress either by linked tasks done or by numbers you record, and never count as tasks.</li><li>Weekly, monthly and year-end reviews with automatic stats.</li></ul> |
+| **My Dashboard** | <ul><li>Filters: date presets, search, category, status, type, horizon, priority, venue, tags (Any/All, including tags inherited from attached documents), attachments, and undated items.</li><li>Cards: actionable, completed, pending, overdue, next 7 days, completion rate with its denominator, recorded hours, goals.</li><li>Charts: planned vs completed by month, status, time by category, weekly completions, activity calendar, goal progress. Each chart has a table view, and tapping it applies a filter.</li><li>Matching-activities table, Documents & receipts explorer, and CSV export (saved privately to your Drive).</li></ul> |
+| **Settings** | Display name, light/dark/device theme, four accent colours, planning year, tag library manager, **Back up now** (with a list of recent backups), and help with switching accounts. |
 
 ## Repository layout
 
 ```text
-CLAUDE.md                 Project rules for Claude Code (from package v1.0)
-README.md                 This file
-package.json              Local test commands (no runtime npm dependencies)
-personal/                 The Apps Script project — copy these files to script.google.com
-  appsscript.json         Manifest: runs as the signed-in user, signed-in access only, Asia/Kuala_Lumpur
-  Code.gs                 doGet + the ONLY browser-callable endpoints
-  Config.gs               Non-secret constants (no storage IDs)
-  Auth.gs                 Google identity + invite allowlist (fails closed)
-  Workspace.gs            Per-user private workbook/folder provisioning (idempotent, checkpointed, locked)
-  Schema.gs               Workbook schema v1 + additive migration (never clears data)
-  Repository.gs           Header-mapped reads/writes; formula-injection-safe text
-  Operations.gs           Idempotency journal (safe retries, no double writes)
-  Profile.gs              Bootstrap payload, profile & settings (optimistic concurrency)
-  Tasks.gs                Planner summary (Sprint 1 is read-only; CRUD arrives in Sprint 2)
-  Validation.gs           Pure validation/normalization helpers
-  Index.html Styles.html Icons.html Client.html Onboarding.html Planner.html Dashboard.html Settings.html Login.html
-clinical-demo/            Separate NutriFollow project (Sprint 7, synthetic only) — no code yet
-tests/                    Local Node test suite + in-memory fakes of Google services
-tools/                    Local UI preview + browser QA (SYNTHETIC demo mock; never deployed)
-docs/                     Traceability, decisions, progress log, handover, QA evidence
-docs/source/              Read-only copy of the v1.4 master + package v1.0 specifications
+personal/            Apps Script source (one .gs file per area; HTML partials)
+deploy/apps-script/  The SAME app combined into 4 files for copy-paste deployment (generated: npm run bundle)
+clinical-demo/       NutriFollow — separate Apps Script project, synthetic data only
+tests/               Node test suites + in-memory fakes of Google services (local only)
+tools/               bundle.js, build-preview.js (local demo), screenshots.js (browser QA)
+docs/                Handover, decisions, progress log, traceability, QA screenshots; docs/source = read-only specs
 ```
+`Index HTML.txt` is an older file that predates this project. It is left unchanged.
 
-`Index HTML.txt` at the repo root is an older file from this repository. It is kept unchanged and is **not** part of LifePlanner.
-
----
-
-## Run the tests (laptop)
-
-You need Node.js 18 or newer. The suite has no other dependencies.
+## Run the tests (laptop, Node 18+)
 
 ```bash
-npm test              # 77 unit/contract/security tests against in-memory Google fakes
-npm run screenshots   # builds the local preview and runs 36 browser checks (needs Playwright + Chromium)
+npm test               # personal planner: unit, contract, security and contrast tests
+npm run test:clinical  # NutriFollow synthetic demo tests
+npm run screenshots    # builds the local DEMO preview and runs browser checks (Playwright + Chromium)
 ```
+The browser checks run the **real server code** against simulated Google services, with fictional data and a "DEMO PREVIEW" banner. They don't replace the real-account checks below.
 
-The browser checks run against `dist/preview/index.html`. That page uses a **synthetic demo mock** (it shows a purple "DEMO PREVIEW" banner) and never contacts Google. Passing the tests is **not** evidence that the app works with real Google accounts. That evidence comes from the manual checks below.
+## Deploy or update (copy-paste, about 10 minutes, laptop)
 
----
+**First time:**
+1. Sign in to Chrome with your **MOH** account only. A separate Chrome profile helps. Go to <https://script.google.com> → **New project** → name it `LifePlanner OS`.
+2. Open ⚙ **Project Settings**:
+   - Tick **Show "appsscript.json"**.
+   - Set the time zone to Kuala Lumpur (or Kuching; the manifest sets it anyway).
+   - Under **Script Properties**, add `ACCESS_MODE` = `invite_only` and `ALLOWED_DOMAINS` = `gov.my`.
+   - Optionally add `ALLOWED_EMAILS` for individual exceptions.
+3. Copy the 4 files from [`deploy/apps-script/`](deploy/apps-script/):
+   - `appsscript.json` and `Code.gs`: replace the existing contents.
+   - `Index` and `Login`: create each with **+ → HTML**, delete the sample text, then paste.
+   - Click **Save**.
+4. **Deploy → Test deployments → Web app**, open the link, click **Allow**, enter your name, then press **Create my private workspace**.
+5. When you're happy, publish the release: **Deploy → New deployment → Web app**, with **Execute as: User accessing the web app** and **Who has access: Anyone with a Google account**. Never choose "Anyone" (anonymous) or "Execute as: Me".
 
-## Deploy (beginner steps). Do this only when you are ready, and from the right account
+**To update later:** paste the new `Code.gs` and `Index.html` (and `appsscript.json` if it changed) and click **Save**, then reload the app. Your Sheet upgrades itself automatically: new columns are added, and nothing is removed or cleared. If the app shows "Update incomplete", the two files come from different versions; paste both again.
 
-**Choose the Google account first.** The project documents are stored in an institutional (MOH) Google Workspace account. The personal planner is intended for a personal Google account. Institutional Workspace policies can block web apps or external sign-in. Deploy with the account you want to own the app.
+**Access:** any signed-in Google account whose email ends in `gov.my` (moh.gov.my, hkl.gov.my, …) can open the link and gets its **own blank workspace**. Sharing the link never shares data.
 
-### Option A: copy and paste (no tools needed)
-1. Go to <https://script.google.com>, choose **New project**, and rename it `LifePlanner OS`.
-2. Open **Project Settings** (gear icon):
-   - Tick **Show "appsscript.json" manifest file in editor**.
-   - Set **Time zone** to `(GMT+08:00) Kuala Lumpur`.
-   - Under **Script Properties**, add:
-     - `ACCESS_MODE` = `invite_only`
-     - `ALLOWED_DOMAINS` = `gov.my` (lets in **any** `…gov.my` Google account: moh.gov.my, hkl.gov.my and so on; everyone else is refused)
-     - `ALLOWED_EMAILS` = (optional) extra individual emails outside gov.my, separated by commas
-3. In the editor, create every file in `personal/` with the **same name**: `.gs` files as **Script** and `.html` files as **HTML**, without the extension (for example `Styles`). Paste in each file's full contents. Replace the default `Code.gs` and `appsscript.json` contents.
-4. Choose **Deploy → Test deployments → Web app**, open the `/dev` URL and approve the Google permission screen. Google will list three permissions:
-   - see your email address
-   - Google Sheets
-   - Drive files that this app creates (`drive.file`: the app cannot see your other Drive files)
-5. Complete the welcome screen. In Google Drive, check that a folder called **"LifePlanner OS (private)"** appeared and contains the workbook and a `Documents` folder. Both should show **"Restricted / only you"**.
-6. When the checks below pass, publish a release: **Deploy → New deployment → Web app**, set **Execute as: User accessing the web app** and **Who has access: Anyone with a Google account**. **Never choose "Anyone" (anonymous) or "Execute as: Me".**
+**Permissions the app asks for:**
+- your email address (to know who you are);
+- Google Sheets (to use its own workbook);
+- `drive.file`, which means only files this app created.
 
-### Option B: clasp (command line)
-```bash
-npm install -g @google/clasp
-clasp login                                   # sign in with the intended account
-cd personal
-clasp create --type webapp --title "LifePlanner OS" --rootDir .   # creates .clasp.json (git-ignored)
-clasp push                                    # ONLY after confirming .clasp.json points at the new project
-```
-Then follow steps 2 and 4–6 above. Never run `clasp push` against a script ID you have not checked yourself.
+The app **cannot** see your other Drive files, including any patient sheets. Never type patient names, IC/MRN numbers or clinical details into the personal planner.
 
-### Sharing with colleagues
-- Anyone signed in with a `…gov.my` Google account (or listed in `ALLOWED_EMAILS`) can open the `/exec` link. **Sharing the link does not share any data.** Each colleague gets their own blank workspace in their own Drive.
-- Colleagues must sign in with a **Google account** that uses their gov.my email. Their hospital may use Google Workspace, or they can create a free Google account with their existing gov.my email. To revoke access, remove the email from `ALLOWED_EMAILS` (or narrow `ALLOWED_DOMAINS`). Revoking stops app access but does not delete that person's own files.
-- If Google shows "This app isn't verified", or the organization blocks the app, see Troubleshooting.
+## Backup & restore
+- **Back up:** Settings → **Back up now** saves a dated copy of your workbook in "LifePlanner OS (private)/Backups". Attachments already live in "Documents".
+- **Restore (manual, so nothing is overwritten by accident):**
+  1. Open the backup copy in Drive.
+  2. Check it's the one you want.
+  3. In the live workbook, copy back only the rows you need. To restore a whole tab, replace its contents with the backup tab's contents.
+  4. Never delete the live workbook; LifePlanner only uses the workbook it created.
+  5. If you need a full restore, ask your developer for an "adopt existing workbook" step.
 
----
-
-## Manual checks that need your real accounts (Sprint 1 gate)
-Record each result in `docs/IMPLEMENTATION_HANDOVER.md` (Evidence table).
-
+## Real-account and device checks (please record results)
 | ID | Check |
 |---|---|
-| M1 | Account A opens `/dev`, approves the permissions and finishes setup. Exactly one folder and one workbook appear in A's Drive, both private. |
-| M2 | Reload. The greeting shows the display name you entered. Change the theme or name in Settings, reload, and the change is still there. |
-| M3 | Run setup again by reopening the app. No second workbook or folder is created. |
-| M4 | Account B (also invited) opens the same link in another browser profile and gets its own blank workspace. B cannot see anything of A's. |
-| M5 | An uninvited account C sees "LifePlanner is private" and no data. |
-| M6 | On a real iPhone in Safari: the layout fits with no sideways scrolling, the date and time pickers are native, the bottom navigation is usable, and the dark theme is readable. |
-| M7 | In Drive, the workbook timezone is Asia/Kuala_Lumpur and the tabs `Tasks, Categories, Tags, …, Settings` are present. |
+| M1 ✔ | **Done 29 Nov 2026:** setup created the private workspace in the MOH account. |
+| M2 | Reload: your name shows in the greeting. Change the theme in Settings, reload, and the theme is kept. |
+| M3 | Add a task with a date, time, venue and link, then reload: it's still there. Open the Sheet → **Tasks** tab: the row is there. |
+| M4 | A second gov.my colleague opens the link and gets an empty workspace, with none of your data. |
+| M5 | A Gmail account sees "LifePlanner is private". |
+| M6 | iPhone Safari: no sideways scrolling, native date/time pickers, upload a PDF and a photo, open them again, the charts are readable, dark mode works. |
+| M7 | Repeat weekly, complete one occurrence: the others stay pending. Edit "this and following". |
+| M8 | Upload 30 files to one trip across several batches, reload, and all are still attached. Receipts in MYR and SGD show separate totals. |
+| M9 | Dashboard filters (date + category + tag) match the table count. Export CSV opens in your Drive. |
+| M10 | Back up now: a copy appears in the Backups folder. |
 
 ## Troubleshooting
-- **"LifePlanner is private / not invited"**: add the exact Google email to `ALLOWED_EMAILS`. If you use several Google accounts, open the link in a private window.
-- **"deployment is not configured to run as the signed-in user"**: redeploy with *Execute as: User accessing the web app*.
-- **Workspace in trash / could not be opened**: restore "LifePlanner OS (private)" from the Drive trash, then reload. The app never silently creates a replacement.
-- **Unverified app warning**: this is normal for a private Apps Script project. Organization accounts may block it entirely. The fallback is a separate self-only deployment per person. Never switch to anonymous access.
-- **Busy / please retry**: another action was in progress. Retrying is safe because setup and settings saves are idempotent.
+- **"LifePlanner is private / not invited":** sign in with your gov.my Google account. With several accounts in one browser, use a separate Chrome profile.
+- **"You need access" on the script editor:** Chrome opened it with another account. Add `?authuser=your.email@moh.gov.my` to the address.
+- **"Update incomplete":** paste both `Code.gs` and `Index.html` from the same update.
+- **Upload failed:** use a supported file type under 10 MB, and keep the page open while uploading. Press **Retry**; retries never create duplicates.
+- **"Workspace … in the trash":** restore "LifePlanner OS (private)" from the Drive trash. The app never silently makes a new workspace.
+- **Busy / please retry:** another action was still running. Retrying is safe.
 
 ## Security model (summary)
-- The app runs **as the visiting user** and accepts only signed-in Google accounts. The invite allowlist is checked on every call.
-- Storage IDs live only in that user's **User Properties**. The browser never sends or receives them. The app also checks that each workspace file is owned by the caller and refuses it otherwise.
-- Every endpoint validates an allowlist of input fields. Text is written to Sheets literally, so formulas cannot be injected. The UI renders text only through `textContent`.
-- The app has no passwords, does not handle tokens, does not use `localStorage` as a backend, and loads no external scripts or trackers.
-- The personal planner contains no clinical fields or data.
+- The app runs as the visiting user and accepts only signed-in accounts on the gov.my allowlist, checked on every call.
+- Storage IDs stay on the server, and the app checks that you own your workbook before using it.
+- Every call checks its inputs and uses a version check, so a stale window can't overwrite newer changes.
+- Text is saved to the Sheet so it can't run as a formula, and is shown on screen as plain text only.
+- Uploads are checked by type and by the file's actual content.
+- The app has no passwords, external scripts, trackers or paid AI. The personal planner contains no clinical data.
