@@ -5,6 +5,7 @@
     <h2 id="d-title" style="overflow-wrap:anywhere"></h2>
     <button type="button" class="icon-btn" id="detail-close" aria-label="Close details"><svg class="icon"><use href="#i-x"/></svg></button>
   </div>
+  <p class="save-state drawer-status" id="d-save-state" role="status" aria-live="polite"></p>
   <div class="drawer-body">
     <div class="chip-list" id="d-chips"></div>
     <div id="d-series" class="banner banner-info small" hidden><svg class="icon"><use href="#i-clock"/></svg><p id="d-series-text"></p></div>
@@ -52,6 +53,7 @@
         <button type="button" class="btn btn-secondary" data-move="1">Tomorrow</button>
         <button type="button" class="btn btn-secondary" data-move="7">Next week</button>
       </div>
+      <p class="save-state is-pending" id="d-move-hint" hidden>New date chosen — tap Move to apply.</p>
       <button type="button" class="btn btn-primary btn-block" id="d-do-move"><svg class="icon"><use href="#i-arrow"/></svg><span>Move</span></button>
       <p class="hint">Moves this same activity — no copy is made.</p>
     </section>

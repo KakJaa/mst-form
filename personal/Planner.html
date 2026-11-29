@@ -46,7 +46,10 @@
             <label class="radio-pill"><input type="radio" name="f-scope" value="future"><span>This and following</span></label>
           </div>
         </div>
-        <button type="button" class="btn btn-ghost" id="edit-cancel">Cancel edit</button>
+        <div class="inline-row">
+          <button type="button" class="btn btn-primary btn-sm" id="edit-save"><svg class="icon"><use href="#i-check"/></svg><span>Save changes</span></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="edit-cancel">Cancel edit</button>
+        </div>
       </div>
 
       <div class="field">
@@ -209,6 +212,7 @@
         <div class="field" id="f-goal-link-wrap">
           <label for="f-goal">Part of goal <span class="muted">(optional)</span></label>
           <select id="f-goal"></select>
+          <span class="hint" id="f-goal-hint"></span>
         </div>
         <div class="field">
           <label for="f-notes">Notes</label>
@@ -221,6 +225,7 @@
         <svg class="icon"><use href="#i-alert"/></svg><p id="entry-error-text"></p>
       </div>
       <div class="sticky-save">
+        <p class="save-state" id="entry-save-state" role="status" aria-live="polite"></p>
         <div class="save-row">
           <button type="submit" class="btn btn-primary" id="entry-save"><svg class="icon"><use href="#i-check"/></svg><span>Save</span></button>
           <button type="button" class="btn btn-secondary" id="entry-save-another"><svg class="icon"><use href="#i-plus"/></svg><span>Save &amp; add another</span></button>

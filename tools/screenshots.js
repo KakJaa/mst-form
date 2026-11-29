@@ -347,6 +347,45 @@ async function smallTargets(page) {
       await ctx.close();
     }
 
+    // 2e) Goal creation from the activity form + clear save feedback
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      await page.goto(PREVIEW + '?state=ready');
+      await page.waitForSelector('#shell:not([hidden])');
+      await page.click('#details-toggle');
+      check('goal list offers "Create a new goal" and explains when empty', /No goals yet/.test(await page.textContent('#f-goal-hint')) &&
+        (await page.$$eval('#f-goal option', (o) => o.map((x) => x.value))).includes('__new__'));
+      await page.selectOption('#f-goal', '__new__');
+      await page.waitForSelector('#goal-drawer:not([hidden])');
+      await page.fill('#gd-title', 'Finish MSc thesis');
+      await page.click('#goal-save');
+      await page.waitForFunction(() => document.querySelector('#f-goal').selectedOptions[0].textContent === 'Finish MSc thesis');
+      check('new goal created from the form is selected automatically', true);
+      await page.fill('#f-title', 'Write chapter 1');
+      check('save state shows "Not saved yet" while typing', /Not saved yet/.test(await page.textContent('#entry-save-state')));
+      await page.click('#entry-save');
+      await page.waitForFunction(() => /Saved at/.test(document.querySelector('#entry-save-state').textContent));
+      check('after Save the form shows "✓ Saved at HH:MM"', true);
+
+      await page.click('#agenda button[aria-label="Open [DEMO] Online course module 3"]');
+      await page.click('#d-do-edit');
+      check('edit mode shows a Save changes button at the top of the form', await page.isVisible('#edit-save'));
+      await page.fill('#f-venue', 'Library');
+      await page.click('#edit-save');
+      await page.waitForFunction(() => /Changes saved at/.test(document.querySelector('#entry-save-state').textContent));
+      check('Save changes (top) saves and confirms', true);
+
+      await page.click('#agenda button[aria-label="Open [DEMO] Online course module 3"]');
+      await page.click('[data-move="1"]');
+      check('details: choosing a date shows "tap Move to apply"', await page.isVisible('#d-move-hint'));
+      await page.click('#d-do-move');
+      await page.waitForFunction(() => /Saved at/.test(document.querySelector('#d-save-state').textContent));
+      check('details: action confirmed with "✓ Saved at HH:MM"', await page.isHidden('#d-move-hint'));
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-saved-state.png') });
+      await ctx.close();
+    }
+
     // 2d) Quick colours & theme from any screen
     {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });

@@ -375,6 +375,17 @@ button.agenda-item:hover { filter: brightness(0.98); }
 .kpis-dash .kpi-value { font-size: 26px; }
 @media (min-width: 1024px) { .chart-grid { grid-template-columns: 1fr 1fr; } .kpis-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+/* ---------- Save state indicators ---------- */
+.save-state { font-size: 14px; font-weight: 600; color: var(--success); min-height: 20px; }
+.save-state.is-pending { color: var(--warning); }
+.save-state:empty { display: none; }
+#edit-banner .inline-row { flex-wrap: wrap; }
+.drawer-status { position: sticky; top: 60px; z-index: 2; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: var(--success-soft); }
+.sidebar > .nav-btn { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 15px; min-height: 48px; }
+@media (min-width: 1024px) {
+  .entry-form.is-editing .sticky-save { position: sticky; bottom: 16px; background: var(--surface); padding: 12px 0 4px; border-top: 1px solid var(--border); }
+}
+
 /* ---------- Quick colours & theme panel ---------- */
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
 .popover-backdrop { position: fixed; inset: 0; z-index: 54; background: rgba(19, 26, 24, .25); }
@@ -677,7 +688,10 @@ button.agenda-item:hover { filter: brightness(0.98); }
             <label class="radio-pill"><input type="radio" name="f-scope" value="future"><span>This and following</span></label>
           </div>
         </div>
-        <button type="button" class="btn btn-ghost" id="edit-cancel">Cancel edit</button>
+        <div class="inline-row">
+          <button type="button" class="btn btn-primary btn-sm" id="edit-save"><svg class="icon"><use href="#i-check"/></svg><span>Save changes</span></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="edit-cancel">Cancel edit</button>
+        </div>
       </div>
 
       <div class="field">
@@ -840,6 +854,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
         <div class="field" id="f-goal-link-wrap">
           <label for="f-goal">Part of goal <span class="muted">(optional)</span></label>
           <select id="f-goal"></select>
+          <span class="hint" id="f-goal-hint"></span>
         </div>
         <div class="field">
           <label for="f-notes">Notes</label>
@@ -852,6 +867,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
         <svg class="icon"><use href="#i-alert"/></svg><p id="entry-error-text"></p>
       </div>
       <div class="sticky-save">
+        <p class="save-state" id="entry-save-state" role="status" aria-live="polite"></p>
         <div class="save-row">
           <button type="submit" class="btn btn-primary" id="entry-save"><svg class="icon"><use href="#i-check"/></svg><span>Save</span></button>
           <button type="button" class="btn btn-secondary" id="entry-save-another"><svg class="icon"><use href="#i-plus"/></svg><span>Save &amp; add another</span></button>
@@ -1072,6 +1088,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
     <h2 id="d-title" style="overflow-wrap:anywhere"></h2>
     <button type="button" class="icon-btn" id="detail-close" aria-label="Close details"><svg class="icon"><use href="#i-x"/></svg></button>
   </div>
+  <p class="save-state drawer-status" id="d-save-state" role="status" aria-live="polite"></p>
   <div class="drawer-body">
     <div class="chip-list" id="d-chips"></div>
     <div id="d-series" class="banner banner-info small" hidden><svg class="icon"><use href="#i-clock"/></svg><p id="d-series-text"></p></div>
@@ -1119,6 +1136,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
         <button type="button" class="btn btn-secondary" data-move="1">Tomorrow</button>
         <button type="button" class="btn btn-secondary" data-move="7">Next week</button>
       </div>
+      <p class="save-state is-pending" id="d-move-hint" hidden>New date chosen — tap Move to apply.</p>
       <button type="button" class="btn btn-primary btn-block" id="d-do-move"><svg class="icon"><use href="#i-arrow"/></svg><span>Move</span></button>
       <p class="hint">Moves this same activity — no copy is made.</p>
     </section>
@@ -1176,7 +1194,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
   'use strict';
 
   // Must equal APP.VERSION in Code.gs; a mismatch means only one file was updated.
-  var CLIENT_VERSION = '1.0.0-rc2';
+  var CLIENT_VERSION = '1.0.0-rc3';
 
   var state = {
     boot: null,          // last bootstrap payload
@@ -1738,7 +1756,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
       priority: $('#f-priority').value,
       estimatedMinutes: est === '' ? null : Number(est),
       notes: $('#f-notes').value,
-      parentGoalId: $('#f-goal').value,
+      parentGoalId: $('#f-goal').value === '__new__' ? '' : $('#f-goal').value,
       tagIds: tagPicker.ids()
     };
     var repeat = readRepeat();
@@ -1823,9 +1841,24 @@ button.agenda-item:hover { filter: brightness(0.98); }
       b.hidden = true;
     }
     $('#f-scope-wrap').hidden = !(state.editing && state.editing.seriesId);
+    $('#entry-form').classList.toggle('is-editing', !!state.editing);
+    setSaveState('');
     setText('#entry-save span', state.editing ? 'Save changes' : 'Save');
     $('#entry-save-another').hidden = !!state.editing;
     setText('#entry-title-h', state.editing ? 'Edit activity' : 'Quick add');
+  }
+
+  function clockNow() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function setSaveState(msg, pending) {
+    var n = $('#entry-save-state');
+    n.textContent = msg || '';
+    n.classList.toggle('is-pending', !!pending);
+  }
+  function markDirty() {
+    if ($('#f-title').value.trim() || state.editing) setSaveState(state.editing ? 'Not saved yet — press Save changes.' : 'Not saved yet — press Save.', true);
   }
 
   function entryError(msg) {
@@ -1858,6 +1891,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
       }
       toast(editing ? 'Changes saved.' : (dto.repeat ? 'Repeating activity saved.' : 'Saved to your planner.'));
       resetForm(addAnother && !editing);
+      setSaveState('✓ ' + (editing ? 'Changes saved' : 'Saved') + ' at ' + clockNow() + (res.task ? ' — "' + res.task.title + '"' : ''));
       if (addAnother && !editing) $('#f-title').focus();
       if (res.task && !res.task.unscheduled && state.horizon === 'day') state.anchor = res.task.startDate;
       applyMutation(res);
@@ -1874,9 +1908,11 @@ button.agenda-item:hover { filter: brightness(0.98); }
     var cur = sel.value;
     clear(sel);
     sel.appendChild(el('option', { value: '', text: 'No goal' }));
-    ((state.boot && state.boot.goals) || []).filter(function (g) { return !g.archived && g.status === 'active'; })
-      .forEach(function (g) { sel.appendChild(el('option', { value: g.id, text: g.title })); });
-    sel.value = cur;
+    var goals = ((state.boot && state.boot.goals) || []).filter(function (g) { return !g.archived && g.status === 'active'; });
+    goals.forEach(function (g) { sel.appendChild(el('option', { value: g.id, text: g.title })); });
+    sel.appendChild(el('option', { value: '__new__', text: '＋ Create a new goal…' }));
+    sel.value = cur && cur !== '__new__' ? cur : '';
+    setText('#f-goal-hint', goals.length ? '' : 'No goals yet — choose "＋ Create a new goal…" to add one.');
   }
 
   /* ---------------- Tag picker (reusable library, no free-text tags on records) ---------------- */
@@ -1997,6 +2033,12 @@ button.agenda-item:hover { filter: brightness(0.98); }
     $('#d-actual').value = t.actualMinutes === null || t.actualMinutes === undefined ? '' : t.actualMinutes;
     $('#d-cnotes').value = '';
     $('#d-move-date').value = t.startDate || (state.boot && state.boot.today) || '';
+    setText('#d-save-state', '');
+    $('#d-move-hint').hidden = true;
+    // Always refresh from the server so actions use the latest version (avoids false conflicts).
+    state.detailReady = api('getTask', t.id).then(function (fresh) {
+      if (state.detail && state.detail.id === fresh.id) { state.detail = fresh; renderDetail(); }
+    }).catch(function () { /* keep the list copy; actions will report any problem */ });
     renderDetail();
     lastFocus = document.activeElement;
     $('#detail-backdrop').hidden = false;
@@ -2081,8 +2123,14 @@ button.agenda-item:hover { filter: brightness(0.98); }
 
   /** Run a versioned action on the open activity. */
   function detailAction(method, args, label, button) {
+    if (!state.detail) return;
+    if (button) button.disabled = true;
+    // Wait for the fresh copy fetched on open, so the action carries the latest version.
+    (state.detailReady || Promise.resolve()).then(function () { runDetailAction(method, args, label, button); });
+  }
+  function runDetailAction(method, args, label, button) {
     var t = state.detail;
-    if (!t) return;
+    if (!t) { if (button) button.disabled = false; return; }
     detailError('');
     var key = method + ':' + t.id + ':' + t.version + ':' + JSON.stringify(args);
     if (button) button.disabled = true;
@@ -2090,6 +2138,8 @@ button.agenda-item:hover { filter: brightness(0.98); }
     api.apply(null, full).then(function (res) {
       settle(key);
       toast(label);
+      setText('#d-save-state', '✓ Saved at ' + clockNow() + ' — ' + label.replace(/\.$/, ''));
+      $('#d-move-hint').hidden = true;
       if (res.task) state.detail = res.task;
       renderDetail();
       applyMutation(res);
@@ -2097,6 +2147,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
       if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT' && err.code !== 'BUSY') settle(key);
       detailError(err.message || 'Could not update.');
       if (err.code === 'CONFLICT') {
+        detailError('This activity was just updated. The latest version is now shown — please press the button again.');
         api('getTask', t.id).then(function (fresh) { state.detail = fresh; renderDetail(); }).catch(function () {});
       }
     }).then(function () { if (button) button.disabled = false; });
@@ -2199,6 +2250,8 @@ button.agenda-item:hover { filter: brightness(0.98); }
     $('#goal-save').disabled = true;
     api('saveGoal', payload, requestIdFor(key), goalEditing ? goalEditing.id : '', goalEditing ? goalEditing.version : null).then(function (res) {
       settle(key); state.boot.goals = res.goals; renderGoals(); renderGoalOptions(); closeGoal(); toast('Goal saved.');
+      if (state.goalForTask && res.goal) { $('#f-goal').value = res.goal.id; markDirty(); }
+      state.goalForTask = false;
     }).catch(function (err) {
       if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
       setText('#goal-error-text', err.message || 'Could not save goal.'); $('#goal-error').hidden = false;
@@ -2424,6 +2477,20 @@ button.agenda-item:hover { filter: brightness(0.98); }
     $('#entry-form').addEventListener('submit', function (ev) { ev.preventDefault(); submitEntry(false); });
     $('#entry-save-another').addEventListener('click', function () { submitEntry(true); });
     $('#edit-cancel').addEventListener('click', function () { resetForm(false); });
+    $('#edit-save').addEventListener('click', function () { submitEntry(false); });
+    $('#entry-form').addEventListener('input', markDirty);
+    $('#entry-form').addEventListener('change', function (ev) {
+      if (ev.target && ev.target.id === 'f-goal' && ev.target.value === '__new__') {
+        state.goalForTask = true;
+        ev.target.value = '';
+        openGoal(null);
+        return;
+      }
+      markDirty();
+    });
+    $('#d-move-date').addEventListener('change', function () {
+      $('#d-move-hint').hidden = !state.detail || $('#d-move-date').value === state.detail.startDate;
+    });
 
     $('#year-switch-today').addEventListener('click', function () {
       saveProfilePatch({ selectedYear: parseInt(state.boot.today.slice(0, 4), 10) }, this);
@@ -2447,6 +2514,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
         var n = parseInt(b.getAttribute('data-move'), 10);
         var base = n === 1 ? state.boot.today : (state.detail && state.detail.startDate) || state.boot.today;
         $('#d-move-date').value = addDays(base, n); // Tomorrow = today + 1; Next week = same weekday + 7
+        $('#d-move-hint').hidden = false;
       });
     });
     $('#d-do-move').addEventListener('click', function () {

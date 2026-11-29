@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-29T09:24:28.018Z",
+  "runAt": "2026-11-29T09:55:21.878Z",
   "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
   "results": [
     {
@@ -334,6 +334,46 @@
     },
     {
       "name": "dashboard analytics 390px dark: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "goal list offers \"Create a new goal\" and explains when empty",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new goal created from the form is selected automatically",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save state shows \"Not saved yet\" while typing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after Save the form shows \"✓ Saved at HH:MM\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "edit mode shows a Save changes button at the top of the form",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Save changes (top) saves and confirms",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "details: choosing a date shows \"tap Move to apply\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "details: action confirmed with \"✓ Saved at HH:MM\"",
       "ok": true,
       "detail": ""
     },
