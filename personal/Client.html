@@ -6,6 +6,9 @@
 (function () {
   'use strict';
 
+  // Must equal APP.VERSION in Code.gs; a mismatch means only one file was updated.
+  var CLIENT_VERSION = '0.2.0-sprint2';
+
   var state = {
     boot: null,          // last bootstrap payload
     view: 'planner',
@@ -171,6 +174,7 @@
     setText('#boot-message', 'Opening your private planner…');
     api('getBootstrap').then(function (data) {
       state.boot = data;
+      checkVersion(data.app && data.app.version);
       if (data.state === 'needs_onboarding') renderOnboarding(data);
       else renderShell(data);
     }).catch(function (err) {
@@ -179,6 +183,14 @@
       setText('#boot-error-text', err.message || 'Could not open LifePlanner.');
       $('#boot-error').hidden = false;
     });
+  }
+
+  function checkVersion(serverVersion) {
+    if (window.__LP_DEMO__ || !serverVersion || serverVersion === CLIENT_VERSION) return;
+    var b = $('#version-banner');
+    setText('#version-banner-text', 'Update incomplete: Code.gs is version ' + serverVersion + ' but Index.html is version ' +
+      CLIENT_VERSION + '. In the Apps Script editor, paste BOTH files from the same update link, click Save, then reload this page.');
+    b.hidden = false;
   }
 
   /* ---------------- Onboarding ---------------- */

@@ -40,3 +40,9 @@ test('bundled Code.gs provisions a workspace end-to-end with fakes', () => {
 test('bundled manifest equals source manifest', () => {
   assert.equal(fs.readFileSync(path.join(OUT, 'appsscript.json'), 'utf8'), fs.readFileSync(path.join(ROOT, 'personal', 'appsscript.json'), 'utf8'));
 });
+
+test('client CLIENT_VERSION matches server APP.VERSION (mismatch banner would show otherwise)', () => {
+  const client = fs.readFileSync(path.join(ROOT, 'personal', 'Client.html'), 'utf8').match(/CLIENT_VERSION = '([^']+)'/)[1];
+  const server = fs.readFileSync(path.join(ROOT, 'personal', 'Config.gs'), 'utf8').match(/VERSION: '([^']+)'/)[1];
+  assert.equal(client, server);
+});

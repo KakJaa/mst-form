@@ -423,6 +423,10 @@ button.agenda-item:hover { filter: brightness(0.98); }
     DEMO PREVIEW — synthetic data only. Nothing is saved to Google.
   </div>
 
+  <div id="version-banner" class="banner banner-danger" role="alert" hidden style="border-radius:0">
+    <svg class="icon"><use href="#i-alert"/></svg><p id="version-banner-text"></p>
+  </div>
+
   <!-- Boot / loading -->
   <div id="boot" class="boot" aria-live="polite">
     <div class="boot-inner">
@@ -899,6 +903,9 @@ button.agenda-item:hover { filter: brightness(0.98); }
 (function () {
   'use strict';
 
+  // Must equal APP.VERSION in Code.gs; a mismatch means only one file was updated.
+  var CLIENT_VERSION = '0.2.0-sprint2';
+
   var state = {
     boot: null,          // last bootstrap payload
     view: 'planner',
@@ -1064,6 +1071,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
     setText('#boot-message', 'Opening your private planner…');
     api('getBootstrap').then(function (data) {
       state.boot = data;
+      checkVersion(data.app && data.app.version);
       if (data.state === 'needs_onboarding') renderOnboarding(data);
       else renderShell(data);
     }).catch(function (err) {
@@ -1072,6 +1080,14 @@ button.agenda-item:hover { filter: brightness(0.98); }
       setText('#boot-error-text', err.message || 'Could not open LifePlanner.');
       $('#boot-error').hidden = false;
     });
+  }
+
+  function checkVersion(serverVersion) {
+    if (window.__LP_DEMO__ || !serverVersion || serverVersion === CLIENT_VERSION) return;
+    var b = $('#version-banner');
+    setText('#version-banner-text', 'Update incomplete: Code.gs is version ' + serverVersion + ' but Index.html is version ' +
+      CLIENT_VERSION + '. In the Apps Script editor, paste BOTH files from the same update link, click Save, then reload this page.');
+    b.hidden = false;
   }
 
   /* ---------------- Onboarding ---------------- */
