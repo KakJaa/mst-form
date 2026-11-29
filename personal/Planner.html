@@ -1,0 +1,141 @@
+<!-- LifePlanner OS — Planner.html (Page 1: My Planner). Static markup; Client.js fills data via textContent. -->
+<section id="view-planner" class="view" aria-labelledby="planner-greeting">
+  <div class="greeting">
+    <h1 id="planner-greeting">Hello</h1>
+    <div class="date-line">
+      <svg class="icon"><use href="#i-calendar"/></svg>
+      <span id="planner-today"></span>
+      <span class="chip" id="planner-year-chip"></span>
+    </div>
+  </div>
+
+  <div id="year-banner" class="banner banner-warning" role="status" hidden>
+    <svg class="icon"><use href="#i-info"/></svg>
+    <div>
+      <p id="year-banner-text"></p>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-secondary" id="year-switch-today"></button>
+        <button type="button" class="btn btn-ghost" id="year-keep"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="segmented" role="tablist" aria-label="Planning view">
+    <button type="button" role="tab" data-horizon="day" aria-selected="true">Today</button>
+    <button type="button" role="tab" data-horizon="week" aria-selected="false">Week</button>
+    <button type="button" role="tab" data-horizon="month" aria-selected="false">Month</button>
+    <button type="button" role="tab" data-horizon="year" aria-selected="false">Year</button>
+  </div>
+
+  <div class="kpis" aria-label="Today's summary">
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-calendar"/></svg></span>Due today</div><div class="kpi-value" data-kpi="dueToday">–</div></div>
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-success"><svg class="icon"><use href="#i-done"/></svg></span>Completed today</div><div class="kpi-value" data-kpi="completedToday">–</div></div>
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-danger"><svg class="icon"><use href="#i-alert"/></svg></span>Overdue</div><div class="kpi-value" data-kpi="overdue">–</div></div>
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-arrow"/></svg></span>Next 7 days</div><div class="kpi-value" data-kpi="upcoming7">–</div></div>
+  </div>
+
+  <div class="planner-grid">
+    <!-- Quick entry: the main landing feature -->
+    <form id="entry-form" class="card entry-form" novalidate aria-labelledby="entry-title-h">
+      <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-plus"/></svg></span><h2 id="entry-title-h">Quick add</h2></div>
+      <div class="banner banner-info small" id="entry-sprint-note">
+          <svg class="icon"><use href="#i-info"/></svg>
+          <p>In development: saving activities is enabled in the next build (Sprint 2). Nothing typed here is saved yet.</p>
+      </div>
+
+      <div class="field">
+        <label for="f-title">Title</label>
+        <input type="text" id="f-title" class="title-input" maxlength="200" placeholder="e.g. Monthly department meeting" autocomplete="off" required>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="f-horizon">Planning horizon</label>
+          <select id="f-horizon">
+            <option value="daily" selected>Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="annual">Annual</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-type">Type</label>
+          <select id="f-type">
+            <option value="task" selected>Task</option>
+            <option value="event">Event</option>
+            <option value="goal">Goal</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="f-unscheduled"><span>No date yet (unscheduled)</span></label>
+
+      <div id="f-dates" class="field-row">
+        <div class="field">
+          <label for="f-start-date">Date</label>
+          <input type="date" id="f-start-date">
+        </div>
+        <div class="field">
+          <label for="f-end-date">Until <span class="muted">(optional)</span></label>
+          <input type="date" id="f-end-date">
+        </div>
+      </div>
+
+      <label class="check" id="f-allday-wrap"><input type="checkbox" id="f-allday"><span>All day</span></label>
+
+      <div id="f-times" class="field-row">
+        <div class="field">
+          <label for="f-start-time">Start time</label>
+          <input type="time" id="f-start-time" step="300">
+        </div>
+        <div class="field">
+          <label for="f-end-time">End time</label>
+          <input type="time" id="f-end-time" step="300">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-venue">Venue</label>
+        <input type="text" id="f-venue" maxlength="200" placeholder="e.g. Meeting Room A" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="f-category">Category</label>
+        <select id="f-category"></select>
+      </div>
+
+      <button type="button" class="details-toggle" id="details-toggle" aria-expanded="false" aria-controls="f-details">
+        <span>More details</span><svg class="icon"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div id="f-details" class="entry-form" hidden>
+        <div class="field-row">
+          <div class="field">
+            <label for="f-priority">Priority</label>
+            <select id="f-priority"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select>
+          </div>
+          <div class="field">
+            <label for="f-estimate">Estimated minutes</label>
+            <input type="number" id="f-estimate" inputmode="numeric" min="0" max="10080" step="5">
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-notes">Notes</label>
+          <textarea id="f-notes" maxlength="5000"></textarea>
+        </div>
+        <p class="hint">Tags, attachments, recurrence and goal links are added in upcoming sprints.</p>
+      </div>
+
+      <div class="sticky-save">
+        <button type="submit" class="btn btn-primary btn-block" id="entry-save" disabled aria-disabled="true">
+          <svg class="icon"><use href="#i-check"/></svg><span>Save</span>
+        </button>
+      </div>
+    </form>
+
+    <!-- Agenda -->
+    <section class="card" aria-labelledby="agenda-h">
+      <div class="card-title"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-clock"/></svg></span><h2 id="agenda-h">Today's schedule</h2></div>
+      <div id="agenda" class="agenda"></div>
+    </section>
+  </div>
+</section>

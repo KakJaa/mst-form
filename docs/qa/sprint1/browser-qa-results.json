@@ -1,0 +1,186 @@
+{
+  "runAt": "2026-11-29T05:38:16.331Z",
+  "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
+  "results": [
+    {
+      "name": "planner 320px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 320px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 320px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 375px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 375px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 375px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 390px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 390px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 390px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 430px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 430px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 430px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 768px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 768px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 768px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1024px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1024px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 1024px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1440px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1440px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 1440px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: empty name blocked client-side",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: server BUSY shown with retry guidance, input kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: lands on planner with personalised greeting",
+      "ok": true,
+      "detail": "Good afternoon, Aisyah Rahman"
+    },
+    {
+      "name": "planner: year banner shown when today is outside planning year",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: date input defaults to today",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: Save is disabled until Sprint 2 (no fake success)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: all-day hides time pickers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: unscheduled hides date pickers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: native date & time inputs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "settings: save applies dark theme",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "settings: greeting updates after confirmed save",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors (mobile flow)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: sidebar visible, bottom nav hidden",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "denial page renders safely with no app shell",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "denial page: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

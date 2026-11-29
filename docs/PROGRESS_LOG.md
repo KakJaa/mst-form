@@ -1,0 +1,35 @@
+# Development progress log: LifePlanner OS
+Newest entry first. Record only real evidence and never invent results.
+
+## 2026-11-29: Sprint 0 + Sprint 1 (foundation)
+**Branch:** `claude/lifeplanner-os-2027-g49n2o` · **App version:** `0.1.0-sprint1` · **Schema:** v1
+
+### Done
+- Read the full documentation package from Google Drive through the connector: ZIP `LifePlanner_Claude_Code_Package_v1.0.zip` (11 documents). `LifePlanner_Master_LATEST.md` matches Handover v1.4 (72,053 bytes).
+- Sprint 0: repo structure, `CLAUDE.md`, `.gitignore` (excludes clasp and credentials), read-only `docs/source/`, traceability matrix, decision log, test harness with Google service fakes, separate `clinical-demo/` directory, local preview and browser QA tooling.
+- Sprint 1:
+  - manifest (runs as the accessing user, signed-in accounts only, KL timezone, minimal scopes)
+  - identity and invite allowlist that fail closed
+  - per-user private workspace provisioning (idempotent, checkpointed, locked, ownership-verified)
+  - schema v1 (12 tabs) with additive migration
+  - Operations idempotency journal
+  - profile and settings with optimistic concurrency
+  - onboarding
+  - responsive planner shell: greeting, year banner, horizon tabs, KPI cards from real data, quick-entry UI, today's agenda
+  - dashboard showing real workspace facts
+  - settings drawer, light/dark mode and four accent presets
+
+### Test evidence (local)
+- `npm test`: **77/77 pass** (unit, contract, security/static, WCAG contrast). Run with the in-memory fakes in `tests/harness/gas-fakes.js`.
+- `npm run screenshots`: **36/36 pass** in local Chromium against the synthetic preview, at widths 320/375/390/430/768/1024/1440. Results and screenshots are in `docs/qa/sprint1/`.
+
+### Not run (needs owner's Google accounts or devices)
+- Real deployment, OAuth consent, real Sheets/Drive provisioning and ACL check, two real accounts, real iPhone Safari (README checks M1–M7).
+- V-01: confirm the `drive.file` scope works for folder creation and `moveTo` in the real runtime.
+
+### Bugs found and fixed during this sprint
+- A comment in `Login.html` contained a literal `<?= ?>`, which Apps Script would have tried to evaluate as a scriptlet. The preview build caught it and the comment was fixed.
+- On mobile, the sticky "in development" note covered form fields while scrolling. The note moved to the top of the form, and only Save stays sticky.
+
+### Outstanding
+- Sprint 2 (task CRUD, quick add saving, activity log) starts only after the gate review.

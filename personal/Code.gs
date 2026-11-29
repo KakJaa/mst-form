@@ -1,0 +1,97 @@
+/**
+ * LifePlanner OS — Code.gs
+ * Web app entry point and the ONLY public (google.script.run-callable)
+ * functions. Every public function authenticates first. Private helpers in
+ * all files end with "_" so they cannot be invoked from the browser.
+ *
+ * Response shape: {ok:true,data,requestId} | {ok:false,error:{code,message,retryable},requestId}
+ */
+
+function doGet() {
+  var denial = null;
+  try {
+    requireIdentity_();
+  } catch (err) {
+    denial = err instanceof AppError_ ? err : new AppError_(ERR.AUTH_REQUIRED, 'Please sign in with your Google account.');
+  }
+  var template = HtmlService.createTemplateFromFile(denial ? 'Login' : 'Index');
+  template.appName = APP.NAME;
+  template.appVersion = APP.VERSION;
+  if (denial) {
+    template.denialCode = denial.code;
+    template.denialMessage = denial.message;
+  }
+  return template.evaluate()
+    .setTitle(APP.NAME)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  // XFrameOptionsMode is intentionally left at the default (no ALLOWALL embedding).
+}
+
+/** HTML partial include for templates: <?!= include_('Styles') ?> */
+function include_(name) {
+  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Planner', 'Dashboard', 'Settings'];
+  if (allowed.indexOf(name) === -1) throw new Error('Unknown partial');
+  return HtmlService.createHtmlOutputFromFile(name).getContent();
+}
+
+/** Wrap an endpoint: consistent response shape, no stack traces or secrets. */
+function respond_(requestId, fn) {
+  var rid = typeof requestId === 'string' ? requestId.slice(0, LIMITS.REQUEST_ID) : null;
+  try {
+    return { ok: true, data: fn(), requestId: rid };
+  } catch (err) {
+    if (err instanceof AppError_) {
+      return { ok: false, error: { code: err.code, message: err.message, retryable: !!err.retryable }, requestId: rid };
+    }
+    // Unknown/Google service errors: log only the error type, never personal data or payloads.
+    try { console.error('LifePlanner internal error: ' + (err && err.name ? err.name : 'Error')); } catch (e) { /* ignore */ }
+    var quota = err && /quota|limit exceeded|too many/i.test(String(err.message || ''));
+    return {
+      ok: false,
+      error: quota
+        ? { code: ERR.QUOTA, message: 'Google service limit reached. Please try again later.', retryable: true }
+        : { code: ERR.STORAGE_ERROR, message: 'Something went wrong while talking to Google. Your change was not confirmed. Please retry.', retryable: true },
+      requestId: rid
+    };
+  }
+}
+
+/* ===================== Public endpoints ===================== */
+
+/** Identity-only bootstrap; returns onboarding or ready workspace payload. */
+function getBootstrap() {
+  return respond_(null, function () {
+    var identity = requireIdentity_();
+    if (provisionState_() !== PROVISION_STATES.READY) return bootstrapOnboarding_(identity);
+    return bootstrapReady_(requireWorkspace_());
+  });
+}
+
+/** Explicit, idempotent first-run setup of the caller's private workspace. */
+function provisionWorkspace(input, requestId) {
+  return respond_(requestId, function () {
+    validRequestId_(requestId);
+    var identity = requireIdentity_();
+    provisionWorkspace_(identity, input);
+    return bootstrapReady_(requireWorkspace_());
+  });
+}
+
+/** Update profile/preferences with optimistic concurrency and idempotency. */
+function saveSettings(input, requestId, expectedVersion) {
+  return respond_(requestId, function () {
+    var ctx = requireWorkspace_();
+    return saveSettings_(ctx, input, requestId, expectedVersion);
+  });
+}
+
+/** Status of one of the caller's own journaled requests (for retry after timeout). */
+function getOperationStatus(requestId) {
+  return respond_(requestId, function () {
+    validRequestId_(requestId);
+    var ctx = requireWorkspace_();
+    var op = findOperation_(ctx.ss, requestId);
+    if (!op) fail_(ERR.NOT_FOUND, 'No record of that request.');
+    return op;
+  });
+}

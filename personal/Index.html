@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-accent="forest">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><?= appName ?></title>
+  <?!= include_('Styles') ?>
+</head>
+<body data-app-version="<?= appVersion ?>">
+  <?!= include_('Icons') ?>
+  <div id="demo-banner" class="banner banner-demo" role="status" hidden>
+    DEMO PREVIEW — synthetic data only. Nothing is saved to Google.
+  </div>
+
+  <!-- Boot / loading -->
+  <div id="boot" class="boot" aria-live="polite">
+    <div class="boot-inner">
+      <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+      <div class="spinner" role="progressbar" aria-label="Loading"></div>
+      <p id="boot-message" class="muted">Opening your private planner…</p>
+      <div id="boot-error" class="banner banner-danger" role="alert" hidden>
+        <svg class="icon"><use href="#i-alert"/></svg>
+        <div><p id="boot-error-text"></p>
+          <div class="banner-actions"><button type="button" id="boot-retry" class="btn btn-secondary">Try again</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <?!= include_('Onboarding') ?>
+
+  <!-- Main application shell -->
+  <div id="shell" class="shell" hidden>
+    <aside class="sidebar" aria-label="Primary">
+      <div class="topbar-brand">
+        <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+        <span><?= appName ?></span>
+      </div>
+      <nav class="side-nav" aria-label="Pages">
+        <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon"><use href="#i-planner"/></svg>My Planner</button>
+        <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>My Dashboard</button>
+      </nav>
+      <button type="button" class="side-profile" data-open-settings aria-label="Open profile and settings">
+        <span class="avatar" aria-hidden="true" data-initials></span>
+        <span class="who"><div data-display-name style="font-weight:700"></div><div class="muted small" data-email></div></span>
+      </button>
+    </aside>
+
+    <div class="content">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+          <span><?= appName ?></span>
+        </div>
+        <button type="button" class="avatar" data-open-settings data-initials aria-label="Open profile and settings"></button>
+      </header>
+
+      <main class="main" id="main">
+        <?!= include_('Planner') ?>
+        <?!= include_('Dashboard') ?>
+      </main>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Pages">
+      <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon icon-lg"><use href="#i-planner"/></svg>My Planner</button>
+      <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon icon-lg"><use href="#i-dashboard"/></svg>My Dashboard</button>
+    </nav>
+  </div>
+
+  <?!= include_('Settings') ?>
+
+  <div id="toasts" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <?!= include_('Client') ?>
+</body>
+</html>

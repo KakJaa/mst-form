@@ -1,0 +1,35 @@
+<!-- LifePlanner OS — Dashboard.html (Page 2: My Dashboard). Sprint 1 shows real workspace status only. -->
+<section id="view-dashboard" class="view" aria-labelledby="dash-h" hidden>
+  <div class="greeting">
+    <h1 id="dash-h">My Dashboard</h1>
+    <p class="muted">Your activity review and analytics, from your private workbook only.</p>
+  </div>
+
+  <div class="banner banner-info">
+    <svg class="icon"><use href="#i-info"/></svg>
+    <p>Charts, filters, document explorer and receipts are built in Sprint 5. Until then this page shows only real workspace facts — no sample numbers.</p>
+  </div>
+
+  <section class="card" aria-labelledby="ws-h">
+    <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-dashboard"/></svg></span><h2 id="ws-h">Workspace at a glance</h2></div>
+    <div class="stat-list">
+      <div class="stat"><div class="muted small">Activities</div><div class="stat-value" data-stat="tasks">–</div></div>
+      <div class="stat"><div class="muted small">Categories</div><div class="stat-value" data-stat="categories">–</div></div>
+      <div class="stat"><div class="muted small">Tags</div><div class="stat-value" data-stat="tags">–</div></div>
+      <div class="stat"><div class="muted small">Unscheduled</div><div class="stat-value" data-stat="unscheduled">–</div></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="cat-h">
+    <div class="card-title"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-tag"/></svg></span><h2 id="cat-h">Your categories</h2></div>
+    <div class="chip-list" id="dash-categories"></div>
+  </section>
+
+  <section class="card" aria-labelledby="privacy-h">
+    <div class="card-title"><span class="kpi-icon tone-success"><svg class="icon"><use href="#i-lock"/></svg></span><h2 id="privacy-h">Privacy check</h2></div>
+    <dl class="kv">
+      <dt>Workbook</dt><dd data-privacy="workbook">–</dd>
+      <dt>Documents folder</dt><dd data-privacy="documents">–</dd>
+    </dl>
+  </section>
+</section>

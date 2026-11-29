@@ -1,0 +1,13 @@
+# Never commit credentials or deployment targets
+.clasprc.json
+.clasp.json
+**/.clasp.json
+credentials*.json
+client_secret*.json
+.env
+.env.*
+# Local build output
+node_modules/
+dist/
+*.log
+.DS_Store

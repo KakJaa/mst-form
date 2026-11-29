@@ -1,0 +1,116 @@
+/**
+ * LifePlanner OS — Repository.gs
+ * Header-name-mapped access to the signed-in user's own workbook.
+ * Never exposes raw ranges, row numbers or storage IDs to the client.
+ */
+
+/** Open a tab and map its headers; fails closed if required headers are missing. */
+function openTable_(ss, tab) {
+  var sheet = ss.getSheetByName(tab);
+  if (!sheet) fail_(ERR.STORAGE_ERROR, 'Workspace is missing the ' + tab + ' tab. Run setup again.');
+  var lastCol = sheet.getLastColumn();
+  var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
+  var index = {};
+  headers.forEach(function (h, i) { if (h) index[h] = i; });
+  schemaHeaders_(tab).forEach(function (h) {
+    if (!(h in index)) fail_(ERR.STORAGE_ERROR, 'Workspace tab ' + tab + ' is missing column ' + h + '.');
+  });
+  return { tab: tab, sheet: sheet, headers: headers, index: index, types: schemaTypes_(tab) };
+}
+
+/** Convert a sheet row array into a typed record object (schema columns only). */
+function rowToRecord_(table, row) {
+  var rec = {};
+  schemaHeaders_(table.tab).forEach(function (h) {
+    var v = fromSheetValue_(row[table.index[h]]);
+    var t = table.types[h];
+    if (t === 'b') v = parseBool_(v);
+    else if (t === 'n') v = (v === '' || v === null || v === undefined) ? null : Number(v);
+    else v = (v === null || v === undefined) ? '' : String(v);
+    rec[h] = v;
+  });
+  return rec;
+}
+
+/** Build a full-width row for insertion, preserving unknown columns as blank. */
+function recordToRow_(table, rec) {
+  var row = table.headers.map(function () { return ''; });
+  Object.keys(rec).forEach(function (k) {
+    if (!(k in table.index)) fail_(ERR.STORAGE_ERROR, 'Unknown column ' + k + ' for ' + table.tab + '.');
+    var v = rec[k];
+    if (v === null || v === undefined) v = '';
+    row[table.index[k]] = toSheetValue_(v);
+  });
+  return row;
+}
+
+/** Read all data rows (bounded by sheet size; later sprints add windowed reads). */
+function readAll_(table) {
+  var last = table.sheet.getLastRow();
+  if (last < 2) return [];
+  var values = table.sheet.getRange(2, 1, last - 1, table.headers.length).getValues();
+  var out = [];
+  for (var i = 0; i < values.length; i++) {
+    var r = rowToRecord_(table, values[i]);
+    r._row = i + 2; // internal only; stripped before leaving the server
+    out.push(r);
+  }
+  return out;
+}
+
+function appendRecords_(table, records) {
+  if (!records.length) return;
+  var rows = records.map(function (r) { return recordToRow_(table, r); });
+  var start = table.sheet.getLastRow() + 1;
+  table.sheet.getRange(start, 1, rows.length, table.headers.length).setValues(rows);
+}
+
+/** Overwrite selected columns of one existing row (identified by internal _row from a fresh read). */
+function updateRecordCells_(table, rowNumber, changes) {
+  Object.keys(changes).forEach(function (k) {
+    if (!(k in table.index)) fail_(ERR.STORAGE_ERROR, 'Unknown column ' + k + '.');
+    table.sheet.getRange(rowNumber, table.index[k] + 1).setValue(toSheetValue_(changes[k]));
+  });
+}
+
+function stripInternal_(rec) {
+  var out = {};
+  Object.keys(rec).forEach(function (k) { if (k.charAt(0) !== '_') out[k] = rec[k]; });
+  return out;
+}
+
+function nowIso_() {
+  return new Date().toISOString();
+}
+
+function newId_() {
+  return Utilities.getUuid();
+}
+
+/* ---------- Settings (key/value) ---------- */
+
+function readSettings_(ss) {
+  var table = openTable_(ss, 'Settings');
+  var map = {};
+  readAll_(table).forEach(function (r) { if (r.key) map[r.key] = r.value; });
+  return map;
+}
+
+/** Upsert multiple settings keys in one pass. Caller must hold the user lock. */
+function writeSettings_(ss, values) {
+  var table = openTable_(ss, 'Settings');
+  var rows = readAll_(table);
+  var byKey = {};
+  rows.forEach(function (r) { if (r.key) byKey[r.key] = r; });
+  var now = nowIso_();
+  var inserts = [];
+  Object.keys(values).forEach(function (k) {
+    var v = values[k] === null || values[k] === undefined ? '' : String(values[k]);
+    if (byKey[k]) {
+      updateRecordCells_(table, byKey[k]._row, { value: v, updated_at: now });
+    } else {
+      inserts.push({ key: k, value: v, updated_at: now });
+    }
+  });
+  appendRecords_(table, inserts);
+}

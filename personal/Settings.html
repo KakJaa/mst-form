@@ -1,0 +1,69 @@
+<!-- LifePlanner OS — Settings.html (profile & preferences drawer; not a main page) -->
+<div id="settings-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="settings-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="settings-h" hidden>
+  <div class="drawer-head">
+    <h2 id="settings-h">Profile &amp; settings</h2>
+    <button type="button" class="icon-btn" id="settings-close" aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <form id="settings-form" class="drawer-body" novalidate>
+    <section class="card drawer-section" aria-labelledby="s-profile-h">
+      <h3 id="s-profile-h">Profile</h3>
+      <div style="display:flex;gap:12px;align-items:center">
+        <span class="avatar" aria-hidden="true" data-initials></span>
+        <div style="min-width:0"><div class="muted small">Signed in with Google as</div><div data-email style="font-weight:600;overflow-wrap:anywhere"></div></div>
+      </div>
+      <div class="field">
+        <label for="s-name">Display name</label>
+        <input type="text" id="s-name" maxlength="40" autocomplete="nickname" required>
+      </div>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-look-h">
+      <h3 id="s-look-h">Appearance</h3>
+      <div class="radio-row" role="radiogroup" aria-label="Theme">
+        <label class="radio-pill"><input type="radio" name="s-theme" value="system"><span>Match device</span></label>
+        <label class="radio-pill"><input type="radio" name="s-theme" value="light"><span><svg class="icon"><use href="#i-sun"/></svg>Light</span></label>
+        <label class="radio-pill"><input type="radio" name="s-theme" value="dark"><span><svg class="icon"><use href="#i-moon"/></svg>Dark</span></label>
+      </div>
+      <div class="radio-row" id="s-accent" role="radiogroup" aria-label="Accent colour"></div>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-plan-h">
+      <h3 id="s-plan-h">Planning</h3>
+      <div class="field">
+        <label for="s-year">Selected planning year</label>
+        <input type="number" id="s-year" inputmode="numeric" min="2020" max="2100" step="1">
+      </div>
+      <p class="hint">Weeks start on Monday. Time zone: Asia/Kuala_Lumpur.</p>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-tags-h">
+      <h3 id="s-tags-h">Tag library</h3>
+      <div class="chip-list" id="s-tags"></div>
+      <p class="hint">Creating, renaming and archiving tags arrives in Sprint 4.</p>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-acct-h">
+      <h3 id="s-acct-h">Account &amp; workspace</h3>
+      <dl class="kv">
+        <dt>Storage</dt><dd>Your own Google Drive (private)</dd>
+        <dt>Schema</dt><dd data-ws="schema">–</dd>
+        <dt>Set up</dt><dd data-ws="provisioned">–</dd>
+        <dt>App version</dt><dd data-ws="version">–</dd>
+      </dl>
+      <p class="hint">To use a different Google account, switch accounts from your Google account menu (or open the link in another browser profile). LifePlanner has no separate login or logout — Google manages your sign-in.</p>
+    </section>
+
+    <div id="settings-error" class="banner banner-danger" role="alert" hidden>
+      <svg class="icon"><use href="#i-alert"/></svg>
+      <div><p id="settings-error-text"></p>
+        <div class="banner-actions" id="settings-error-actions" hidden><button type="button" class="btn btn-secondary" id="settings-reload">Reload latest</button></div>
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      <button type="button" class="btn btn-secondary" id="settings-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="settings-save"><svg class="icon"><use href="#i-check"/></svg><span>Save</span></button>
+    </div>
+  </form>
+</aside>

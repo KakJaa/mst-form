@@ -1,0 +1,491 @@
+<script>
+/* LifePlanner OS — Client.html
+ * Vanilla JS. Rules: render user/server text with textContent only (no HTML string injection);
+ * show success only after the server confirms; keep input on failure; reuse the same
+ * request ID when retrying the same change. */
+(function () {
+  'use strict';
+
+  var state = {
+    boot: null,          // last bootstrap payload
+    view: 'planner',
+    horizon: 'day',
+    pending: {},         // in-flight request IDs keyed by action (reused on retry)
+    yearBannerDismissed: false
+  };
+
+  /* ---------------- Utilities ---------------- */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'text') node.textContent = String(v);
+      else if (k === 'className') node.className = v;
+      else node.setAttribute(k, v === true ? '' : String(v));
+    });
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+
+  function icon(name, cls) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'icon' + (cls ? ' ' + cls : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function setText(sel, value, root) {
+    $all(sel, root).forEach(function (n) { n.textContent = value === null || value === undefined ? '' : String(value); });
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function uuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    var b = new Uint8Array(16);
+    window.crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  /** Request ID for an action; stays the same until that action succeeds (safe retries). */
+  function requestIdFor(action) {
+    if (!state.pending[action]) state.pending[action] = uuid();
+    return state.pending[action];
+  }
+  function settle(action) { delete state.pending[action]; }
+
+  /** Promise wrapper over google.script.run with a client-side timeout. */
+  function api(method) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject({ code: 'TIMEOUT', message: 'The server is taking too long. Your change may not have been saved — please retry.', retryable: true });
+      }, 45000);
+      var runner = google.script.run
+        .withSuccessHandler(function (res) {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          if (res && res.ok) resolve(res.data);
+          else reject((res && res.error) || { code: 'UNKNOWN', message: 'Unexpected response from server.', retryable: true });
+        })
+        .withFailureHandler(function () {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          reject({ code: 'NETWORK', message: 'Could not reach Google. Check your internet connection and retry.', retryable: true });
+        });
+      runner[method].apply(runner, args);
+    });
+  }
+
+  function toast(message, isError) {
+    var region = $('#toasts');
+    var t = el('div', { className: 'toast' + (isError ? ' toast-error' : ''), role: isError ? 'alert' : 'status' },
+      [icon(isError ? 'alert' : 'check'), el('span', { text: message })]);
+    region.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 3500);
+  }
+
+  /* ---------------- Dates (Asia/Kuala_Lumpur, from server "today") ---------------- */
+  function parseIso(iso) {
+    var p = iso.split('-');
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
+  }
+  function longDate(iso) {
+    try {
+      return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    } catch (e) { return iso; }
+  }
+  function greetingFor(hhmm) {
+    var h = parseInt(String(hhmm || '12:00').slice(0, 2), 10);
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  /* ---------------- Theme ---------------- */
+  var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var themePref = 'system';
+  function applyTheme(theme, accent) {
+    themePref = theme || 'system';
+    var resolved = themePref === 'system' ? (mql && mql.matches ? 'dark' : 'light') : themePref;
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-accent', accent || 'forest');
+  }
+  if (mql && mql.addEventListener) mql.addEventListener('change', function () { if (themePref === 'system') applyTheme('system', document.documentElement.getAttribute('data-accent')); });
+
+  function accentPills(container, name, accents, selected) {
+    clear(container);
+    Object.keys(accents).forEach(function (key) {
+      var input = el('input', { type: 'radio', name: name, value: key });
+      input.checked = key === selected;
+      var sw = el('span', { className: 'swatch' });
+      sw.style.background = accents[key];
+      var label = el('label', { className: 'radio-pill' }, [input, el('span', null, [sw, key.charAt(0).toUpperCase() + key.slice(1)])]);
+      container.appendChild(label);
+    });
+  }
+
+  /* ---------------- Boot ---------------- */
+  function showOnly(id) {
+    ['#boot', '#view-onboarding', '#shell'].forEach(function (s) { $(s).hidden = s !== id; });
+  }
+
+  function boot() {
+    showOnly('#boot');
+    $('#boot-error').hidden = true;
+    $('.spinner').hidden = false;
+    setText('#boot-message', 'Opening your private planner…');
+    api('getBootstrap').then(function (data) {
+      state.boot = data;
+      if (data.state === 'needs_onboarding') renderOnboarding(data);
+      else renderShell(data);
+    }).catch(function (err) {
+      $('.spinner').hidden = true;
+      setText('#boot-message', '');
+      setText('#boot-error-text', err.message || 'Could not open LifePlanner.');
+      $('#boot-error').hidden = false;
+    });
+  }
+
+  /* ---------------- Onboarding ---------------- */
+  function renderOnboarding(data) {
+    applyTheme(data.defaults.theme, data.defaults.accent);
+    setText('#ob-email', data.identity.email);
+    $('#ob-year').value = data.defaults.selectedYear;
+    accentPills($('#ob-accent'), 'accent', data.accents, data.defaults.accent);
+    var list = $('#ob-starter-list');
+    clear(list);
+    data.defaults.starterTags.forEach(function (t) { list.appendChild(el('span', { className: 'chip' }, [icon('tag'), t])); });
+    setText('#ob-categories', data.defaults.categories.join(', '));
+    if (data.provisionState === 'in_progress') {
+      showObError('A previous setup was interrupted. Press the button again to safely finish it — nothing will be duplicated.');
+    }
+    showOnly('#view-onboarding');
+    $('#ob-name').focus();
+  }
+
+  function showObError(msg) {
+    setText('#ob-error-text', msg);
+    $('#ob-error').hidden = !msg;
+  }
+
+  function onboardingSubmit(ev) {
+    ev.preventDefault();
+    showObError('');
+    var name = $('#ob-name').value.trim();
+    if (!name) { showObError('Please enter a display name.'); $('#ob-name').focus(); return; }
+    var year = parseInt($('#ob-year').value, 10);
+    if (!(year >= 2020 && year <= 2100)) { showObError('Planning year must be between 2020 and 2100.'); $('#ob-year').focus(); return; }
+    var themeInput = $('input[name="theme"]:checked');
+    var accentInput = $('input[name="accent"]:checked');
+    var payload = {
+      displayName: name,
+      selectedYear: year,
+      theme: themeInput ? themeInput.value : 'system',
+      accent: accentInput ? accentInput.value : 'forest',
+      starterTags: $('#ob-starter').checked
+    };
+    var btn = $('#ob-submit');
+    btn.disabled = true;
+    setText('#ob-submit span', 'Creating your private workspace…');
+    api('provisionWorkspace', payload, requestIdFor('provision')).then(function (data) {
+      settle('provision');
+      state.boot = data;
+      renderShell(data);
+      toast('Your private workspace is ready.');
+    }).catch(function (err) {
+      showObError((err.message || 'Setup failed.') + (err.retryable ? ' You can safely press the button again.' : ''));
+    }).then(function () {
+      btn.disabled = false;
+      setText('#ob-submit span', 'Create my private workspace');
+    });
+  }
+
+  /* ---------------- Shell ---------------- */
+  function renderShell(data) {
+    var p = data.profile;
+    applyTheme(p.theme, p.accent);
+    setText('[data-initials]', p.initials);
+    setText('[data-display-name]', p.displayName);
+    setText('[data-email]', data.identity.email);
+    renderPlanner(data);
+    renderDashboard(data);
+    showOnly('#shell');
+    navigate(state.view);
+  }
+
+  function navigate(view) {
+    state.view = view;
+    $('#view-planner').hidden = view !== 'planner';
+    $('#view-dashboard').hidden = view !== 'dashboard';
+    $all('[data-nav]').forEach(function (b) {
+      if (b.getAttribute('data-nav') === view) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- Planner ---------------- */
+  var HORIZON_LABEL = { day: 'Today', week: 'This week', month: 'This month', year: 'This year' };
+
+  function renderPlanner(data) {
+    var p = data.profile;
+    setText('#planner-greeting', greetingFor(data.nowTime) + ', ' + p.displayName);
+    setText('#planner-today', longDate(data.today));
+    setText('#planner-year-chip', 'Planning ' + p.selectedYear);
+
+    var todayYear = parseInt(data.today.slice(0, 4), 10);
+    var banner = $('#year-banner');
+    if (todayYear !== p.selectedYear && !state.yearBannerDismissed) {
+      setText('#year-banner-text', 'You are planning ' + p.selectedYear + '. Today is in ' + todayYear + '.');
+      setText('#year-switch-today', 'Switch to ' + todayYear);
+      setText('#year-keep', 'Keep planning ' + p.selectedYear);
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+
+    Object.keys(data.summary).forEach(function (k) { setText('[data-kpi="' + k + '"]', data.summary[k]); });
+
+    var sel = $('#f-category');
+    var current = sel.value;
+    clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'No category' }));
+    data.categories.forEach(function (c) { sel.appendChild(el('option', { value: c.id, text: c.name })); });
+    if (current) sel.value = current;
+
+    if (!$('#f-start-date').value) $('#f-start-date').value = data.today;
+    renderAgenda(data);
+  }
+
+  function renderAgenda(data) {
+    var box = $('#agenda');
+    clear(box);
+    setText('#agenda-h', state.horizon === 'day' ? "Today's schedule" : HORIZON_LABEL[state.horizon]);
+    var items = state.horizon === 'day' ? data.todayItems : [];
+    if (!items.length) {
+      var msg = state.horizon === 'day'
+        ? 'Nothing scheduled today.'
+        : HORIZON_LABEL[state.horizon] + ' view lists your activities once saving is enabled (Sprint 2).';
+      box.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: msg }),
+        data.summary.unscheduled ? el('p', { className: 'small', text: data.summary.unscheduled + ' unscheduled item(s) in your backlog.' }) : null]));
+      return;
+    }
+    var catName = {};
+    data.categories.forEach(function (c) { catName[c.id] = c.name; });
+    items.forEach(function (it) {
+      var time = it.allDay ? 'All day' : (it.startTime || '—');
+      var meta = el('div', { className: 'agenda-meta' }, [
+        it.venue ? el('span', null, [icon('pin'), it.venue]) : null,
+        it.categoryId && catName[it.categoryId] ? el('span', null, [icon('tag'), catName[it.categoryId]]) : null,
+        el('span', null, [icon(it.status === 'completed' ? 'done' : 'clock'), it.status.replace('_', ' ')])
+      ]);
+      box.appendChild(el('div', { className: 'agenda-item' }, [
+        el('div', { className: 'agenda-time', text: time }),
+        el('div', null, [el('div', { style: 'font-weight:600', text: it.title }), meta])
+      ]));
+    });
+  }
+
+  function syncEntryVisibility() {
+    var unscheduled = $('#f-unscheduled').checked;
+    var allDay = $('#f-allday').checked;
+    $('#f-dates').hidden = unscheduled;
+    $('#f-allday-wrap').hidden = unscheduled;
+    $('#f-times').hidden = unscheduled || allDay;
+  }
+
+  /* ---------------- Dashboard (Sprint 1: real workspace facts only) ---------------- */
+  function privacyLabel(v) {
+    return v === 'private' ? 'Private — only you' : v === 'link_shared' ? 'Shared by link — review in Drive' : 'Could not verify';
+  }
+  function renderDashboard(data) {
+    setText('[data-stat="tasks"]', data.workspace.taskCount);
+    setText('[data-stat="categories"]', data.categories.length);
+    setText('[data-stat="tags"]', data.tags.length);
+    setText('[data-stat="unscheduled"]', data.summary.unscheduled);
+    var box = $('#dash-categories');
+    clear(box);
+    data.categories.forEach(function (c) {
+      var dot = el('span', { className: 'swatch' });
+      dot.style.background = c.color;
+      box.appendChild(el('span', { className: 'chip' }, [dot, c.name]));
+    });
+    setText('[data-privacy="workbook"]', privacyLabel(data.workspace.workbookSharing));
+    setText('[data-privacy="documents"]', privacyLabel(data.workspace.documentsSharing));
+  }
+
+  /* ---------------- Settings drawer ---------------- */
+  var lastFocus = null;
+  function openSettings() {
+    var d = state.boot;
+    if (!d || d.state !== 'ready') return;
+    var p = d.profile;
+    $('#s-name').value = p.displayName;
+    $('#s-year').value = p.selectedYear;
+    $all('input[name="s-theme"]').forEach(function (r) { r.checked = r.value === p.theme; });
+    accentPills($('#s-accent'), 's-accent', d.accents, p.accent);
+    var tags = $('#s-tags');
+    clear(tags);
+    if (!d.tags.length) tags.appendChild(el('p', { className: 'hint', text: 'No tags yet.' }));
+    d.tags.forEach(function (t) { tags.appendChild(el('span', { className: 'chip' }, [icon('tag'), t.name])); });
+    setText('[data-ws="schema"]', d.workspace.schemaVersion ? 'v' + d.workspace.schemaVersion : 'unknown');
+    setText('[data-ws="provisioned"]', d.workspace.provisionedAt ? d.workspace.provisionedAt.slice(0, 10) : 'unknown');
+    setText('[data-ws="version"]', d.app.version);
+    settingsError('');
+    lastFocus = document.activeElement;
+    $('#settings-backdrop').hidden = false;
+    $('#settings-drawer').hidden = false;
+    $('#s-name').focus();
+  }
+
+  function closeSettings(revert) {
+    if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
+    $('#settings-backdrop').hidden = true;
+    $('#settings-drawer').hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  function settingsError(msg, conflict) {
+    setText('#settings-error-text', msg);
+    $('#settings-error').hidden = !msg;
+    $('#settings-error-actions').hidden = !conflict;
+  }
+
+  function previewSettingsTheme() {
+    var t = $('input[name="s-theme"]:checked');
+    var a = $('input[name="s-accent"]:checked');
+    applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+  }
+
+  function settingsSubmit(ev) {
+    ev.preventDefault();
+    settingsError('');
+    var p = state.boot.profile;
+    var name = $('#s-name').value.trim();
+    var year = parseInt($('#s-year').value, 10);
+    if (!name) { settingsError('Display name is required.'); return; }
+    if (!(year >= 2020 && year <= 2100)) { settingsError('Planning year must be between 2020 and 2100.'); return; }
+    var t = $('input[name="s-theme"]:checked');
+    var a = $('input[name="s-accent"]:checked');
+    var patch = {};
+    if (name !== p.displayName) patch.displayName = name;
+    if (year !== p.selectedYear) patch.selectedYear = year;
+    if (t && t.value !== p.theme) patch.theme = t.value;
+    if (a && a.value !== p.accent) patch.accent = a.value;
+    if (!Object.keys(patch).length) { closeSettings(false); return; }
+    saveProfilePatch(patch, $('#settings-save')).then(function (ok) { if (ok) closeSettings(false); });
+  }
+
+  /** Shared by drawer and the year banner. Resolves true on confirmed save. */
+  function saveProfilePatch(patch, button) {
+    if (button) button.disabled = true;
+    var key = 'settings:' + JSON.stringify(patch);
+    return api('saveSettings', patch, requestIdFor(key), state.boot.profile.settingsVersion).then(function (profile) {
+      settle(key);
+      state.boot.profile = profile;
+      state.yearBannerDismissed = false;
+      renderShell(state.boot);
+      toast('Settings saved.');
+      return true;
+    }).catch(function (err) {
+      if (err.code === 'CONFLICT') settle(key);
+      if ($('#settings-drawer').hidden) toast(err.message || 'Could not save settings.', true);
+      else settingsError(err.message || 'Could not save settings.', err.code === 'CONFLICT');
+      return false;
+    }).then(function (ok) {
+      if (button) button.disabled = false;
+      return ok;
+    });
+  }
+
+  function reloadAfterConflict() {
+    api('getBootstrap').then(function (data) {
+      state.boot = data;
+      if (data.state === 'ready') { renderShell(data); openSettings(); }
+    }).catch(function (err) { settingsError(err.message || 'Could not reload.'); });
+  }
+
+  /* ---------------- Wire up ---------------- */
+  function bind() {
+    if (window.__LP_DEMO__) $('#demo-banner').hidden = false;
+    $('#boot-retry').addEventListener('click', boot);
+    $('#onboarding-form').addEventListener('submit', onboardingSubmit);
+    $('#ob-theme').addEventListener('change', function () {
+      var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
+      applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+    });
+    $('#ob-accent').addEventListener('change', function () {
+      var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
+      applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+    });
+
+    $all('[data-nav]').forEach(function (b) {
+      b.addEventListener('click', function () { navigate(b.getAttribute('data-nav')); });
+    });
+    $all('[data-horizon]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.horizon = b.getAttribute('data-horizon');
+        $all('[data-horizon]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+        if (state.boot && state.boot.state === 'ready') renderAgenda(state.boot);
+      });
+    });
+
+    $('#f-unscheduled').addEventListener('change', syncEntryVisibility);
+    $('#f-allday').addEventListener('change', syncEntryVisibility);
+    $('#details-toggle').addEventListener('click', function () {
+      var open = this.getAttribute('aria-expanded') !== 'true';
+      this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      $('#f-details').hidden = !open;
+    });
+    $('#entry-form').addEventListener('submit', function (ev) { ev.preventDefault(); });
+
+    $('#year-switch-today').addEventListener('click', function () {
+      saveProfilePatch({ selectedYear: parseInt(state.boot.today.slice(0, 4), 10) }, this);
+    });
+    $('#year-keep').addEventListener('click', function () {
+      state.yearBannerDismissed = true;
+      $('#year-banner').hidden = true;
+    });
+
+    $all('[data-open-settings]').forEach(function (b) { b.addEventListener('click', openSettings); });
+    $('#settings-close').addEventListener('click', function () { closeSettings(true); });
+    $('#settings-cancel').addEventListener('click', function () { closeSettings(true); });
+    $('#settings-backdrop').addEventListener('click', function () { closeSettings(true); });
+    $('#settings-form').addEventListener('submit', settingsSubmit);
+    $('#settings-form').addEventListener('change', function (ev) {
+      if (ev.target && (ev.target.name === 's-theme' || ev.target.name === 's-accent')) previewSettingsTheme();
+    });
+    $('#settings-reload').addEventListener('click', reloadAfterConflict);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !$('#settings-drawer').hidden) closeSettings(true);
+    });
+
+    window.addEventListener('beforeunload', function (ev) {
+      var dirty = $('#f-title') && $('#f-title').value.trim() && !$('#shell').hidden;
+      if (dirty) { ev.preventDefault(); ev.returnValue = ''; }
+    });
+
+    syncEntryVisibility();
+  }
+
+  bind();
+  boot();
+})();
+</script>

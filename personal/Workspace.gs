@@ -1,0 +1,227 @@
+/**
+ * LifePlanner OS — Workspace.gs
+ * Per-user private workspace: one workbook + one Drive folder tree owned by
+ * the signed-in account. IDs are stored ONLY in that account's User Properties
+ * and resolved server-side on every call. Provisioning is idempotent,
+ * checkpointed and runs under the user lock.
+ */
+
+function userProps_() {
+  return PropertiesService.getUserProperties();
+}
+
+function withUserLock_(fn) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(APP.LOCK_TIMEOUT_MS)) {
+    fail_(ERR.BUSY, 'Another LifePlanner action is still running. Please try again.', true);
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function provisionState_() {
+  return userProps_().getProperty(USER_PROP.PROVISION_STATE) || PROVISION_STATES.NONE;
+}
+
+/**
+ * Open a Drive item by a server-held ID and verify it belongs to the caller
+ * and is not trashed. Fails closed; never falls back to searching Drive.
+ */
+function openOwnedFile_(id, identity, kind) {
+  var item;
+  try {
+    item = kind === 'folder' ? DriveApp.getFolderById(id) : DriveApp.getFileById(id);
+  } catch (e) {
+    fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' could not be opened. It may have been deleted or access was removed.');
+  }
+  if (item.isTrashed()) {
+    fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' is in the Drive trash. Restore it from Drive, then reopen LifePlanner.');
+  }
+  var owner = item.getOwner();
+  var ownerEmail = owner ? normalizeEmail_(owner.getEmail()) : '';
+  if (ownerEmail !== identity.email) {
+    fail_(ERR.STORAGE_ERROR, 'Workspace ownership check failed. LifePlanner only uses storage owned by your account.');
+  }
+  return item;
+}
+
+/** Report (not change) the link-sharing state of workspace storage. */
+function sharingStatus_(item) {
+  try {
+    return item.getSharingAccess() === DriveApp.Access.PRIVATE ? 'private' : 'link_shared';
+  } catch (e) {
+    return 'unknown';
+  }
+}
+
+/**
+ * Resolve the caller's workspace for every protected endpoint.
+ * @return {{identity:Object, ss:Spreadsheet, settings:Object}}
+ */
+function requireWorkspace_() {
+  var identity = requireIdentity_();
+  var props = userProps_();
+  if (props.getProperty(USER_PROP.PROVISION_STATE) !== PROVISION_STATES.READY) {
+    fail_(ERR.NOT_PROVISIONED, 'Your private workspace is not set up yet.');
+  }
+  var ssId = props.getProperty(USER_PROP.SPREADSHEET_ID);
+  if (!ssId) fail_(ERR.NOT_PROVISIONED, 'Your private workspace is not set up yet.');
+  openOwnedFile_(ssId, identity, 'workbook');
+  var ss;
+  try {
+    ss = SpreadsheetApp.openById(ssId);
+  } catch (e) {
+    fail_(ERR.STORAGE_ERROR, 'Your private workbook could not be opened.', true);
+  }
+  return { identity: identity, ss: ss, settings: readSettings_(ss) };
+}
+
+/** Validate onboarding input (pure; unit-tested). */
+function validateOnboarding_(input) {
+  var p = whitelist_(input, ['displayName', 'selectedYear', 'theme', 'accent', 'starterTags'], 'Setup');
+  return {
+    displayName: cleanText_(p.displayName, { label: 'Display name', required: true, max: LIMITS.DISPLAY_NAME }),
+    selectedYear: intInRange_(p.selectedYear === undefined ? APP.DEFAULT_YEAR : p.selectedYear, APP.MIN_YEAR, APP.MAX_YEAR, 'Planning year'),
+    theme: oneOf_(p.theme === undefined ? 'system' : p.theme, THEMES, 'Theme'),
+    accent: oneOf_(p.accent === undefined ? 'forest' : p.accent, Object.keys(ACCENTS), 'Accent'),
+    starterTags: p.starterTags === undefined ? true : p.starterTags === true
+  };
+}
+
+/**
+ * Idempotent provisioning. Safe to call repeatedly or concurrently:
+ *  - each created resource ID is persisted immediately (checkpoint)
+ *  - existing resources are reused, never recreated or overwritten
+ *  - seeds are de-duplicated by normalized name
+ * @return {{state:string, created:Object}}
+ */
+function provisionWorkspace_(identity, input) {
+  var profile = validateOnboarding_(input);
+  return withUserLock_(function () {
+    var props = userProps_();
+    var created = { rootFolder: false, documentsFolder: false, workbook: false, tabs: [], categories: 0, tags: 0 };
+
+    if (props.getProperty(USER_PROP.PROVISION_STATE) !== PROVISION_STATES.READY) {
+      props.setProperty(USER_PROP.PROVISION_STATE, PROVISION_STATES.IN_PROGRESS);
+    }
+
+    // 1. Root folder
+    var rootId = props.getProperty(USER_PROP.ROOT_FOLDER_ID);
+    var root;
+    if (rootId) {
+      root = openOwnedFile_(rootId, identity, 'folder');
+    } else {
+      root = DriveApp.createFolder(APP.ROOT_FOLDER_NAME);
+      props.setProperty(USER_PROP.ROOT_FOLDER_ID, root.getId());
+      created.rootFolder = true;
+    }
+    props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'root_folder');
+
+    // 2. Documents folder (attachments land here in Sprint 4)
+    var docsId = props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID);
+    if (docsId) {
+      openOwnedFile_(docsId, identity, 'folder');
+    } else {
+      var docs = root.createFolder(APP.DOCUMENTS_FOLDER_NAME);
+      props.setProperty(USER_PROP.DOCUMENTS_FOLDER_ID, docs.getId());
+      created.documentsFolder = true;
+    }
+    props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'documents_folder');
+
+    // 3. Workbook
+    var ssId = props.getProperty(USER_PROP.SPREADSHEET_ID);
+    var ss;
+    if (ssId) {
+      openOwnedFile_(ssId, identity, 'workbook');
+      ss = SpreadsheetApp.openById(ssId);
+    } else {
+      ss = SpreadsheetApp.create(APP.WORKBOOK_NAME);
+      props.setProperty(USER_PROP.SPREADSHEET_ID, ss.getId());
+      created.workbook = true;
+      DriveApp.getFileById(ss.getId()).moveTo(root);
+    }
+    try { ss.setSpreadsheetTimeZone(APP.TIMEZONE); } catch (e) { /* non-fatal */ }
+    props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'workbook');
+
+    // 4. Schema (additive, fail-closed)
+    var schemaReport = ensureSchema_(ss);
+    created.tabs = schemaReport.created;
+    props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'schema');
+
+    // 5. Seeds — de-duplicated by normalized name, so a resumed setup never reseeds.
+    created.categories = seedCategories_(ss);
+    if (profile.starterTags) created.tags = seedStarterTags_(ss);
+    props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'seeds');
+
+    // 6. Settings. Existing preferences are preserved on re-run; only blanks are filled.
+    var existing = readSettings_(ss);
+    var values = {
+      locale: existing.locale || APP.LOCALE,
+      timezone: existing.timezone || APP.TIMEZONE,
+      week_start: existing.week_start || APP.WEEK_START,
+      display_name: existing.display_name || profile.displayName,
+      selected_year: existing.selected_year || String(profile.selectedYear),
+      theme: existing.theme || profile.theme,
+      accent: existing.accent || profile.accent,
+      settings_version: existing.settings_version || '1',
+      provisioned_at: existing.provisioned_at || nowIso_()
+    };
+    writeSettings_(ss, values);
+
+    // 7. Verify, then record schema version + ready state LAST.
+    verifySchema_(ss);
+    writeSettings_(ss, { schema_version: String(APP.SCHEMA_VERSION), provisioning_state: PROVISION_STATES.READY });
+    props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'done');
+    props.setProperty(USER_PROP.PROVISION_STATE, PROVISION_STATES.READY);
+    return { state: PROVISION_STATES.READY, created: created };
+  });
+}
+
+function verifySchema_(ss) {
+  SCHEMA_TAB_ORDER.forEach(function (tab) { openTable_(ss, tab); });
+}
+
+function seedCategories_(ss) {
+  var table = openTable_(ss, 'Categories');
+  var rows = readAll_(table);
+  var have = {};
+  rows.forEach(function (r) { have[r.normalized_name || normalizeCategoryName_(r.name)] = true; });
+  var now = nowIso_();
+  var order = rows.length;
+  var inserts = [];
+  DEFAULT_CATEGORIES.forEach(function (c) {
+    var key = normalizeCategoryName_(c.name);
+    if (have[key]) return;
+    order += 1;
+    inserts.push({
+      category_id: newId_(), name: c.name, icon: c.icon, color: c.color, sort_order: order, active: true,
+      normalized_name: key, created_at: now, updated_at: now, version: 1
+    });
+    have[key] = true;
+  });
+  appendRecords_(table, inserts);
+  return inserts.length;
+}
+
+function seedStarterTags_(ss) {
+  var table = openTable_(ss, 'Tags');
+  var have = {};
+  readAll_(table).forEach(function (r) { have[r.normalized_name || normalizeTagName_(r.name)] = true; });
+  var now = nowIso_();
+  var inserts = [];
+  STARTER_TAGS.forEach(function (name) {
+    var key = normalizeTagName_(name);
+    if (have[key]) return;
+    inserts.push({
+      tag_id: newId_(), name: name, normalized_name: key, color: '', active: true,
+      created_at: now, updated_at: now, description: '', aliases_json: '[]', archived_at: '',
+      merged_into_tag_id: '', version: 1
+    });
+    have[key] = true;
+  });
+  appendRecords_(table, inserts);
+  return inserts.length;
+}

@@ -1,0 +1,13 @@
+{
+  "name": "lifeplanner-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LifePlanner OS 2027 — Google Apps Script web app (personal planner). Local test harness only; no runtime npm dependencies.",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "preview": "node tools/build-preview.js",
+    "screenshots": "node tools/build-preview.js && node tools/screenshots.js"
+  }
+}
