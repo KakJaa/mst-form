@@ -511,6 +511,55 @@
   }
   function renderBackups() { api('listBackups').then(showBackups).catch(function () { /* optional */ }); }
 
+  /* ======================= Archived items (restore / delete permanently) ======================= */
+  var archiveDrawer = null;
+  var archQuery = '';
+  function openArchive() {
+    archiveDrawer = drawer('archive-drawer', 'Archived items');
+    clear(archiveDrawer.body);
+    var q = el('input', { type: 'search', placeholder: 'Search archived items', 'aria-label': 'Search archived items', value: archQuery });
+    var list = el('div', { className: 'doc-list', id: 'archive-list' });
+    var t = null;
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { archQuery = q.value.trim(); loadArchive(); }, 300); });
+    archiveDrawer.body.appendChild(el('p', { className: 'hint', text: 'Archived activities are hidden from your lists and dashboard. Restore brings one back; Delete permanently removes it from your Sheet (files stay in your Drive).' }));
+    archiveDrawer.body.appendChild(q);
+    archiveDrawer.body.appendChild(list);
+    openDrawer(archiveDrawer);
+    loadArchive();
+  }
+  function loadArchive() {
+    var list = $('#archive-list');
+    if (!list) return;
+    api('listArchivedTasks', { search: archQuery }).then(function (res) {
+      clear(list);
+      if (!res.items.length) { list.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: archQuery ? 'No archived items match.' : 'Nothing archived.' })])); return; }
+      res.items.forEach(function (it) {
+        var restore = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, ['Restore']);
+        var del = el('button', { type: 'button', className: 'btn btn-danger btn-sm' }, ['Delete permanently']);
+        restore.addEventListener('click', function () {
+          restore.disabled = true;
+          api('restoreTask', it.id, it.version, uuid()).then(function (r) { toast('Restored "' + it.title + '".'); LP.applyMutation(r); loadArchive(); })
+            .catch(function (e) { toast(e.message || 'Could not restore.', true); restore.disabled = false; });
+        });
+        del.addEventListener('click', function () {
+          if (!window.confirm('Delete "' + it.title + '" permanently?\n\nThis removes it from your Sheet and cannot be undone. Attached files stay in your Drive.')) return;
+          del.disabled = true;
+          api('deleteTaskPermanently', it.id, it.version, uuid()).then(function (r) { toast('Deleted permanently.'); LP.applyMutation(r); loadArchive(); })
+            .catch(function (e) { toast(e.message || 'Could not delete.', true); del.disabled = false; });
+        });
+        var when = it.unscheduled ? 'No date' : LP.shortDate(it.startDate);
+        list.appendChild(el('div', { className: 'doc-row' }, [
+          el('span', { className: 'kpi-icon tone-lavender' }, [icon('inbox')]),
+          el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: it.title }),
+            el('div', { className: 'muted small', text: when + ' · archived ' + LP.shortDate(String(it.archivedAt).slice(0, 10)) })]),
+          el('div', { className: 'doc-actions' }, [restore, del])
+        ]));
+      });
+      if (res.pages > 1) list.appendChild(el('p', { className: 'hint', text: 'Showing the newest ' + res.items.length + ' of ' + res.total + '. Use search to find older items.' }));
+    }).catch(function (e) { clear(list); list.appendChild(el('p', { className: 'hint', text: e.message || 'Could not load archived items.' })); });
+  }
+  window.LPArchive = { refresh: loadArchive };
+
   /* ======================= Hooks into the core client ======================= */
   // Load attachments whenever the activity drawer opens or changes task.
   var detailObserver = new MutationObserver(function () {
@@ -526,6 +575,8 @@
     if (fs) fs.hidden = !!t.archived;
   });
   function hook() {
+    var oa = $('#open-archived');
+    if (oa) oa.addEventListener('click', openArchive);
     var dr = $('#detail-drawer');
     if (dr) detailObserver.observe(dr, { attributes: true, attributeFilter: ['hidden'] });
     var sd = $('#settings-drawer');

@@ -387,6 +387,40 @@ async function smallTargets(page) {
       await ctx.close();
     }
 
+    // 2f) Archived items: restore and permanent delete
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      page.on('dialog', (d) => d.accept());
+      await page.goto(PREVIEW + '?state=ready');
+      await page.waitForSelector('#agenda .agenda-item');
+      const title = '[DEMO] Online course module 3';
+      await page.click(`#agenda button[aria-label="Open ${title}"]`);
+      await page.click('#d-do-archive');
+      await page.click('#d-confirm-yes');
+      await page.waitForSelector('#d-archived-actions:not([hidden])');
+      check('archived activity shows Restore + Delete permanently', await page.isVisible('#d-do-delete'));
+      await page.click('#detail-close');
+      await page.click('#open-archived');
+      await page.waitForFunction((t) => (document.querySelector('#archive-list') || {}).textContent && document.querySelector('#archive-list').textContent.includes(t), title);
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-archived-items.png') });
+      await page.click('#archive-list button:has-text("Restore")');
+      await page.waitForFunction((t) => Array.from(document.querySelectorAll('#agenda .agenda-title')).some((n) => n.textContent === t), title);
+      check('Archived items: Restore brings it back to the list', true);
+      await page.click('#archive-drawer button[aria-label="Close"]');
+      await page.click(`#agenda button[aria-label="Open ${title}"]`);
+      await page.click('#d-do-archive');
+      await page.click('#d-confirm-yes');
+      await page.waitForSelector('#d-archived-actions:not([hidden])');
+      await page.click('#d-do-delete');
+      await page.click('#d-confirm-yes');
+      await page.waitForSelector('#detail-drawer', { state: 'hidden' });
+      await page.click('#open-archived');
+      await page.waitForFunction(() => /Nothing archived/.test((document.querySelector('#archive-list') || {}).textContent || ''));
+      check('Delete permanently removes it (not in list, not in archive)', !(await page.evaluate((t) => Array.from(document.querySelectorAll('#agenda .agenda-title')).some((n) => n.textContent === t), title)));
+      await ctx.close();
+    }
+
     // 2d) Quick colours & theme from any screen
     {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });

@@ -450,6 +450,57 @@ function setArchived_(ctx, taskId, archived, expectedVersion, requestId) {
   return mutationResult_(ctx.ss, ref.taskId);
 }
 
+/** Archived activities, newest archived first (for the "Archived items" view). */
+function listArchivedTasks_(ctx, query) {
+  var q = whitelist_(query || {}, ['search', 'page'], 'Query');
+  var search = cleanText_(q.search === undefined ? '' : q.search, { label: 'Search', max: 100 }).toLowerCase();
+  var page = q.page === undefined ? 1 : intInRange_(q.page, 1, 10000, 'Page');
+  var now = localNow_();
+  var rows = loadTasks_(ctx.ss).rows.filter(function (t) {
+    return t.archived_at && t.item_type !== 'goal' &&
+      (!search || (t.title + ' ' + (t.venue || '') + ' ' + (t.notes || '')).toLowerCase().indexOf(search) !== -1);
+  }).sort(function (a, b) { return a.archived_at < b.archived_at ? 1 : -1; });
+  var size = LIMITS.PAGE_SIZE_DEFAULT;
+  return {
+    total: rows.length, page: page, pages: Math.max(1, Math.ceil(rows.length / size)),
+    items: rows.slice((page - 1) * size, page * size).map(function (t) {
+      var c = toClientTask_(t, now.date, now.time);
+      c.archivedAt = t.archived_at;
+      return c;
+    })
+  };
+}
+
+/**
+ * Permanently delete ONE activity that is already archived (two-step safety).
+ * Removes its Tasks row and unlinks its documents (files stay in Drive).
+ * A deleted repeat occurrence is not regenerated (generation only moves forward).
+ * The activity log keeps a minimal "deleted" entry for the audit trail.
+ */
+function deleteTaskPermanently_(ctx, taskId, expectedVersion, requestId) {
+  withUserLock_(function () {
+    return runJournaled_(ctx.ss, requestId, 'deleteTaskPermanently', { id: taskId, v: expectedVersion }, function () {
+      var data = loadTasks_(ctx.ss);
+      var row = findTask_(data.rows, taskId);
+      if (!row.archived_at) fail_(ERR.VALIDATION, 'Archive this activity first. Only archived activities can be deleted permanently.');
+      checkVersion_(row, expectedVersion);
+      var links = loadLinks_(ctx.ss);
+      var now = nowIso_();
+      links.rows.forEach(function (l) {
+        if (!l.archived_at && l.entity_type === 'task' && l.entity_id === taskId) updateRecordCells_(links.table, l._row, { archived_at: now });
+      });
+      deleteRecordRow_(data.table, row._row);
+      logActivity_(ctx.ss, taskId, 'delete_permanent', null, { title_removed: true }, requestId);
+      return { entityId: taskId, result: { taskId: taskId, deleted: true } };
+    }, { entityId: taskId, recover: function (id) {
+      return loadTasks_(ctx.ss).rows.some(function (t) { return t.task_id === id; }) ? null : { taskId: id, deleted: true };
+    } });
+  });
+  var out = mutationResult_(ctx.ss, taskId);
+  out.deleted = true;
+  return out;
+}
+
 /** Planner list for a Day/Week/Month/Year window, plus overdue and unscheduled backlog. */
 function listTasks_(ctx, query) {
   var q = whitelist_(query || {}, ['view', 'date', 'includeArchived'], 'Query');

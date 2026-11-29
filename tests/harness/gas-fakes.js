@@ -182,6 +182,7 @@ function createGoogleFakes(opts = {}) {
       getLastRow: () => sheet.lastRow(),
       getLastColumn: () => sheet.lastCol(),
       getMaxRows: () => Math.max(1000, sheet.cells.length),
+      deleteRow: (r) => { if (r < 2) throw new Error('Refusing to delete header row in fake'); sheet.cells.splice(r - 1, 1); },
       setFrozenRows: (n) => { sheet.frozen = n; },
       getRange(row, col, numRows = 1, numCols = 1) {
         if (row < 1 || col < 1 || numRows < 1 || numCols < 1) throw new Error('Range out of bounds');

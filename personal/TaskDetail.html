@@ -67,7 +67,10 @@
         <button type="button" class="btn btn-secondary" id="d-do-cancel">Cancel activity</button>
         <button type="button" class="btn btn-secondary" id="d-do-archive">Archive</button>
       </div>
-      <button type="button" class="btn btn-secondary btn-block" id="d-do-restore" hidden>Restore</button>
+      <div class="save-row" id="d-archived-actions" hidden>
+        <button type="button" class="btn btn-secondary" id="d-do-restore">Restore</button>
+        <button type="button" class="btn btn-danger" id="d-do-delete">Delete permanently</button>
+      </div>
       <div id="d-confirm" class="banner banner-warning" role="alertdialog" aria-live="assertive" hidden>
         <svg class="icon"><use href="#i-alert"/></svg>
         <div><p id="d-confirm-text"></p>

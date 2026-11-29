@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-29T09:56:36.823Z",
+  "runAt": "2026-11-29T10:02:01.769Z",
   "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
   "results": [
     {
@@ -120,7 +120,7 @@
     {
       "name": "onboarding: lands on planner with personalised greeting",
       "ok": true,
-      "detail": "Good afternoon, Aisyah Rahman"
+      "detail": "Good evening, Aisyah Rahman"
     },
     {
       "name": "planner: year banner shown when today is outside planning year",
@@ -379,6 +379,21 @@
     },
     {
       "name": "details: action confirmed with \"✓ Saved at HH:MM\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archived activity shows Restore + Delete permanently",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Archived items: Restore brings it back to the list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Delete permanently removes it (not in list, not in archive)",
       "ok": true,
       "detail": ""
     },

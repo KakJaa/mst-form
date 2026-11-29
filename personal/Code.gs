@@ -281,3 +281,14 @@ function createBackup(requestId) {
 function listBackups() {
   return respond_(null, function () { return listBackups_(requireWorkspace_()); });
 }
+
+/* ---------- Archive management ---------- */
+
+function listArchivedTasks(query) {
+  return respond_(null, function () { return listArchivedTasks_(requireWorkspace_(), query); });
+}
+
+/** Only for activities that are already archived; removes the row permanently (files stay in Drive). */
+function deleteTaskPermanently(taskId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return deleteTaskPermanently_(requireWorkspace_(), taskId, expectedVersion, requestId); });
+}

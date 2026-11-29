@@ -73,6 +73,12 @@ function updateRecordCells_(table, rowNumber, changes) {
   });
 }
 
+/** Physically remove one data row (never the header). Use only for explicit, confirmed permanent deletes. */
+function deleteRecordRow_(table, rowNumber) {
+  if (rowNumber < 2) fail_(ERR.STORAGE_ERROR, 'Refusing to delete the header row.');
+  table.sheet.deleteRow(rowNumber);
+}
+
 function stripInternal_(rec) {
   var out = {};
   Object.keys(rec).forEach(function (k) { if (k.charAt(0) !== '_') out[k] = rec[k]; });
