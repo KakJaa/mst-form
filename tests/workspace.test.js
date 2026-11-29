@@ -199,3 +199,13 @@ test('revoked account loses access to its endpoints (data untouched)', () => {
   const props = world.userProps['alice@example.com'];
   assert.ok(world.spreadsheets[props.LP_SPREADSHEET_ID], 'revocation does not delete data');
 });
+
+test('setup failure names the step and Google reason, with emails/IDs redacted', () => {
+  const { app, world } = loadApp();
+  world.failNext.createSpreadsheet = true;
+  const r = provision(app);
+  assert.equal(r.ok, false);
+  assert.match(r.error.message, /step: create_workbook/);
+  assert.match(r.error.message, /Service error: Spreadsheets/);
+  assert.equal(app.safeErrorDetail_(new Error('No access for alice@example.com to 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789')), 'No access for [email] to [id]');
+});

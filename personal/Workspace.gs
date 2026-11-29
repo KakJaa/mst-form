@@ -100,7 +100,29 @@ function validateOnboarding_(input) {
  */
 function provisionWorkspace_(identity, input) {
   var profile = validateOnboarding_(input);
-  return withUserLock_(function () {
+  var step = 'start';
+  try {
+    return withUserLock_(function () {
+      return provisionSteps_(identity, profile, function (s) { step = s; });
+    });
+  } catch (err) {
+    if (err instanceof AppError_) throw err;
+    var detail = safeErrorDetail_(err);
+    try { console.error('LifePlanner setup failed at step ' + step + ': ' + detail); } catch (e) { /* ignore */ }
+    throw new AppError_(ERR.STORAGE_ERROR,
+      'Setup could not finish (step: ' + step + '). Google said: ' + detail, true);
+  }
+}
+
+/** Google error text with emails and long IDs blanked, for troubleshooting without personal data. */
+function safeErrorDetail_(err) {
+  var msg = String((err && err.message) || err || 'Unknown error');
+  msg = msg.replace(/[^\s@]+@[^\s@]+/g, '[email]').replace(/[A-Za-z0-9_-]{25,}/g, '[id]');
+  return msg.slice(0, 240);
+}
+
+function provisionSteps_(identity, profile, mark) {
+  {
     var props = userProps_();
     var created = { rootFolder: false, documentsFolder: false, workbook: false, tabs: [], categories: 0, tags: 0 };
 
@@ -109,6 +131,7 @@ function provisionWorkspace_(identity, input) {
     }
 
     // 1. Root folder
+    mark('create_folder');
     var rootId = props.getProperty(USER_PROP.ROOT_FOLDER_ID);
     var root;
     if (rootId) {
@@ -121,6 +144,7 @@ function provisionWorkspace_(identity, input) {
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'root_folder');
 
     // 2. Documents folder (attachments land here in Sprint 4)
+    mark('create_documents_folder');
     var docsId = props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID);
     if (docsId) {
       openOwnedFile_(docsId, identity, 'folder');
@@ -132,6 +156,7 @@ function provisionWorkspace_(identity, input) {
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'documents_folder');
 
     // 3. Workbook
+    mark('create_workbook');
     var ssId = props.getProperty(USER_PROP.SPREADSHEET_ID);
     var ss;
     if (ssId) {
@@ -141,21 +166,25 @@ function provisionWorkspace_(identity, input) {
       ss = SpreadsheetApp.create(APP.WORKBOOK_NAME);
       props.setProperty(USER_PROP.SPREADSHEET_ID, ss.getId());
       created.workbook = true;
+      mark('move_workbook_into_folder');
       DriveApp.getFileById(ss.getId()).moveTo(root);
     }
     try { ss.setSpreadsheetTimeZone(APP.TIMEZONE); } catch (e) { /* non-fatal */ }
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'workbook');
 
     // 4. Schema (additive, fail-closed)
+    mark('create_tabs');
     var schemaReport = ensureSchema_(ss);
     created.tabs = schemaReport.created;
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'schema');
 
+    mark('seed_categories_tags');
     // 5. Seeds — de-duplicated by normalized name, so a resumed setup never reseeds.
     created.categories = seedCategories_(ss);
     if (profile.starterTags) created.tags = seedStarterTags_(ss);
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'seeds');
 
+    mark('save_settings');
     // 6. Settings. Existing preferences are preserved on re-run; only blanks are filled.
     var existing = readSettings_(ss);
     var values = {
@@ -177,7 +206,7 @@ function provisionWorkspace_(identity, input) {
     props.setProperty(USER_PROP.PROVISION_CHECKPOINT, 'done');
     props.setProperty(USER_PROP.PROVISION_STATE, PROVISION_STATES.READY);
     return { state: PROVISION_STATES.READY, created: created };
-  });
+  }
 }
 
 function verifySchema_(ss) {

@@ -73,7 +73,12 @@ function provisionWorkspace(input, requestId) {
     validRequestId_(requestId);
     var identity = requireIdentity_();
     provisionWorkspace_(identity, input);
-    return bootstrapReady_(requireWorkspace_());
+    try {
+      return bootstrapReady_(requireWorkspace_());
+    } catch (err) {
+      if (err instanceof AppError_) throw err;
+      throw new AppError_(ERR.STORAGE_ERROR, 'Workspace was created but could not be opened (step: open_workspace). Google said: ' + safeErrorDetail_(err), true);
+    }
   });
 }
 
