@@ -114,7 +114,7 @@ h3 { font-size: 16px; line-height: 1.4; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label, .field-label { font-size: 14px; font-weight: 600; color: var(--text); }
 .hint { font-size: 14px; color: var(--text-muted); }
-input[type="text"], input[type="date"], input[type="time"], input[type="number"], input[type="url"], select, textarea {
+input[type="text"], input[type="search"], input[type="date"], input[type="time"], input[type="number"], input[type="url"], select, textarea {
   width: 100%; min-height: 44px; padding: 10px 12px;
   font: inherit; font-size: 16px; /* 16px prevents iOS zoom on focus */
   color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
@@ -306,6 +306,67 @@ button.agenda-item:hover { filter: brightness(0.98); }
 .subnav button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .subnav button { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 400px) { .subnav button { font-size: 13px; } .segmented button { font-size: 14px; } }
+
+/* ---------- Sprint 4: documents ---------- */
+.doc-list { display: flex; flex-direction: column; gap: 8px; }
+.doc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.doc-main { min-width: 0; overflow-wrap: anywhere; }
+.doc-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.btn-sm { min-height: 44px; padding: 6px 12px; font-size: 14px; }
+.spinner-sm { width: 28px; height: 28px; border-width: 3px; }
+.queue-failed { box-shadow: inset 3px 0 0 var(--danger); }
+.tag-toggle { border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; min-height: 44px; }
+.tag-toggle.is-on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.tag-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.tag-row.is-archived { opacity: .85; }
+.tag-new-row input { max-width: none; flex: 1; }
+.drawer.drawer-top { z-index: 70; }
+.drawer-backdrop#link-drawer-bd, .drawer-backdrop#doc-drawer-bd, .drawer-backdrop#attach-drawer-bd { z-index: 65; }
+@media (max-width: 480px) { .doc-row { grid-template-columns: auto minmax(0, 1fr); } .doc-actions { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* ---------- Sprint 5: charts (palette validated with the dataviz validator, light + dark) ---------- */
+:root { --series-1: #3F8A5F; --series-2: #8E6CC0; --grid: #E6DFD0; --axis: #56635E; }
+:root[data-theme="dark"] { --series-1: #4FA673; --series-2: #9C80D0; --grid: #2C3934; --axis: #A7B4AD; }
+.chart-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.chart-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chart { display: block; max-width: 100%; overflow: visible; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .baseline { stroke: var(--axis); stroke-width: 1; }
+.chart .axis { fill: var(--axis); font-size: 11px; }
+.chart .mark.series-1, .hbar-fill.series-1, .legend-swatch.series-1 { fill: var(--series-1); background: var(--series-1); }
+.chart .mark.series-2, .hbar-fill.series-2, .legend-swatch.series-2 { fill: var(--series-2); background: var(--series-2); }
+.chart .hit { fill: transparent; }
+.chart g:focus-visible .mark, .chart g:hover .mark { opacity: .8; }
+.chart g:focus { outline: none; }
+.chart g:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: var(--text); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.hbars { display: flex; flex-direction: column; gap: 6px; }
+.hbar { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; gap: 10px; align-items: center; min-height: 32px; border-radius: 8px; padding: 2px 4px; }
+.hbar:hover, .hbar:focus-visible { background: var(--surface-2); }
+.hbar-label { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.hbar-fill { display: block; height: 100%; border-radius: 0 6px 6px 0; }
+.hbar-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.heat-wrap { overflow-x: auto; }
+.heat { stroke: var(--surface); stroke-width: 1; }
+.heat-0 { fill: var(--surface-2); }
+.heat-1 { fill: color-mix(in srgb, var(--series-1) 30%, var(--surface)); }
+.heat-2 { fill: color-mix(in srgb, var(--series-1) 55%, var(--surface)); }
+.heat-3 { fill: color-mix(in srgb, var(--series-1) 78%, var(--surface)); }
+.heat-4 { fill: var(--series-1); }
+.chart-tip { position: fixed; z-index: 80; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); max-width: 260px; }
+.chart-table summary { cursor: pointer; color: var(--accent-text); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.data-table th, .data-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.filter-card { display: flex; flex-direction: column; gap: 10px; }
+.filter-more summary { cursor: pointer; color: var(--accent-text); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.filter-more[open] { display: flex; flex-direction: column; gap: 12px; }
+.filter-group { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.active-filters:empty { display: none; }
+.kpis-dash .kpi-value { font-size: 26px; }
+@media (min-width: 1024px) { .chart-grid { grid-template-columns: 1fr 1fr; } .kpis-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Dashboard ---------- */
 .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

@@ -1,0 +1,541 @@
+<script>
+/* LifePlanner OS — ClientDash.html (Sprint 5)
+ * Dashboard analytics on ONE server-computed cohort, hand-drawn accessible SVG
+ * charts (no external libraries), documents explorer with receipt totals, CSV
+ * export. Every chart has a data-table alternative; tapping a mark applies a filter. */
+(function () {
+  'use strict';
+  var LP = window.LP;
+  if (!LP) return;
+  var el = LP.el, icon = LP.icon, $ = LP.$, clear = LP.clear, api = LP.api, toast = LP.toast;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var STATUS_LABEL = { pending: 'Pending', in_progress: 'In progress', completed: 'Completed', skipped: 'Skipped', cancelled: 'Cancelled', overdue: 'Overdue' };
+
+  function uuid() { return window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); }
+  function svg(tag, attrs, kids) {
+    var n = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function boot() { return LP.state.boot; }
+  function monthLabel(ym) { return LP.MONTHS[+ym.slice(5, 7) - 1].slice(0, 3); }
+
+  /* ======================= Tooltip (hover + keyboard focus) ======================= */
+  var tip = el('div', { className: 'chart-tip', role: 'tooltip', hidden: true });
+  document.body.appendChild(tip);
+  function bindTip(node, text) {
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('aria-label', text);
+    var show = function (x, y) { tip.textContent = text; tip.hidden = false; tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, x + 12) + 'px'; tip.style.top = (y - 36) + 'px'; };
+    node.addEventListener('mousemove', function (e) { show(e.clientX, e.clientY); });
+    node.addEventListener('mouseleave', function () { tip.hidden = true; });
+    node.addEventListener('focus', function () { var r = node.getBoundingClientRect(); show(r.left + r.width / 2, r.top); });
+    node.addEventListener('blur', function () { tip.hidden = true; });
+  }
+  function clickable(node, fn) {
+    node.style.cursor = 'pointer';
+    node.addEventListener('click', fn);
+    node.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
+  }
+
+  /* ======================= Chart primitives ======================= */
+  function chartCard(title, subtitle, body, table, legend) {
+    var det = el('details', { className: 'chart-table' }, [el('summary', { text: 'Show as table' }), table]);
+    return el('section', { className: 'card chart-card' }, [
+      el('h3', { text: title }), subtitle ? el('p', { className: 'muted small', text: subtitle }) : null,
+      legend || null, body, det
+    ]);
+  }
+  function dataTable(head, rows) {
+    return el('table', { className: 'data-table' }, [
+      el('thead', null, [el('tr', null, head.map(function (h) { return el('th', { scope: 'col', text: h }); }))]),
+      el('tbody', null, rows.map(function (r) { return el('tr', null, r.map(function (c) { return el('td', { text: String(c) }); })); }))
+    ]);
+  }
+  function legend(items) {
+    return el('div', { className: 'chart-legend' }, items.map(function (it) {
+      var sw = el('span', { className: 'legend-swatch ' + it.cls });
+      return el('span', { className: 'legend-item' }, [sw, it.label]);
+    }));
+  }
+  function niceMax(v) { if (v <= 4) return 4; var p = Math.pow(10, Math.floor(Math.log10(v))); var n = Math.ceil(v / p); return (n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+  /** Vertical bars, 1-2 series, with recessive grid and baseline-anchored rounded tops. */
+  function barChart(cats, series, opts) {
+    var W = Math.max(280, opts.width || 600), H = 220, padL = 32, padB = 28, padT = 10, padR = 8;
+    var max = niceMax(Math.max.apply(null, [1].concat(series.reduce(function (a, s) { return a.concat(s.values); }, []))));
+    var root = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', height: H, role: 'img', 'aria-label': opts.label, 'class': 'chart' });
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    for (var g = 0; g <= 4; g++) {
+      var y = padT + plotH - (plotH * g / 4);
+      root.appendChild(svg('line', { x1: padL, x2: W - padR, y1: y, y2: y, 'class': 'grid' }));
+      root.appendChild(svg('text', { x: padL - 6, y: y + 4, 'class': 'axis', 'text-anchor': 'end' }, [String(Math.round(max * g / 4))]));
+    }
+    var band = plotW / Math.max(1, cats.length);
+    var gap = 2, bw = Math.max(4, Math.min(28, (band - 8) / series.length - gap));
+    var everyN = Math.ceil(cats.length / Math.max(1, Math.floor(plotW / 34)));
+    cats.forEach(function (c, i) {
+      var x0 = padL + band * i + (band - (bw * series.length + gap * (series.length - 1))) / 2;
+      series.forEach(function (s, si) {
+        var v = s.values[i] || 0;
+        var h = plotH * v / max;
+        var x = x0 + si * (bw + gap);
+        var r = Math.min(4, bw / 2, h);
+        var yTop = padT + plotH - h;
+        var d = h > 0 ? 'M' + x + ',' + (padT + plotH) + ' V' + (yTop + r) + ' Q' + x + ',' + yTop + ' ' + (x + r) + ',' + yTop +
+          ' H' + (x + bw - r) + ' Q' + (x + bw) + ',' + yTop + ' ' + (x + bw) + ',' + (yTop + r) + ' V' + (padT + plotH) + ' Z' : '';
+        var mark = svg('path', { d: d || ('M' + x + ',' + (padT + plotH) + ' h' + bw + ' v-1 h-' + bw + ' Z'), 'class': 'mark ' + s.cls });
+        var hit = svg('rect', { x: x - 2, y: padT, width: bw + 4, height: plotH, 'class': 'hit' });
+        var g2 = svg('g', {}, [mark, hit]);
+        bindTip(g2, c.label + ' — ' + s.name + ': ' + v);
+        if (opts.onClick) clickable(g2, function () { opts.onClick(c); });
+        root.appendChild(g2);
+      });
+      if (i % everyN === 0) root.appendChild(svg('text', { x: padL + band * i + band / 2, y: H - 8, 'class': 'axis', 'text-anchor': 'middle' }, [c.short || c.label]));
+    });
+    root.appendChild(svg('line', { x1: padL, x2: W - padR, y1: padT + plotH, y2: padT + plotH, 'class': 'baseline' }));
+    return root;
+  }
+
+  /** Horizontal bars (one series) with text labels — used for status and category. */
+  function hBars(items, opts) {
+    var box = el('div', { className: 'hbars', role: 'list', 'aria-label': opts.label });
+    if (!items.length) { box.appendChild(el('p', { className: 'hint', text: 'No data for these filters.' })); return box; }
+    var max = Math.max(1, Math.max.apply(null, items.map(function (i) { return i.value; })));
+    items.forEach(function (it) {
+      var fill = el('span', { className: 'hbar-fill ' + (opts.cls || 'series-1') });
+      fill.style.width = Math.max(it.value ? 2 : 0, (it.value / max) * 100) + '%';
+      var row = el('div', { className: 'hbar', role: 'listitem' }, [
+        el('span', { className: 'hbar-label', text: it.label }),
+        el('span', { className: 'hbar-track' }, [fill]),
+        el('span', { className: 'hbar-value', text: it.text || String(it.value) })
+      ]);
+      bindTip(row, it.label + ': ' + (it.text || it.value));
+      if (opts.onClick && it.key !== undefined) clickable(row, function () { opts.onClick(it); });
+      box.appendChild(row);
+    });
+    return box;
+  }
+
+  /** Calendar heatmap (Mon–Sun rows, week columns), sequential single hue. */
+  function heatmap(from, to, counts, width) {
+    var days = [];
+    var d = LP.addDays(from, -((new Date(from + 'T12:00:00Z').getUTCDay() + 6) % 7));
+    while (d <= to && days.length < 380) { days.push(d); d = LP.addDays(d, 1); }
+    var weeks = Math.ceil(days.length / 7);
+    var cell = Math.max(8, Math.min(16, Math.floor((width - 30) / weeks) - 2));
+    var W = 30 + weeks * (cell + 2), H = 7 * (cell + 2) + 4;
+    var max = Math.max(1, Math.max.apply(null, Object.keys(counts).map(function (k) { return counts[k]; }).concat([1])));
+    var root = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, width: Math.min(W, width), height: H * Math.min(W, width) / W, role: 'img', 'aria-label': 'Activity calendar heatmap', 'class': 'chart' });
+    ['M', '', 'W', '', 'F', '', 'S'].forEach(function (lab, i) { if (lab) root.appendChild(svg('text', { x: 0, y: i * (cell + 2) + cell, 'class': 'axis' }, [lab])); });
+    days.forEach(function (day, i) {
+      if (day < from || day > to) return;
+      var c = counts[day] || 0;
+      var lvl = c === 0 ? 0 : Math.min(4, Math.ceil((c / max) * 4));
+      var r = svg('rect', { x: 30 + Math.floor(i / 7) * (cell + 2), y: (i % 7) * (cell + 2), width: cell, height: cell, rx: 3, 'class': 'heat heat-' + lvl });
+      bindTip(r, LP.shortDate(day) + ': ' + c + ' activit' + (c === 1 ? 'y' : 'ies'));
+      root.appendChild(r);
+    });
+    return root;
+  }
+
+  /* ======================= Filters ======================= */
+  var f = null;
+  function defaultFilters() {
+    return { preset: 'year', from: '', to: '', search: '', categories: [], statuses: [], types: [], horizons: [], priorities: [],
+      tagIds: [], tagMode: 'any', attachment: 'any', includeUndated: false, venue: '', page: 1, sort: 'date', dir: 'asc' };
+  }
+  function payload() {
+    var p = {};
+    Object.keys(f).forEach(function (k) { p[k] = f[k]; });
+    if (p.preset !== 'custom') { delete p.from; delete p.to; }
+    if (!p.venue) delete p.venue;
+    return p;
+  }
+
+  function pillGroup(label, options, key) {
+    var wrap = el('fieldset', { className: 'filter-group' }, [el('legend', { className: 'field-label', text: label })]);
+    var row = el('div', { className: 'radio-row' });
+    options.forEach(function (o) {
+      var input = el('input', { type: 'checkbox', value: o[0] });
+      input.checked = f[key].indexOf(o[0]) !== -1;
+      input.addEventListener('change', function () {
+        f[key] = input.checked ? f[key].concat([o[0]]) : f[key].filter(function (x) { return x !== o[0]; });
+        f.page = 1; load();
+      });
+      row.appendChild(el('label', { className: 'radio-pill' }, [input, el('span', { text: o[1] })]));
+    });
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  function filterBar() {
+    var b = boot();
+    var preset = el('select', { id: 'df-preset', 'aria-label': 'Date range' });
+    [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'],
+      ['year', 'Planning year ' + b.profile.selectedYear], ['this_year', 'This calendar year'], ['custom', 'Custom range']]
+      .forEach(function (o) { preset.appendChild(el('option', { value: o[0], text: o[1] })); });
+    preset.value = f.preset;
+    var from = el('input', { type: 'date', 'aria-label': 'From date', value: f.from || '' });
+    var to = el('input', { type: 'date', 'aria-label': 'To date', value: f.to || '' });
+    var custom = el('div', { className: 'field-row', hidden: f.preset !== 'custom' }, [from, to]);
+    preset.addEventListener('change', function () {
+      f.preset = preset.value; custom.hidden = f.preset !== 'custom';
+      if (f.preset === 'custom' && !from.value) { from.value = b.today.slice(0, 8) + '01'; to.value = b.today; }
+      f.from = from.value; f.to = to.value; f.page = 1; load();
+    });
+    [from, to].forEach(function (i) { i.addEventListener('change', function () { f.from = from.value; f.to = to.value; if (f.from && f.to) { f.page = 1; load(); } }); });
+    var search = el('input', { type: 'search', placeholder: 'Search title, venue, notes, tags, files…', 'aria-label': 'Search activities', value: f.search });
+    var t = null;
+    search.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { f.search = search.value.trim(); f.page = 1; load(); }, 350); });
+
+    var tagBox = el('div', { className: 'chip-list' });
+    (b.tags || []).slice(0, 80).forEach(function (tg) {
+      var on = f.tagIds.indexOf(tg.id) !== -1;
+      var btn = el('button', { type: 'button', className: 'chip tag-toggle' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false' }, ['#' + tg.name]);
+      btn.addEventListener('click', function () { f.tagIds = on ? f.tagIds.filter(function (x) { return x !== tg.id; }) : f.tagIds.concat([tg.id]); f.page = 1; load(); });
+      tagBox.appendChild(btn);
+    });
+    var mode = el('select', { 'aria-label': 'Tag match' }, [el('option', { value: 'any', text: 'Any selected tag' }), el('option', { value: 'all', text: 'All selected tags' })]);
+    mode.value = f.tagMode;
+    mode.addEventListener('change', function () { f.tagMode = mode.value; f.page = 1; load(); });
+    var attach = el('select', { 'aria-label': 'Attachments' }, [el('option', { value: 'any', text: 'With or without files' }), el('option', { value: 'with', text: 'Has attachment' }), el('option', { value: 'without', text: 'No attachment' })]);
+    attach.value = f.attachment;
+    attach.addEventListener('change', function () { f.attachment = attach.value; f.page = 1; load(); });
+    var venue = el('input', { type: 'text', placeholder: 'Venue contains…', 'aria-label': 'Venue', value: f.venue });
+    venue.addEventListener('change', function () { f.venue = venue.value.trim(); f.page = 1; load(); });
+    var undated = el('input', { type: 'checkbox' });
+    undated.checked = f.includeUndated;
+    undated.addEventListener('change', function () { f.includeUndated = undated.checked; f.page = 1; load(); });
+
+    var more = el('details', { className: 'filter-more', open: moreOpen }, [
+      el('summary', { text: 'More filters' }),
+      pillGroup('Category', b.categories.map(function (c) { return [c.id, c.name]; }), 'categories'),
+      pillGroup('Status', [['pending', 'Pending'], ['in_progress', 'In progress'], ['completed', 'Completed'], ['overdue', 'Overdue'], ['skipped', 'Skipped'], ['cancelled', 'Cancelled']], 'statuses'),
+      pillGroup('Type', [['task', 'Task'], ['event', 'Event']], 'types'),
+      pillGroup('Planning horizon', [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['annual', 'Annual']], 'horizons'),
+      pillGroup('Priority', [['high', 'High'], ['normal', 'Normal'], ['low', 'Low']], 'priorities'),
+      el('div', { className: 'filter-group' }, [el('div', { className: 'field-label', text: 'Tags' }), mode, tagBox]),
+      el('div', { className: 'field-row' }, [attach, venue]),
+      el('label', { className: 'check' }, [undated, el('span', { text: 'Include items with no date' })])
+    ]);
+    more.addEventListener('toggle', function () { moreOpen = more.open; });
+    return el('section', { className: 'card filter-card', 'aria-label': 'Filters' }, [el('div', { className: 'field-row' }, [preset, search]), custom, more, activeChips()]);
+  }
+  var moreOpen = false;
+
+  function activeChips() {
+    var b = boot();
+    var chips = [];
+    var add = function (label, clearFn) {
+      var x = el('button', { type: 'button', className: 'chip-remove', 'aria-label': 'Remove filter ' + label }, ['×']);
+      x.addEventListener('click', function () { clearFn(); f.page = 1; load(); });
+      chips.push(el('span', { className: 'chip' }, [label, x]));
+    };
+    if (f.search) add('“' + f.search + '”', function () { f.search = ''; });
+    f.categories.forEach(function (id) { add(LP.categoryName(id) || 'Category', function () { f.categories = f.categories.filter(function (x) { return x !== id; }); }); });
+    f.statuses.forEach(function (s) { add(STATUS_LABEL[s], function () { f.statuses = f.statuses.filter(function (x) { return x !== s; }); }); });
+    f.types.forEach(function (s) { add(s, function () { f.types = f.types.filter(function (x) { return x !== s; }); }); });
+    f.horizons.forEach(function (s) { add(s, function () { f.horizons = f.horizons.filter(function (x) { return x !== s; }); }); });
+    f.priorities.forEach(function (s) { add(s + ' priority', function () { f.priorities = f.priorities.filter(function (x) { return x !== s; }); }); });
+    f.tagIds.forEach(function (id) { add('#' + (LP.tagName(id) || 'tag') + (f.tagIds.length > 1 ? ' (' + f.tagMode + ')' : ''), function () { f.tagIds = f.tagIds.filter(function (x) { return x !== id; }); }); });
+    if (f.attachment !== 'any') add(f.attachment === 'with' ? 'Has attachment' : 'No attachment', function () { f.attachment = 'any'; });
+    if (f.venue) add('Venue: ' + f.venue, function () { f.venue = ''; });
+    if (f.includeUndated) add('Incl. undated', function () { f.includeUndated = false; });
+    var row = el('div', { className: 'chip-list active-filters', 'aria-label': 'Active filters' }, chips);
+    if (chips.length) {
+      var clr = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Clear all']);
+      clr.addEventListener('click', function () { var keep = f.preset; var kf = f.from, kt = f.to; f = defaultFilters(); f.preset = keep; f.from = kf; f.to = kt; load(); });
+      row.appendChild(clr);
+    }
+    void b;
+    return row;
+  }
+
+  /* ======================= Render analytics ======================= */
+  var seq = 0;
+  var last = null;
+  function load() {
+    var box = $('#analytics');
+    if (!box) return;
+    var my = ++seq;
+    box.setAttribute('aria-busy', 'true');
+    api('getDashboard', payload()).then(function (d) {
+      if (my !== seq) return;
+      last = d;
+      render(d);
+    }).catch(function (err) {
+      if (my !== seq) return;
+      clear(box);
+      box.appendChild(filterBar());
+      box.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: err.message || 'Could not load the dashboard.' })]));
+    }).then(function () { box.removeAttribute('aria-busy'); });
+  }
+
+  function card(label, value, sub, tone, ic) {
+    return el('div', { className: 'kpi' }, [
+      el('div', { className: 'kpi-head' }, [el('span', { className: 'kpi-icon ' + tone }, [icon(ic)]), label]),
+      el('div', { className: 'kpi-value', text: value }), sub ? el('div', { className: 'muted small', text: sub }) : null
+    ]);
+  }
+
+  function rangeLabel(d) {
+    var a = d.filters.from, b = d.filters.to;
+    return a === b ? LP.shortDate(a) : LP.shortDate(a) + ' – ' + LP.shortDate(b) + ' ' + b.slice(0, 4);
+  }
+
+  function render(d) {
+    var box = $('#analytics');
+    var full = Math.max(280, (box.clientWidth || 600) - 40);
+    // Charts sit in a 2-column grid on desktop: size the drawing to the card, not the page.
+    var width = window.innerWidth >= 1024 ? Math.max(280, Math.floor(full / 2) - 24) : full;
+    clear(box);
+    box.appendChild(filterBar());
+    var c = d.cards;
+    var head = el('div', { className: 'section-row' }, [
+      el('p', { className: 'muted', role: 'status', text: d.total + ' activit' + (d.total === 1 ? 'y' : 'ies') + ' · ' + rangeLabel(d) }),
+      exportButton('activities')
+    ]);
+    box.appendChild(head);
+    var goalAvg = d.goals.filter(function (g) { return g.progress.percent !== null; });
+    var avg = goalAvg.length ? Math.round(goalAvg.reduce(function (s, g) { return s + g.progress.percent; }, 0) / goalAvg.length) : null;
+    box.appendChild(el('div', { className: 'kpis kpis-dash' }, [
+      card('Actionable', String(c.total), 'scheduled, excl. cancelled/skipped', 'tone-accent', 'calendar'),
+      card('Completed', String(c.completed), c.completedInPeriod + ' completed in period (by date done)', 'tone-success', 'done'),
+      card('Pending', String(c.pending), c.undated ? c.undated + ' undated shown' : '', 'tone-lavender', 'clock'),
+      card('Overdue', String(c.overdue), 'as of now', 'tone-danger', 'alert'),
+      card('Next 7 days', String(c.upcoming7), 'within these filters', 'tone-lavender', 'arrow'),
+      card('Completion rate', c.completionRate === null ? 'N/A' : c.completionRate + '%', c.completed + ' of ' + c.denominator + ' (excl. cancelled/skipped)', 'tone-accent', 'target'),
+      card('Actual hours', String(c.actualHours), c.recordedCount + ' recorded · ' + c.missingActual + ' done without time', 'tone-success', 'clock'),
+      card('Goals', avg === null ? String(d.goals.length) : avg + '%', d.goals.length + ' goal' + (d.goals.length === 1 ? '' : 's') + (avg === null ? '' : ' · average progress (separate from tasks)'), 'tone-lavender', 'target')
+    ]));
+
+    if (!d.total) {
+      box.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: 'No activities match these filters. Try a wider date range or clear filters.' })]));
+    }
+
+    var charts = el('div', { className: 'chart-grid' });
+    // 1. Monthly planned vs completed
+    var cats = d.charts.monthly.map(function (m) { return { label: LP.MONTHS[+m.month.slice(5, 7) - 1] + ' ' + m.month.slice(0, 4), short: monthLabel(m.month), month: m.month }; });
+    charts.appendChild(chartCard('Planned vs completed by month', 'Same due-date cohort; completed is a subset of planned. Tap a month to filter.',
+      barChart(cats, [
+        { name: 'Planned', cls: 'series-2', values: d.charts.monthly.map(function (m) { return m.planned; }) },
+        { name: 'Completed', cls: 'series-1', values: d.charts.monthly.map(function (m) { return m.completed; }) }
+      ], { width: width, label: 'Planned versus completed activities by month', onClick: function (cat) {
+        var y = +cat.month.slice(0, 4), mo = +cat.month.slice(5, 7);
+        f.preset = 'custom'; f.from = cat.month + '-01'; f.to = cat.month + '-' + new Date(Date.UTC(y, mo, 0)).getUTCDate(); f.page = 1; load();
+      } }),
+      dataTable(['Month', 'Planned', 'Completed'], d.charts.monthly.map(function (m) { return [m.month, m.planned, m.completed]; })),
+      legend([{ cls: 'series-2', label: 'Planned' }, { cls: 'series-1', label: 'Completed' }])));
+    // 2. Status
+    var st = ['pending', 'in_progress', 'completed', 'skipped', 'cancelled'].map(function (k) { return { key: k, label: STATUS_LABEL[k], value: d.charts.status[k] || 0 }; });
+    charts.appendChild(chartCard('Status', 'All filtered activities. Tap a status to filter.',
+      hBars(st, { label: 'Activities by status', onClick: function (it) { f.statuses = [it.key]; f.page = 1; load(); } }),
+      dataTable(['Status', 'Count'], st.map(function (s) { return [s.label, s.value]; }))));
+    // 3. Category time
+    var ct = d.charts.categories.map(function (x) { return { key: x.categoryId, label: x.name, value: x.actualMinutes, text: (x.actualMinutes / 60).toFixed(1) + ' h · ' + x.count + ' items' }; });
+    charts.appendChild(chartCard('Time by category', 'Recorded actual time only — estimates are never counted. ' + c.missingActual + ' completed without time.',
+      hBars(ct, { label: 'Recorded hours by category', onClick: function (it) { if (it.key) { f.categories = [it.key]; f.page = 1; load(); } } }),
+      dataTable(['Category', 'Hours recorded', 'Activities'], d.charts.categories.map(function (x) { return [x.name, (x.actualMinutes / 60).toFixed(1), x.count]; }))));
+    // 4. Weekly completions
+    var wk = d.charts.weekly;
+    charts.appendChild(chartCard('Weekly completions', 'Completed per week (Mon–Sun), by date completed.',
+      wk.length ? barChart(wk.map(function (w) { return { label: 'Week of ' + LP.shortDate(w.week), short: LP.dayMonth(w.week) }; }),
+        [{ name: 'Completed', cls: 'series-1', values: wk.map(function (w) { return w.completed; }) }], { width: width, label: 'Completed activities per week' })
+        : el('p', { className: 'hint', text: 'No completions in this period yet.' }),
+      dataTable(['Week starting', 'Completed'], wk.map(function (w) { return [w.week, w.completed]; }))));
+    // 5. Heatmap
+    var dayCount = Math.round((new Date(d.filters.to) - new Date(d.filters.from)) / 86400000) + 1;
+    if (dayCount <= 380) {
+      var heatKeys = Object.keys(d.charts.heatmap).sort();
+      charts.appendChild(chartCard('Activity calendar', 'Activities per day (darker = more).',
+        el('div', { className: 'heat-wrap' }, [heatmap(d.filters.from, d.filters.to, d.charts.heatmap, width)]),
+        dataTable(['Date', 'Activities'], heatKeys.map(function (k) { return [k, d.charts.heatmap[k]]; }))));
+    }
+    // 6. Goals
+    if (d.goals.length) {
+      charts.appendChild(chartCard('Goal progress', 'Separate from task completion.',
+        hBars(d.goals.map(function (g) { return { label: g.title, value: g.progress.percent || 0, text: g.progress.percent === null ? g.progress.label : g.progress.percent + '%' }; }), { label: 'Goal progress', cls: 'series-2' }),
+        dataTable(['Goal', 'Progress', 'Detail'], d.goals.map(function (g) { return [g.title, g.progress.percent === null ? '—' : g.progress.percent + '%', g.progress.label]; }))));
+    }
+    box.appendChild(charts);
+    box.appendChild(rowsSection(d));
+  }
+
+  function rowsSection(d) {
+    var sort = el('select', { 'aria-label': 'Sort by' }, [['date', 'Date'], ['title', 'Title'], ['status', 'Status'], ['category', 'Category']].map(function (o) { return el('option', { value: o[0], text: 'Sort: ' + o[1] }); }));
+    sort.value = f.sort;
+    sort.addEventListener('change', function () { f.sort = sort.value; f.page = 1; load(); });
+    var dir = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', 'aria-label': 'Reverse sort order' }, [f.dir === 'asc' ? '↑' : '↓']);
+    dir.addEventListener('click', function () { f.dir = f.dir === 'asc' ? 'desc' : 'asc'; load(); });
+    var list = el('div', { className: 'agenda' });
+    d.rows.forEach(function (t) {
+      var b = el('button', { type: 'button', className: 'agenda-item' + (t.status === 'completed' ? ' is-done' : '') + (t.overdue ? ' is-overdue' : ''), 'aria-label': 'Open ' + t.title }, [
+        el('div', { className: 'agenda-time', text: t.unscheduled ? '—' : LP.dayMonth(t.startDate) }),
+        el('div', null, [el('div', { className: 'agenda-title', text: t.title }), el('div', { className: 'agenda-meta' }, [
+          el('span', { text: STATUS_LABEL[t.overdue ? 'overdue' : t.status] }),
+          LP.categoryName(t.categoryId) ? el('span', { text: LP.categoryName(t.categoryId) }) : null,
+          t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
+          t.attachments ? el('span', null, [icon('book'), t.attachments + ' file' + (t.attachments === 1 ? '' : 's')]) : null,
+          (t.effectiveTags || []).length ? el('span', { text: t.effectiveTags.map(function (x) { return '#' + (LP.tagName(x.id) || '?') + (x.via === 'inherited' ? '*' : ''); }).join(' ') }) : null
+        ])])
+      ]);
+      b.addEventListener('click', function () { LP.openDetail(t); });
+      list.appendChild(b);
+    });
+    var pager = el('div', { className: 'period-nav' });
+    var prev = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', disabled: d.page <= 1 }, ['Previous']);
+    var next = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', disabled: d.page >= d.pages }, ['Next']);
+    prev.addEventListener('click', function () { f.page = Math.max(1, f.page - 1); load(); });
+    next.addEventListener('click', function () { f.page = f.page + 1; load(); });
+    pager.appendChild(prev);
+    pager.appendChild(el('div', { className: 'period-label', text: 'Page ' + d.page + ' of ' + d.pages }));
+    pager.appendChild(next);
+    return el('section', { className: 'card', 'aria-labelledby': 'rows-h' }, [
+      el('div', { className: 'section-row' }, [el('h3', { id: 'rows-h', text: 'Matching activities' }), el('span', { className: 'inline-row' }, [sort, dir])]),
+      el('p', { className: 'hint', text: '* tag inherited from an attached document.' }),
+      list, d.pages > 1 ? pager : null
+    ]);
+  }
+
+  function exportButton(kind) {
+    var b = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, [icon('arrow'), 'Export CSV']);
+    var rid = uuid();
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      var w = window.open('', '_blank');
+      api('exportFilteredCsv', kind, kind === 'activities' ? payload() : docPayload(), rid).then(function (r) {
+        rid = uuid();
+        toast('Exported ' + r.rows + ' rows to your private LifePlanner folder.');
+        if (w) { try { w.opener = null; } catch (e) { /* ignore */ } w.location.href = r.url; }
+      }).catch(function (err) { if (w) w.close(); toast(err.message || 'Export failed.', true); })
+        .then(function () { b.disabled = false; });
+    });
+    return b;
+  }
+
+  /* ======================= Documents explorer ======================= */
+  var df = null;
+  function defaultDocFilters() {
+    return { search: '', types: [], tagIds: [], tagMode: 'any', dateBasis: 'document', from: '', to: '', includeUndated: true,
+      claimStatuses: [], currencies: [], linked: 'any', page: 1 };
+  }
+  function docPayload() {
+    var p = {};
+    Object.keys(df).forEach(function (k) { if (df[k] !== '' ) p[k] = df[k]; });
+    return p;
+  }
+  var docSeq = 0;
+  function loadDocs() {
+    var box = $('#documents-view');
+    if (!box) return;
+    if (!df) df = defaultDocFilters();
+    var my = ++docSeq;
+    api('listDocuments', docPayload()).then(function (res) { if (my === docSeq) renderDocs(res); })
+      .catch(function (err) { if (my !== docSeq) return; clear(box); box.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: err.message || 'Could not load documents.' })])); });
+  }
+
+  function docFilterBar() {
+    var C = window.LPDocsCore;
+    var search = el('input', { type: 'search', placeholder: 'Search title, file name, reference, sender, tags…', 'aria-label': 'Search documents', value: df.search });
+    var t = null;
+    search.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { df.search = search.value.trim(); df.page = 1; loadDocs(); }, 350); });
+    var type = el('select', { 'aria-label': 'Document type' }, [el('option', { value: '', text: 'All types' })].concat(C.DOC_TYPES.map(function (x) { return el('option', { value: x, text: x }); })));
+    type.value = df.types[0] || '';
+    type.addEventListener('change', function () { df.types = type.value ? [type.value] : []; df.page = 1; loadDocs(); });
+    var basis = el('select', { 'aria-label': 'Date type' }, [['document', 'Document date'], ['uploaded', 'Upload date'], ['activity', 'Linked activity date']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+    basis.value = df.dateBasis;
+    var from = el('input', { type: 'date', 'aria-label': 'From', value: df.from });
+    var to = el('input', { type: 'date', 'aria-label': 'To', value: df.to });
+    var und = el('input', { type: 'checkbox' });
+    und.checked = df.includeUndated;
+    [basis, from, to].forEach(function (i) { i.addEventListener('change', function () { df.dateBasis = basis.value; df.from = from.value; df.to = to.value; df.page = 1; loadDocs(); }); });
+    und.addEventListener('change', function () { df.includeUndated = und.checked; df.page = 1; loadDocs(); });
+    var claim = el('select', { 'aria-label': 'Claim status' }, [el('option', { value: '', text: 'Any claim status' })].concat([['none', 'Not recorded'], ['not_applicable', 'Not applicable'], ['pending', 'Pending'], ['submitted', 'Submitted'], ['reimbursed', 'Reimbursed']].map(function (o) { return el('option', { value: o[0], text: o[1] }); })));
+    claim.value = df.claimStatuses[0] || '';
+    claim.addEventListener('change', function () { df.claimStatuses = claim.value ? [claim.value] : []; df.page = 1; loadDocs(); });
+    var cur = el('input', { type: 'text', maxlength: '3', placeholder: 'Currency e.g. MYR', 'aria-label': 'Currency', value: df.currencies[0] || '' });
+    cur.addEventListener('change', function () { df.currencies = cur.value.trim() ? [cur.value.trim().toUpperCase()] : []; df.page = 1; loadDocs(); });
+    var linked = el('select', { 'aria-label': 'Linked' }, [['any', 'Linked or not'], ['linked', 'Linked to an activity'], ['unlinked', 'Document only']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+    linked.value = df.linked;
+    linked.addEventListener('change', function () { df.linked = linked.value; df.page = 1; loadDocs(); });
+    var mode = el('select', { 'aria-label': 'Tag match' }, [el('option', { value: 'any', text: 'Any tag' }), el('option', { value: 'all', text: 'All tags' })]);
+    mode.value = df.tagMode;
+    mode.addEventListener('change', function () { df.tagMode = mode.value; df.page = 1; loadDocs(); });
+    var tagBox = el('div', { className: 'chip-list' });
+    ((boot().tags) || []).slice(0, 80).forEach(function (tg) {
+      var on = df.tagIds.indexOf(tg.id) !== -1;
+      var b = el('button', { type: 'button', className: 'chip tag-toggle' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false' }, ['#' + tg.name]);
+      b.addEventListener('click', function () { df.tagIds = on ? df.tagIds.filter(function (x) { return x !== tg.id; }) : df.tagIds.concat([tg.id]); df.page = 1; loadDocs(); });
+      tagBox.appendChild(b);
+    });
+    var more = el('details', { className: 'filter-more', open: docMoreOpen }, [el('summary', { text: 'More filters' }),
+      el('div', { className: 'field-row' }, [basis, linked]), el('div', { className: 'field-row' }, [from, to]),
+      el('label', { className: 'check' }, [und, el('span', { text: 'Include documents with no date' })]),
+      el('div', { className: 'field-row' }, [claim, cur]),
+      el('div', { className: 'filter-group' }, [el('div', { className: 'field-label', text: 'Tags (own + inherited from linked activities)' }), mode, tagBox])]);
+    more.addEventListener('toggle', function () { docMoreOpen = more.open; });
+    var clr = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Clear filters']);
+    clr.addEventListener('click', function () { df = defaultDocFilters(); loadDocs(); });
+    return el('section', { className: 'card filter-card' }, [el('div', { className: 'field-row' }, [search, type]), more, clr]);
+  }
+  var docMoreOpen = false;
+
+  function renderDocs(res) {
+    var C = window.LPDocsCore;
+    var box = $('#documents-view');
+    clear(box);
+    var fileIn = el('input', { type: 'file', multiple: true, id: 'doc-only-input', className: 'sr-only', accept: '.pdf,.jpg,.jpeg,.png,.heic,.heif,.docx,.xlsx,application/pdf,image/*' });
+    fileIn.addEventListener('change', function () { C.enqueue(Array.prototype.slice.call(fileIn.files), null); fileIn.value = ''; });
+    var linkBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, [icon('arrow'), 'Add link']);
+    linkBtn.addEventListener('click', function () { C.openLinkForm(null); });
+    box.appendChild(el('section', { className: 'card' }, [
+      el('div', { className: 'section-row' }, [el('h2', { text: 'Documents & receipts' }), exportButton('documents')]),
+      el('p', { className: 'hint', text: 'Upload letters, receipts and certificates without creating an activity. Files stay private in your Drive.' }),
+      el('div', { className: 'save-row' }, [el('label', { className: 'btn btn-primary', 'for': 'doc-only-input' }, [icon('plus'), 'Upload documents']), linkBtn]),
+      fileIn, el('div', { className: 'doc-list upload-queue' })
+    ]));
+    C.renderQueue();
+    box.appendChild(docFilterBar());
+    var r = res.receipts;
+    var stats = el('div', { className: 'stat-list' }, [
+      el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: 'Documents' }), el('div', { className: 'stat-value', text: String(res.total) })]),
+      el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: 'Receipts' }), el('div', { className: 'stat-value', text: String(r.receipts) })])
+    ].concat(r.byCurrency.map(function (x) {
+      return el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: 'Total ' + x.currency + ' (' + x.count + ')' }), el('div', { className: 'stat-value', text: x.text })]);
+    })).concat(r.missingAmount ? [el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: 'Receipts without amount' }), el('div', { className: 'stat-value', text: String(r.missingAmount) })])] : []));
+    box.appendChild(el('section', { className: 'card' }, [el('h3', { text: 'Summary' }), stats,
+      el('p', { className: 'hint', text: 'Totals are per currency — never converted or added across currencies. Each receipt counts once even if linked to several activities. Claim status is what you recorded; LifePlanner does not submit claims.' }),
+      res.types.length ? hBars(res.types.map(function (t) { return { key: t.type, label: t.type, value: t.count }; }), { label: 'Documents by type', onClick: function (it) { df.types = [it.key]; df.page = 1; loadDocs(); } }) : null]));
+    var list = el('div', { className: 'doc-list' });
+    res.rows.forEach(function (d) { list.appendChild(C.docRow(d, { showLinks: true })); });
+    if (!res.rows.length) list.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: 'No documents match.' })]));
+    var pager = null;
+    if (res.pages > 1) {
+      var prev = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', disabled: res.page <= 1 }, ['Previous']);
+      var next = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', disabled: res.page >= res.pages }, ['Next']);
+      prev.addEventListener('click', function () { df.page -= 1; loadDocs(); });
+      next.addEventListener('click', function () { df.page += 1; loadDocs(); });
+      pager = el('div', { className: 'period-nav' }, [prev, el('div', { className: 'period-label', text: 'Page ' + res.page + ' of ' + res.pages }), next]);
+    }
+    box.appendChild(el('section', { className: 'card' }, [el('h3', { text: res.total + ' document' + (res.total === 1 ? '' : 's') }), list, pager]));
+  }
+
+  /* ======================= Wiring ======================= */
+  window.LPDash = {
+    render: function () { if (!f) f = defaultFilters(); if (!$('#sub-overview').hidden && !$('#view-dashboard').hidden) load(); },
+    load: function () { if (!f) f = defaultFilters(); load(); }
+  };
+  window.LPDocs = { show: function () { loadDocs(); }, onChanged: function () { if (!$('#sub-documents').hidden && !$('#view-dashboard').hidden) loadDocs(); } };
+  // Load analytics when the Dashboard page is opened.
+  var dv = $('#view-dashboard');
+  if (dv) new MutationObserver(function () {
+    if (dv.hidden) return;
+    if (!$('#sub-overview').hidden) window.LPDash.load();
+    else if (!$('#sub-documents').hidden) loadDocs();
+  }).observe(dv, { attributes: true, attributeFilter: ['hidden'] });
+  var rt = null;
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (last && !$('#view-dashboard').hidden && !$('#sub-overview').hidden) render(last); }, 250); });
+})();
+</script>

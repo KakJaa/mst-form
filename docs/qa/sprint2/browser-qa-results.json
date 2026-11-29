@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-29T09:03:53.013Z",
+  "runAt": "2026-11-29T09:17:53.396Z",
   "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
   "results": [
     {
@@ -279,6 +279,61 @@
     },
     {
       "name": "no uncaught page errors (Sprint 3/4 flow)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "upload: 2 real PDFs attached, disguised executable rejected with a clear message",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "add link: any https link saved as an attachment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "receipt amount saved and shown as MYR 23.40; count summary updated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tag library: \"#MEETING\" resolves to existing tag (no duplicate)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard: KPI cards and SVG charts render from real cohort",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "chart drill-down: tapping a status applies a filter chip; table follows the same cohort",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "clear all filters",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "documents: document-only upload listed; receipts total per currency shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors (Sprint 4/5 flow)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard analytics 320px dark: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard analytics 390px dark: no horizontal overflow",
       "ok": true,
       "detail": ""
     },

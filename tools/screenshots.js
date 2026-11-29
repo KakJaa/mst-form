@@ -264,6 +264,89 @@ async function smallTargets(page) {
       await ctx.close();
     }
 
+    // 2c) Sprint 4/5: files, links, receipts, tag library, dashboard analytics, documents explorer
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(PREVIEW + '?state=ready');
+      await page.waitForSelector('#shell:not([hidden])');
+      await page.waitForSelector('#agenda .agenda-item');
+      await page.click('#agenda button[aria-label="Open [DEMO] Monthly department meeting"]');
+      await page.waitForSelector('#d-files:not([hidden])');
+      const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(300, 65)]);
+      const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(300, 66)]);
+      await page.setInputFiles('#d-file-input', [
+        { name: 'Surat_Mesyuarat.pdf', mimeType: 'application/pdf', buffer: pdf },
+        { name: 'Agenda.pdf', mimeType: 'application/pdf', buffer: pdf },
+        { name: 'virus.pdf', mimeType: 'application/pdf', buffer: exe }
+      ]);
+      await page.waitForFunction(() => document.querySelectorAll('#d-files-list .doc-row').length === 2, null, { timeout: 15000 });
+      await page.waitForFunction(() => /does not look like/.test(document.querySelector('#d-queue').textContent));
+      check('upload: 2 real PDFs attached, disguised executable rejected with a clear message', true);
+      await page.click('#d-add-link');
+      await page.fill('#link-drawer input[type="url"]', 'https://forms.gle/demo-form');
+      await page.click('#link-drawer button[type="submit"]');
+      await page.waitForFunction(() => document.querySelectorAll('#d-files-list .doc-row').length === 3);
+      check('add link: any https link saved as an attachment', true);
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-attachments.png') });
+      await page.click('#d-files-list .doc-row:first-child button[aria-label^="Edit details"]');
+      await page.selectOption('#doc-drawer select >> nth=0', 'Receipt');
+      await page.fill('#doc-drawer input[inputmode="decimal"]', '23.40');
+      await page.click('#doc-drawer button[type="submit"]');
+      await page.waitForFunction(() => /MYR 23\.40/.test(document.querySelector('#d-files-list').textContent));
+      check('receipt amount saved and shown as MYR 23.40; count summary updated', /1 receipt/.test(await page.textContent('#d-files-count')));
+      await page.click('#detail-close');
+
+      // Tag library manager in Settings
+      await page.click('.side-profile');
+      await page.waitForSelector('#s-tags .tag-row');
+      await page.fill('#s-tags input[placeholder="New tag name"]', '#MEETING');
+      await page.click('#s-tags button:has-text("Add")');
+      await page.waitForFunction(() => /already exists/.test(document.querySelector('#s-tags p.hint').textContent));
+      check('tag library: "#MEETING" resolves to existing tag (no duplicate)', true);
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-tag-library.png') });
+      await page.click('#settings-close');
+
+      // Dashboard analytics
+      await page.click('.sidebar [data-nav="dashboard"]');
+      await page.waitForSelector('#analytics .kpis-dash');
+      const charts = await page.$$eval('#analytics svg.chart', (n) => n.length);
+      check('dashboard: KPI cards and SVG charts render from real cohort', charts >= 1, String(charts));
+      await page.selectOption('#df-preset', 'this_year');
+      await page.waitForFunction(() => /Planned vs completed/.test(document.querySelector('#analytics').textContent));
+      await page.click('#analytics .hbar[aria-label^="Completed"]');
+      await page.waitForFunction(() => /Completed/.test((document.querySelector('.active-filters') || {}).textContent || ''));
+      const matching = await page.$$eval('#analytics .agenda-item', (n) => n.length);
+      check('chart drill-down: tapping a status applies a filter chip; table follows the same cohort', matching >= 1, String(matching));
+      await page.click('.active-filters button:has-text("Clear all")');
+      await page.waitForFunction(() => !document.querySelector('.active-filters') || !document.querySelector('.active-filters').textContent.includes('×'));
+      check('clear all filters', true);
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-dashboard-analytics.png'), fullPage: true });
+
+      // Documents explorer
+      await page.click('[data-sub="documents"]');
+      await page.waitForSelector('#documents-view .stat-list');
+      await page.setInputFiles('#doc-only-input', [{ name: 'Certificate.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+      await page.waitForFunction(() => /Certificate/.test(document.querySelector('#documents-view').textContent), null, { timeout: 15000 });
+      check('documents: document-only upload listed; receipts total per currency shown', /Total MYR/.test(await page.textContent('#documents-view')));
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-documents.png'), fullPage: true });
+      check('no uncaught page errors (Sprint 4/5 flow)', errors.length === 0, errors.join('; '));
+      await ctx.close();
+    }
+    for (const w of [320, 390]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      await page.goto(PREVIEW + '?state=ready&theme=dark');
+      await page.waitForSelector('#shell:not([hidden])');
+      await page.click('[data-nav="dashboard"]:visible');
+      await page.waitForSelector('#analytics .kpis-dash');
+      check(`dashboard analytics ${w}px dark: no horizontal overflow`, await noOverflow(page));
+      if (w === 390) await page.screenshot({ path: path.join(SHOTS, 'mobile-dashboard-analytics-dark.png'), fullPage: true });
+      await ctx.close();
+    }
+
     // 3) Desktop screenshots
     {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });

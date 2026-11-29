@@ -94,11 +94,22 @@ function createGoogleFakes(opts = {}) {
           if (parent) ss.item.parentId = parent;
           return { id: ss.id, name: resource.name, mimeType: ss.item.mimeType };
         }
-        throw new Error('Unsupported mimeType in fake');
+        if (world.failNext.driveUpload) { delete world.failNext.driveUpload; throw new Error('Service error: Drive'); }
+        world.calls.uploads = (world.calls.uploads || 0) + 1;
+        const f = new FakeDriveItem('file', resource.name, world.currentUser, parent);
+        f.mimeType = resource.mimeType; f.appProperties = resource.appProperties || {}; f.blob = arguments[1] || null;
+        f.size = f.blob ? f.blob.bytes.length : 0;
+        return { id: f.id, name: f.name, mimeType: f.mimeType };
+      },
+      list(opts) {
+        const m = /key='([^']+)' and value='([^']+)'/.exec((opts && opts.q) || '');
+        const files = Object.values(world.files).filter((f) => (f.owner === world.currentUser) && !f.trashed &&
+          m && f.appProperties && f.appProperties[m[1]] === m[2]);
+        return { files: files.map((f) => ({ id: f.id, size: String(f.size || 0) })) };
       },
       get(id, opts) {
         const it = world.files[id]; ensureAccess(it);
-        return { id: it.id, mimeType: it.mimeType, trashed: it.trashed, owners: [{ emailAddress: it.owner }] };
+        return { id: it.id, mimeType: it.mimeType, trashed: it.trashed, owners: [{ emailAddress: it.owner }], webViewLink: 'https://drive.google.com/file/d/' + it.id + '/view' };
       }
     },
     Permissions: {
@@ -261,6 +272,13 @@ function createGoogleFakes(opts = {}) {
   }
   const Utilities = {
     getUuid: () => crypto.randomUUID(),
+    base64Decode: (b64) => {
+      if (typeof Buffer !== 'undefined') return Array.from(Buffer.from(b64, 'base64')).map((b) => (b > 127 ? b - 256 : b));
+      const bin = atob(b64); const out = new Array(bin.length);
+      for (let i = 0; i < bin.length; i++) { const c = bin.charCodeAt(i); out[i] = c > 127 ? c - 256 : c; }
+      return out;
+    },
+    newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes }),
     formatDate,
     DigestAlgorithm: { SHA_256: 'sha256' },
     Charset: { UTF_8: 'utf8' },

@@ -34,7 +34,9 @@ test('manifest enables the Drive API advanced service; code never uses DriveApp 
 const PUBLIC_ENDPOINTS = ['doGet', 'getBootstrap', 'provisionWorkspace', 'saveSettings', 'getOperationStatus',
   'listTasks', 'getTask', 'saveTask', 'setTaskStatus', 'rescheduleTask', 'archiveTask', 'restoreTask',
   'previewRepeat', 'listGoals', 'saveGoal', 'archiveGoal', 'restoreGoal', 'getReview', 'saveReview', 'setTop3', 'carryForward',
-  'listTags', 'createTag', 'updateTag', 'archiveTag', 'reactivateTag'];
+  'listTags', 'createTag', 'updateTag', 'archiveTag', 'reactivateTag',
+  'uploadDocument', 'addLinkDocument', 'updateDocument', 'linkDocument', 'unlinkDocument', 'archiveDocument', 'restoreDocument',
+  'getDocumentOpenUrl', 'listAttachments', 'getDashboard', 'listDocuments', 'exportFilteredCsv'];
 
 test('only the documented endpoints are publicly callable (no trailing underscore)', () => {
   const publicFns = [];

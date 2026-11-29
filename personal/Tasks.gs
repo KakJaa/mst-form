@@ -467,7 +467,8 @@ function listTasks_(ctx, query) {
   var backlog = rows.filter(function (t) {
     return !t.archived_at && !t.start_date && !t.due_date && ACTIVE_STATUSES.indexOf(t.status) !== -1;
   }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).slice(0, 100);
-  var map = function (t) { return toClientTask_(t, now.date, now.time); };
+  var counts = linkCounts_(ctx.ss);
+  var map = function (t) { var c = toClientTask_(t, now.date, now.time); c.attachments = counts['task:' + t.task_id] || 0; return c; };
   return {
     view: view, from: range.from, to: range.to, today: now.date,
     items: inRange.slice(0, TASK_LIMITS.LIST_MAX).map(map), truncated: truncated, total: inRange.length,

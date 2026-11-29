@@ -29,7 +29,7 @@ function doGet() {
 
 /** HTML partial include for templates: <?!= include_('Styles') ?> */
 function include_(name) {
-  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Planner', 'Dashboard', 'Settings', 'TaskDetail'];
+  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Planner', 'Dashboard', 'Settings', 'TaskDetail', 'ClientDocs', 'ClientDash'];
   if (allowed.indexOf(name) === -1) throw new Error('Unknown partial');
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
@@ -216,4 +216,58 @@ function archiveTag(tagId, expectedVersion, requestId) {
 
 function reactivateTag(tagId, expectedVersion, requestId) {
   return respond_(requestId, function () { return setTagArchived_(requireWorkspace_(), tagId, false, expectedVersion, requestId); });
+}
+
+/* ---------- Sprint 4: documents, uploads, links, receipts ---------- */
+
+/** Upload ONE file (base64) with metadata; optional link to a task/goal. Retry-safe by requestId. */
+function uploadDocument(meta, base64, requestId) {
+  return respond_(requestId, function () { return uploadDocument_(requireWorkspace_(), meta, base64, requestId); });
+}
+
+function addLinkDocument(payload, requestId) {
+  return respond_(requestId, function () { return addLinkDocument_(requireWorkspace_(), payload, requestId); });
+}
+
+function updateDocument(documentId, payload, expectedVersion, requestId) {
+  return respond_(requestId, function () { return updateDocument_(requireWorkspace_(), documentId, payload, expectedVersion, requestId); });
+}
+
+function linkDocument(documentId, entityType, entityId, requestId) {
+  return respond_(requestId, function () { return linkDocument_(requireWorkspace_(), documentId, entityType, entityId, requestId); });
+}
+
+function unlinkDocument(documentId, entityType, entityId, requestId) {
+  return respond_(requestId, function () { return unlinkDocument_(requireWorkspace_(), documentId, entityType, entityId, requestId); });
+}
+
+function archiveDocument(documentId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return setDocArchived_(requireWorkspace_(), documentId, true, expectedVersion, requestId); });
+}
+
+function restoreDocument(documentId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return setDocArchived_(requireWorkspace_(), documentId, false, expectedVersion, requestId); });
+}
+
+function getDocumentOpenUrl(documentId) {
+  return respond_(null, function () { return getDocumentOpenUrl_(requireWorkspace_(), documentId); });
+}
+
+function listAttachments(entityType, entityId) {
+  return respond_(null, function () { return listAttachments_(requireWorkspace_(), entityType, entityId); });
+}
+
+/* ---------- Sprint 5: dashboard analytics, documents explorer, export ---------- */
+
+function getDashboard(filters) {
+  return respond_(null, function () { return getDashboard_(requireWorkspace_(), filters); });
+}
+
+function listDocuments(filters) {
+  return respond_(null, function () { return listDocuments_(requireWorkspace_(), filters); });
+}
+
+/** kind: 'activities' | 'documents'. Saves a CSV (metadata only) privately in your LifePlanner folder. */
+function exportFilteredCsv(kind, filters, requestId) {
+  return respond_(requestId, function () { return exportFilteredCsv_(requireWorkspace_(), kind, filters, requestId); });
 }
