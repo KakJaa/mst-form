@@ -268,6 +268,28 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 }
 .empty .icon { width: 32px; height: 32px; color: var(--sage); }
 
+/* ---------- Sprint 2: lists, actions ---------- */
+.save-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.period-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.period-label { flex: 1; text-align: center; font-weight: 700; min-width: 0; }
+.icon.flip { transform: scaleX(-1); }
+.agenda-section { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.section-h { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-muted); }
+.tone-text-danger { color: var(--danger); }
+.date-h { font-size: 14px; font-weight: 700; color: var(--text-muted); margin-top: 6px; }
+button.agenda-item { width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.agenda-item:hover { filter: brightness(0.98); }
+.agenda-item.is-done .agenda-title { text-decoration: line-through; color: var(--text-muted); }
+.agenda-item.is-overdue { box-shadow: inset 3px 0 0 var(--danger); }
+.agenda-title { font-weight: 600; overflow-wrap: anywhere; }
+.status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.status-completed { background: var(--success-soft); color: var(--success); }
+.status-overdue { background: var(--danger-soft); color: var(--danger); }
+.status-in_progress { background: var(--lavender); color: var(--lavender-text); }
+.status-cancelled, .status-skipped, .status-archived { background: var(--surface-2); color: var(--text-muted); }
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kv a { color: var(--accent-text); overflow-wrap: anywhere; }
+
 /* ---------- Dashboard ---------- */
 .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { padding: 14px; border-radius: 14px; background: var(--surface-2); }
@@ -546,9 +568,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     <!-- Quick entry: the main landing feature -->
     <form id="entry-form" class="card entry-form" novalidate aria-labelledby="entry-title-h">
       <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-plus"/></svg></span><h2 id="entry-title-h">Quick add</h2></div>
-      <div class="banner banner-info small" id="entry-sprint-note">
-          <svg class="icon"><use href="#i-info"/></svg>
-          <p>In development: saving activities is enabled in the next build (Sprint 2). Nothing typed here is saved yet.</p>
+      <div class="banner banner-info small" id="edit-banner" hidden>
+        <svg class="icon"><use href="#i-info"/></svg>
+        <div style="flex:1"><p id="edit-banner-text">Editing an activity</p></div>
+        <button type="button" class="btn btn-ghost" id="edit-cancel">Cancel edit</button>
       </div>
 
       <div class="field">
@@ -571,7 +594,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
           <select id="f-type">
             <option value="task" selected>Task</option>
             <option value="event">Event</option>
-            <option value="goal">Goal</option>
+            <option value="goal" disabled>Goal (coming in Sprint 3)</option>
           </select>
         </div>
       </div>
@@ -604,7 +627,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
       <div class="field">
         <label for="f-venue">Venue</label>
-        <input type="text" id="f-venue" maxlength="200" placeholder="e.g. Meeting Room A" autocomplete="off">
+        <input type="text" id="f-venue" maxlength="200" placeholder="e.g. Meeting Room A" autocomplete="off" list="venue-list">
+        <datalist id="venue-list"></datalist>
+      </div>
+
+      <div class="field">
+        <label for="f-url">Online meeting link <span class="muted">(optional)</span></label>
+        <input type="url" id="f-url" maxlength="500" placeholder="https://meet.google.com/…" inputmode="url" autocomplete="off">
       </div>
 
       <div class="field">
@@ -630,20 +659,39 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
           <label for="f-notes">Notes</label>
           <textarea id="f-notes" maxlength="5000"></textarea>
         </div>
-        <p class="hint">Tags, attachments, recurrence and goal links are added in upcoming sprints.</p>
+        <p class="hint">Tip: until file uploads arrive (Sprint 4), paste document links into Notes. Tags, attachments, repeats and goals are added in upcoming sprints.</p>
       </div>
 
+      <div id="entry-error" class="banner banner-danger" role="alert" hidden>
+        <svg class="icon"><use href="#i-alert"/></svg><p id="entry-error-text"></p>
+      </div>
       <div class="sticky-save">
-        <button type="submit" class="btn btn-primary btn-block" id="entry-save" disabled aria-disabled="true">
-          <svg class="icon"><use href="#i-check"/></svg><span>Save</span>
-        </button>
+        <div class="save-row">
+          <button type="submit" class="btn btn-primary" id="entry-save"><svg class="icon"><use href="#i-check"/></svg><span>Save</span></button>
+          <button type="button" class="btn btn-secondary" id="entry-save-another"><svg class="icon"><use href="#i-plus"/></svg><span>Save &amp; add another</span></button>
+        </div>
       </div>
     </form>
 
     <!-- Agenda -->
     <section class="card" aria-labelledby="agenda-h">
       <div class="card-title"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-clock"/></svg></span><h2 id="agenda-h">Today's schedule</h2></div>
+      <div class="period-nav">
+        <button type="button" class="icon-btn" id="period-prev" aria-label="Previous period"><svg class="icon flip"><use href="#i-arrow"/></svg></button>
+        <div class="period-label" id="period-label" aria-live="polite"></div>
+        <button type="button" class="icon-btn" id="period-next" aria-label="Next period"><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="btn btn-ghost" id="period-today">Today</button>
+      </div>
+      <div id="agenda-status" class="hint" role="status"></div>
+      <div id="agenda-overdue" class="agenda-section" hidden>
+        <h3 class="section-h tone-text-danger"><svg class="icon"><use href="#i-alert"/></svg>Overdue</h3>
+        <div class="agenda" data-list="overdue"></div>
+      </div>
       <div id="agenda" class="agenda"></div>
+      <div id="agenda-backlog" class="agenda-section" hidden>
+        <h3 class="section-h"><svg class="icon"><use href="#i-inbox"/></svg>No date yet</h3>
+        <div class="agenda" data-list="backlog"></div>
+      </div>
     </section>
   </div>
 </section>
@@ -763,6 +811,83 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   </form>
 </aside>
 
+  <!-- LifePlanner OS — TaskDetail.html (activity details drawer; not a main page) -->
+<div id="detail-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="detail-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <div class="drawer-head">
+    <h2 id="d-title" style="overflow-wrap:anywhere"></h2>
+    <button type="button" class="icon-btn" id="detail-close" aria-label="Close details"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <div class="chip-list" id="d-chips"></div>
+
+    <section class="card drawer-section" aria-label="Details">
+      <dl class="kv" id="d-kv"></dl>
+      <div id="d-notes-wrap" hidden>
+        <div class="muted small">Notes</div>
+        <p id="d-notes" class="pre-wrap"></p>
+      </div>
+    </section>
+
+    <section class="card drawer-section" id="d-complete" aria-labelledby="d-complete-h">
+      <h3 id="d-complete-h">Mark as done</h3>
+      <div class="field-row">
+        <div class="field">
+          <label for="d-actual">Actual minutes <span class="muted">(optional)</span></label>
+          <input type="number" id="d-actual" inputmode="numeric" min="0" max="10080" step="5">
+        </div>
+        <div class="field">
+          <label for="d-cnotes">Completion note</label>
+          <input type="text" id="d-cnotes" maxlength="500">
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="d-do-complete"><svg class="icon"><use href="#i-done"/></svg><span>Complete</span></button>
+      <button type="button" class="btn btn-secondary btn-block" id="d-do-start">Mark in progress</button>
+    </section>
+
+    <section class="card drawer-section" id="d-undo" aria-label="Completed" hidden>
+      <p id="d-done-text"></p>
+      <button type="button" class="btn btn-secondary btn-block" id="d-do-undo">Undo completion</button>
+    </section>
+
+    <section class="card drawer-section" id="d-move" aria-labelledby="d-move-h">
+      <h3 id="d-move-h">Reschedule / carry forward</h3>
+      <div class="field">
+        <label for="d-move-date">Move to date</label>
+        <input type="date" id="d-move-date">
+      </div>
+      <div class="save-row">
+        <button type="button" class="btn btn-secondary" data-move="1">Tomorrow</button>
+        <button type="button" class="btn btn-secondary" data-move="7">Next week</button>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="d-do-move"><svg class="icon"><use href="#i-arrow"/></svg><span>Move</span></button>
+      <p class="hint">Moves this same activity — no copy is made.</p>
+    </section>
+
+    <section class="card drawer-section" aria-label="More actions">
+      <div class="save-row">
+        <button type="button" class="btn btn-secondary" id="d-do-edit">Edit</button>
+        <button type="button" class="btn btn-secondary" id="d-do-duplicate">Duplicate</button>
+      </div>
+      <div class="save-row">
+        <button type="button" class="btn btn-secondary" id="d-do-cancel">Cancel activity</button>
+        <button type="button" class="btn btn-secondary" id="d-do-archive">Archive</button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-block" id="d-do-restore" hidden>Restore</button>
+      <div id="d-confirm" class="banner banner-warning" role="alertdialog" aria-live="assertive" hidden>
+        <svg class="icon"><use href="#i-alert"/></svg>
+        <div><p id="d-confirm-text"></p>
+          <div class="banner-actions"><button type="button" class="btn btn-primary" id="d-confirm-yes">Yes</button><button type="button" class="btn btn-ghost" id="d-confirm-no">No</button></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="detail-error" class="banner banner-danger" role="alert" hidden>
+      <svg class="icon"><use href="#i-alert"/></svg><p id="detail-error-text"></p>
+    </div>
+  </div>
+</aside>
+
 
   <div id="toasts" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
@@ -777,9 +902,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   var state = {
     boot: null,          // last bootstrap payload
     view: 'planner',
-    horizon: 'day',
+    horizon: 'day',      // day | week | month | year
+    anchor: null,        // ISO date the list is centred on
+    list: null,          // last listTasks payload
+    editing: null,       // {id, version, title} while editing
+    detail: null,        // task shown in the details drawer
     pending: {},         // in-flight request IDs keyed by action (reused on retry)
-    yearBannerDismissed: false
+    yearBannerDismissed: false,
+    listSeq: 0
   };
 
   /* ---------------- Utilities ---------------- */
@@ -796,7 +926,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
       else node.setAttribute(k, v === true ? '' : String(v));
     });
     (children || []).forEach(function (c) {
-      if (c === null || c === undefined) return;
+      if (c === null || c === undefined || c === false) return;
       node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
     });
     return node;
@@ -870,15 +1000,29 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   }
 
   /* ---------------- Dates (Asia/Kuala_Lumpur, from server "today") ---------------- */
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function parseIso(iso) {
     var p = iso.split('-');
     return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
+  }
+  function toIso(d) {
+    return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+  }
+  function addDays(iso, n) { var d = parseIso(iso); d.setUTCDate(d.getUTCDate() + n); return toIso(d); }
+  function addMonths(iso, n) {
+    var d = parseIso(iso.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n); return toIso(d);
   }
   function longDate(iso) {
     try {
       return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     } catch (e) { return iso; }
   }
+  function shortDate(iso) {
+    try {
+      return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    } catch (e) { return iso; }
+  }
+  function dayMonth(iso) { var d = parseIso(iso); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3); }
   function greetingFor(hhmm) {
     var h = parseInt(String(hhmm || '12:00').slice(0, 2), 10);
     if (h < 12) return 'Good morning';
@@ -904,8 +1048,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
       input.checked = key === selected;
       var sw = el('span', { className: 'swatch' });
       sw.style.background = accents[key];
-      var label = el('label', { className: 'radio-pill' }, [input, el('span', null, [sw, key.charAt(0).toUpperCase() + key.slice(1)])]);
-      container.appendChild(label);
+      container.appendChild(el('label', { className: 'radio-pill' }, [input, el('span', null, [sw, key.charAt(0).toUpperCase() + key.slice(1)])]));
     });
   }
 
@@ -963,8 +1106,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     var themeInput = $('input[name="theme"]:checked');
     var accentInput = $('input[name="accent"]:checked');
     var payload = {
-      displayName: name,
-      selectedYear: year,
+      displayName: name, selectedYear: year,
       theme: themeInput ? themeInput.value : 'system',
       accent: accentInput ? accentInput.value : 'forest',
       starterTags: $('#ob-starter').checked
@@ -992,10 +1134,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     setText('[data-initials]', p.initials);
     setText('[data-display-name]', p.displayName);
     setText('[data-email]', data.identity.email);
+    if (!state.anchor) state.anchor = data.today;
     renderPlanner(data);
     renderDashboard(data);
     showOnly('#shell');
     navigate(state.view);
+    loadList();
   }
 
   function navigate(view) {
@@ -1009,9 +1153,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     window.scrollTo(0, 0);
   }
 
-  /* ---------------- Planner ---------------- */
-  var HORIZON_LABEL = { day: 'Today', week: 'This week', month: 'This month', year: 'This year' };
-
+  /* ---------------- Planner header ---------------- */
   function renderPlanner(data) {
     var p = data.profile;
     setText('#planner-greeting', greetingFor(data.nowTime) + ', ' + p.displayName);
@@ -1029,7 +1171,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
       banner.hidden = true;
     }
 
-    Object.keys(data.summary).forEach(function (k) { setText('[data-kpi="' + k + '"]', data.summary[k]); });
+    renderSummary(data.summary);
 
     var sel = $('#f-category');
     var current = sel.value;
@@ -1038,39 +1180,140 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     data.categories.forEach(function (c) { sel.appendChild(el('option', { value: c.id, text: c.name })); });
     if (current) sel.value = current;
 
+    renderVenues(data.venues || []);
     if (!$('#f-start-date').value) $('#f-start-date').value = data.today;
-    renderAgenda(data);
   }
 
-  function renderAgenda(data) {
-    var box = $('#agenda');
-    clear(box);
-    setText('#agenda-h', state.horizon === 'day' ? "Today's schedule" : HORIZON_LABEL[state.horizon]);
-    var items = state.horizon === 'day' ? data.todayItems : [];
-    if (!items.length) {
-      var msg = state.horizon === 'day'
-        ? 'Nothing scheduled today.'
-        : HORIZON_LABEL[state.horizon] + ' view lists your activities once saving is enabled (Sprint 2).';
-      box.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: msg }),
-        data.summary.unscheduled ? el('p', { className: 'small', text: data.summary.unscheduled + ' unscheduled item(s) in your backlog.' }) : null]));
-      return;
-    }
-    var catName = {};
-    data.categories.forEach(function (c) { catName[c.id] = c.name; });
-    items.forEach(function (it) {
-      var time = it.allDay ? 'All day' : (it.startTime || '—');
-      var meta = el('div', { className: 'agenda-meta' }, [
-        it.venue ? el('span', null, [icon('pin'), it.venue]) : null,
-        it.categoryId && catName[it.categoryId] ? el('span', null, [icon('tag'), catName[it.categoryId]]) : null,
-        el('span', null, [icon(it.status === 'completed' ? 'done' : 'clock'), it.status.replace('_', ' ')])
-      ]);
-      box.appendChild(el('div', { className: 'agenda-item' }, [
-        el('div', { className: 'agenda-time', text: time }),
-        el('div', null, [el('div', { style: 'font-weight:600', text: it.title }), meta])
-      ]));
+  function renderSummary(summary) {
+    Object.keys(summary).forEach(function (k) { setText('[data-kpi="' + k + '"]', summary[k]); });
+    setText('[data-stat="unscheduled"]', summary.unscheduled);
+  }
+
+  function renderVenues(venues) {
+    var dl = $('#venue-list');
+    clear(dl);
+    venues.forEach(function (v) { dl.appendChild(el('option', { value: v })); });
+  }
+
+  function categoryName(id) {
+    var cats = (state.boot && state.boot.categories) || [];
+    for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name;
+    return '';
+  }
+
+  /** Apply a server mutation result everywhere it matters. */
+  function applyMutation(res) {
+    if (!res) return;
+    if (res.summary) { state.boot.summary = res.summary; renderSummary(res.summary); }
+    if (res.todayItems) state.boot.todayItems = res.todayItems;
+    if (res.venues) { state.boot.venues = res.venues; renderVenues(res.venues); }
+    if (res.task && state.detail && state.detail.id === res.task.id) { state.detail = res.task; renderDetail(); }
+    loadList();
+  }
+
+  /* ---------------- Planner list (Day / Week / Month / Year) ---------------- */
+  var HORIZON_TITLE = { day: "Today's schedule", week: 'This week', month: 'This month', year: 'This year' };
+
+  function periodLabel(list) {
+    if (list.view === 'day') return list.from === list.today ? 'Today · ' + shortDate(list.from) : shortDate(list.from);
+    if (list.view === 'week') return dayMonth(list.from) + ' – ' + dayMonth(list.to) + ' ' + list.to.slice(0, 4);
+    if (list.view === 'month') return MONTHS[+list.from.slice(5, 7) - 1] + ' ' + list.from.slice(0, 4);
+    return list.from.slice(0, 4);
+  }
+
+  function loadList() {
+    if (!state.boot || state.boot.state !== 'ready') return;
+    var seq = ++state.listSeq;
+    setText('#agenda-status', 'Loading…');
+    api('listTasks', { view: state.horizon, date: state.anchor }).then(function (list) {
+      if (seq !== state.listSeq) return; // a newer request superseded this one
+      state.list = list;
+      setText('#agenda-status', '');
+      renderList(list);
+    }).catch(function (err) {
+      if (seq !== state.listSeq) return;
+      setText('#agenda-status', (err.message || 'Could not load activities.') + ' Pull to refresh or tap Today.');
     });
   }
 
+  function statusPill(t) {
+    if (t.archived) return el('span', { className: 'status-pill status-archived', text: 'archived' });
+    if (t.overdue) return el('span', { className: 'status-pill status-overdue' }, [icon('alert'), 'overdue']);
+    if (t.status === 'completed') return el('span', { className: 'status-pill status-completed' }, [icon('done'), 'done']);
+    if (t.status === 'pending') return null;
+    return el('span', { className: 'status-pill status-' + t.status, text: t.status.replace('_', ' ') });
+  }
+
+  function itemCard(t, showDate) {
+    var time = t.unscheduled ? '—' : t.allDay ? 'All day' : (t.startTime || '—');
+    var meta = el('div', { className: 'agenda-meta' }, [
+      showDate && !t.unscheduled ? el('span', null, [icon('calendar'), shortDate(t.startDate) + (t.endDate ? ' – ' + shortDate(t.endDate) : '')]) : null,
+      t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
+      t.meetingUrl ? el('span', null, [icon('arrow'), 'Online']) : null,
+      categoryName(t.categoryId) ? el('span', null, [icon('tag'), categoryName(t.categoryId)]) : null,
+      statusPill(t)
+    ]);
+    var cls = 'agenda-item' + (t.status === 'completed' ? ' is-done' : '') + (t.overdue ? ' is-overdue' : '');
+    var btn = el('button', { type: 'button', className: cls, 'aria-label': 'Open ' + t.title }, [
+      el('div', { className: 'agenda-time', text: time }),
+      el('div', null, [el('div', { className: 'agenda-title', text: t.title }), meta])
+    ]);
+    btn.addEventListener('click', function () { openDetail(t); });
+    return btn;
+  }
+
+  function renderList(list) {
+    setText('#agenda-h', HORIZON_TITLE[list.view]);
+    setText('#period-label', periodLabel(list));
+    var box = $('#agenda');
+    clear(box);
+
+    var showSide = list.view === 'day' && list.from === list.today;
+    var od = $('#agenda-overdue');
+    var odList = $('[data-list="overdue"]');
+    clear(odList);
+    // Overdue from earlier days only; today's late items already appear (flagged) in the main list.
+    var shownIds = {};
+    list.items.forEach(function (t) { shownIds[t.id] = true; });
+    var earlier = list.overdue.filter(function (t) { return !shownIds[t.id]; });
+    od.hidden = !(showSide && earlier.length);
+    if (showSide) earlier.forEach(function (t) { odList.appendChild(itemCard(t, true)); });
+
+    var bl = $('#agenda-backlog');
+    var blList = $('[data-list="backlog"]');
+    clear(blList);
+    bl.hidden = !(list.view === 'day' && list.backlog.length);
+    if (list.view === 'day') list.backlog.forEach(function (t) { blList.appendChild(itemCard(t, false)); });
+
+    if (!list.items.length) {
+      box.appendChild(el('div', { className: 'empty' }, [icon('inbox'),
+        el('p', { text: list.view === 'day' ? 'Nothing scheduled for this day.' : 'Nothing planned in this period yet.' })]));
+      return;
+    }
+    if (list.view === 'day') {
+      list.items.forEach(function (t) { box.appendChild(itemCard(t, !!t.endDate)); });
+    } else {
+      var lastDate = null;
+      list.items.forEach(function (t) {
+        var d = t.startDate < list.from ? list.from : t.startDate;
+        if (d !== lastDate) { box.appendChild(el('div', { className: 'date-h', text: shortDate(d) })); lastDate = d; }
+        box.appendChild(itemCard(t, !!t.endDate));
+      });
+    }
+    if (list.truncated) box.appendChild(el('p', { className: 'hint', text: 'Showing the first ' + list.items.length + ' of ' + list.total + ' activities. Use Month view for detail.' }));
+  }
+
+  function shiftPeriod(dir) {
+    var a = state.anchor;
+    if (state.horizon === 'day') a = addDays(a, dir);
+    else if (state.horizon === 'week') a = addDays(a, 7 * dir);
+    else if (state.horizon === 'month') a = addMonths(a, dir);
+    else a = (parseInt(a.slice(0, 4), 10) + dir) + '-01-01';
+    state.anchor = a;
+    loadList();
+  }
+
+  /* ---------------- Entry form: create / edit / duplicate ---------------- */
   function syncEntryVisibility() {
     var unscheduled = $('#f-unscheduled').checked;
     var allDay = $('#f-allday').checked;
@@ -1079,9 +1322,223 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     $('#f-times').hidden = unscheduled || allDay;
   }
 
-  /* ---------------- Dashboard (Sprint 1: real workspace facts only) ---------------- */
+  function readForm() {
+    var est = $('#f-estimate').value;
+    return {
+      title: $('#f-title').value.trim(),
+      itemType: $('#f-type').value,
+      horizon: $('#f-horizon').value,
+      categoryId: $('#f-category').value,
+      unscheduled: $('#f-unscheduled').checked,
+      startDate: $('#f-start-date').value,
+      endDate: $('#f-end-date').value,
+      allDay: $('#f-allday').checked,
+      startTime: $('#f-start-time').value,
+      endTime: $('#f-end-time').value,
+      venue: $('#f-venue').value.trim(),
+      meetingUrl: $('#f-url').value.trim(),
+      priority: $('#f-priority').value,
+      estimatedMinutes: est === '' ? null : Number(est),
+      notes: $('#f-notes').value
+    };
+  }
+
+  function fillForm(t) {
+    $('#f-title').value = t.title || '';
+    $('#f-type').value = t.itemType || 'task';
+    $('#f-horizon').value = t.horizon || 'daily';
+    $('#f-category').value = t.categoryId || '';
+    $('#f-unscheduled').checked = !!t.unscheduled;
+    $('#f-start-date').value = t.startDate || (state.boot && state.boot.today) || '';
+    $('#f-end-date').value = t.endDate || '';
+    $('#f-allday').checked = !!t.allDay;
+    $('#f-start-time').value = t.startTime || '';
+    $('#f-end-time').value = t.endTime || '';
+    $('#f-venue').value = t.venue || '';
+    $('#f-url').value = t.meetingUrl || '';
+    $('#f-priority').value = t.priority || 'normal';
+    $('#f-estimate').value = t.estimatedMinutes === null || t.estimatedMinutes === undefined ? '' : t.estimatedMinutes;
+    $('#f-notes').value = t.notes || '';
+    if (t.notes || t.estimatedMinutes || (t.priority && t.priority !== 'normal')) {
+      $('#details-toggle').setAttribute('aria-expanded', 'true');
+      $('#f-details').hidden = false;
+    }
+    syncEntryVisibility();
+  }
+
+  function resetForm(keepContext) {
+    var keep = keepContext ? {
+      itemType: $('#f-type').value, horizon: $('#f-horizon').value, categoryId: $('#f-category').value,
+      startDate: $('#f-start-date').value, unscheduled: $('#f-unscheduled').checked, venue: $('#f-venue').value
+    } : {};
+    fillForm(keep);
+    if (!keepContext) $('#f-start-date').value = (state.horizon === 'day' && state.anchor) || state.boot.today;
+    setEditing(null);
+    entryError('');
+  }
+
+  function setEditing(t, mode) {
+    state.editing = t && mode === 'edit' ? { id: t.id, version: t.version, title: t.title } : null;
+    var b = $('#edit-banner');
+    if (t && mode === 'edit') {
+      setText('#edit-banner-text', 'Editing: ' + t.title);
+      b.hidden = false;
+    } else if (t && mode === 'duplicate') {
+      setText('#edit-banner-text', 'Duplicating — saving creates a new activity.');
+      b.hidden = false;
+    } else {
+      b.hidden = true;
+    }
+    setText('#entry-save span', state.editing ? 'Save changes' : 'Save');
+    $('#entry-save-another').hidden = !!state.editing;
+    setText('#entry-title-h', state.editing ? 'Edit activity' : 'Quick add');
+  }
+
+  function entryError(msg) {
+    setText('#entry-error-text', msg);
+    $('#entry-error').hidden = !msg;
+  }
+
+  function submitEntry(addAnother) {
+    entryError('');
+    var dto = readForm();
+    if (!dto.title) { entryError('Please enter a title.'); $('#f-title').focus(); return; }
+    if (dto.itemType === 'goal') { entryError('Goals arrive in Sprint 3. Choose Task or Event for now.'); return; }
+    var editing = state.editing;
+    var key = 'save:' + (editing ? editing.id + ':' + editing.version : 'new') + ':' + JSON.stringify(dto);
+    var buttons = [$('#entry-save'), $('#entry-save-another')];
+    buttons.forEach(function (b) { b.disabled = true; });
+    var call = editing
+      ? api('saveTask', dto, requestIdFor(key), editing.id, editing.version)
+      : api('saveTask', dto, requestIdFor(key), '', null);
+    call.then(function (res) {
+      settle(key);
+      toast(editing ? 'Changes saved.' : 'Saved to your planner.');
+      resetForm(addAnother && !editing);
+      if (addAnother && !editing) $('#f-title').focus();
+      // Show the saved item's day so the user sees it immediately.
+      if (res.task && !res.task.unscheduled && state.horizon === 'day') state.anchor = res.task.startDate;
+      applyMutation(res);
+    }).catch(function (err) {
+      if (err.code === 'CONFLICT' || err.code === 'VALIDATION' || err.code === 'NOT_FOUND') settle(key);
+      entryError((err.message || 'Could not save.') + (err.retryable ? ' Your text is kept — press Save again.' : ''));
+    }).then(function () {
+      buttons.forEach(function (b) { b.disabled = false; });
+    });
+  }
+
+  /* ---------------- Details drawer ---------------- */
+  var lastFocus = null;
+
+  function openDetail(t) {
+    state.detail = t;
+    detailError('');
+    $('#d-confirm').hidden = true;
+    $('#d-actual').value = t.actualMinutes === null || t.actualMinutes === undefined ? '' : t.actualMinutes;
+    $('#d-cnotes').value = '';
+    $('#d-move-date').value = t.startDate || (state.boot && state.boot.today) || '';
+    renderDetail();
+    lastFocus = document.activeElement;
+    $('#detail-backdrop').hidden = false;
+    $('#detail-drawer').hidden = false;
+    $('#detail-close').focus();
+  }
+
+  function closeDetail() {
+    $('#detail-backdrop').hidden = true;
+    $('#detail-drawer').hidden = true;
+    state.detail = null;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  function kvRow(dl, label, value) {
+    if (value === null || value === undefined || value === '') return;
+    dl.appendChild(el('dt', { text: label }));
+    dl.appendChild(typeof value === 'string' ? el('dd', { text: value }) : el('dd', null, [value]));
+  }
+
+  function renderDetail() {
+    var t = state.detail;
+    if (!t) return;
+    setText('#d-title', t.title);
+    var chips = $('#d-chips');
+    clear(chips);
+    chips.appendChild(el('span', { className: 'chip', text: t.itemType === 'event' ? 'Event' : 'Task' }));
+    chips.appendChild(el('span', { className: 'chip chip-lavender', text: t.horizon.charAt(0).toUpperCase() + t.horizon.slice(1) }));
+    if (categoryName(t.categoryId)) chips.appendChild(el('span', { className: 'chip' }, [icon('tag'), categoryName(t.categoryId)]));
+    var pill = statusPill(t);
+    if (pill) chips.appendChild(pill);
+
+    var dl = $('#d-kv');
+    clear(dl);
+    var when = t.unscheduled ? 'No date yet' : longDate(t.startDate) + (t.endDate ? ' → ' + longDate(t.endDate) : '');
+    kvRow(dl, 'When', when);
+    if (!t.unscheduled) kvRow(dl, 'Time', t.allDay ? 'All day' : (t.startTime ? t.startTime + (t.endTime ? ' – ' + t.endTime : '') : ''));
+    kvRow(dl, 'Venue', t.venue);
+    if (t.meetingUrl && /^https?:\/\//i.test(t.meetingUrl)) {
+      var a = el('a', { href: t.meetingUrl, target: '_blank', rel: 'noopener noreferrer', text: t.meetingUrl });
+      kvRow(dl, 'Online', a);
+    }
+    kvRow(dl, 'Priority', t.priority);
+    kvRow(dl, 'Project', t.project);
+    kvRow(dl, 'Estimate', t.estimatedMinutes !== null && t.estimatedMinutes !== undefined ? t.estimatedMinutes + ' min' : '');
+    kvRow(dl, 'Actual time', t.actualMinutes !== null && t.actualMinutes !== undefined ? t.actualMinutes + ' min' : '');
+    kvRow(dl, 'Completion note', t.completionNotes);
+    $('#d-notes-wrap').hidden = !t.notes;
+    setText('#d-notes', t.notes);
+
+    var active = t.status === 'pending' || t.status === 'in_progress';
+    $('#d-complete').hidden = t.archived || !active;
+    $('#d-do-start').hidden = t.status !== 'pending';
+    $('#d-undo').hidden = t.archived || active;
+    setText('#d-done-text', t.status === 'completed' ? 'Completed.' : 'This activity is ' + t.status.replace('_', ' ') + '.');
+    $('#d-do-undo').textContent = t.status === 'completed' ? 'Undo completion' : 'Make active again';
+    $('#d-move').hidden = t.archived;
+    $('#d-do-edit').hidden = t.archived;
+    $('#d-do-cancel').hidden = t.archived || !active;
+    $('#d-do-archive').hidden = t.archived;
+    $('#d-do-restore').hidden = !t.archived;
+  }
+
+  function detailError(msg) {
+    setText('#detail-error-text', msg);
+    $('#detail-error').hidden = !msg;
+  }
+
+  /** Run a versioned action on the open activity. */
+  function detailAction(method, args, label, button) {
+    var t = state.detail;
+    if (!t) return;
+    detailError('');
+    var key = method + ':' + t.id + ':' + t.version + ':' + JSON.stringify(args);
+    if (button) button.disabled = true;
+    var full = [method, t.id].concat(args).concat([t.version, requestIdFor(key)]);
+    api.apply(null, full).then(function (res) {
+      settle(key);
+      toast(label);
+      if (res.task) state.detail = res.task;
+      renderDetail();
+      applyMutation(res);
+    }).catch(function (err) {
+      if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT' && err.code !== 'BUSY') settle(key);
+      detailError(err.message || 'Could not update.');
+      if (err.code === 'CONFLICT') {
+        api('getTask', t.id).then(function (fresh) { state.detail = fresh; renderDetail(); }).catch(function () {});
+      }
+    }).then(function () { if (button) button.disabled = false; });
+  }
+
+  var pendingConfirm = null;
+  function confirmThen(text, fn) {
+    setText('#d-confirm-text', text);
+    pendingConfirm = fn;
+    $('#d-confirm').hidden = false;
+    $('#d-confirm-yes').focus();
+  }
+
+  /* ---------------- Dashboard (Sprint 1-2: real workspace facts only) ---------------- */
   function privacyLabel(v) {
-    return v === 'private' ? 'Private — only you' : v === 'link_shared' ? 'Shared by link — review in Drive' : 'Could not verify';
+    return v === 'private' ? 'Private — only you' : v === 'link_shared' ? 'Shared by link — review in Drive' : v === 'not_created' ? 'Created when you add your first file' : 'Could not verify';
   }
   function renderDashboard(data) {
     setText('[data-stat="tasks"]', data.workspace.taskCount);
@@ -1100,7 +1557,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   }
 
   /* ---------------- Settings drawer ---------------- */
-  var lastFocus = null;
+  var settingsFocus = null;
   function openSettings() {
     var d = state.boot;
     if (!d || d.state !== 'ready') return;
@@ -1117,7 +1574,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     setText('[data-ws="provisioned"]', d.workspace.provisionedAt ? d.workspace.provisionedAt.slice(0, 10) : 'unknown');
     setText('[data-ws="version"]', d.app.version);
     settingsError('');
-    lastFocus = document.activeElement;
+    settingsFocus = document.activeElement;
     $('#settings-backdrop').hidden = false;
     $('#settings-drawer').hidden = false;
     $('#s-name').focus();
@@ -1127,7 +1584,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
     $('#settings-backdrop').hidden = true;
     $('#settings-drawer').hidden = true;
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
+    if (settingsFocus && settingsFocus.focus) settingsFocus.focus();
   }
 
   function settingsError(msg, conflict) {
@@ -1195,14 +1652,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     if (window.__LP_DEMO__) $('#demo-banner').hidden = false;
     $('#boot-retry').addEventListener('click', boot);
     $('#onboarding-form').addEventListener('submit', onboardingSubmit);
-    $('#ob-theme').addEventListener('change', function () {
+    var obTheme = function () {
       var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
       applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
-    });
-    $('#ob-accent').addEventListener('change', function () {
-      var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
-      applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
-    });
+    };
+    $('#ob-theme').addEventListener('change', obTheme);
+    $('#ob-accent').addEventListener('change', obTheme);
 
     $all('[data-nav]').forEach(function (b) {
       b.addEventListener('click', function () { navigate(b.getAttribute('data-nav')); });
@@ -1211,9 +1666,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
       b.addEventListener('click', function () {
         state.horizon = b.getAttribute('data-horizon');
         $all('[data-horizon]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-        if (state.boot && state.boot.state === 'ready') renderAgenda(state.boot);
+        if (state.horizon === 'year' && state.boot && state.boot.profile &&
+            parseInt(state.anchor.slice(0, 4), 10) !== state.boot.profile.selectedYear) {
+          state.anchor = state.boot.profile.selectedYear + '-01-01';
+        }
+        loadList();
       });
     });
+    $('#period-prev').addEventListener('click', function () { shiftPeriod(-1); });
+    $('#period-next').addEventListener('click', function () { shiftPeriod(1); });
+    $('#period-today').addEventListener('click', function () { state.anchor = state.boot.today; loadList(); });
 
     $('#f-unscheduled').addEventListener('change', syncEntryVisibility);
     $('#f-allday').addEventListener('change', syncEntryVisibility);
@@ -1222,7 +1684,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
       this.setAttribute('aria-expanded', open ? 'true' : 'false');
       $('#f-details').hidden = !open;
     });
-    $('#entry-form').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    $('#entry-form').addEventListener('submit', function (ev) { ev.preventDefault(); submitEntry(false); });
+    $('#entry-save-another').addEventListener('click', function () { submitEntry(true); });
+    $('#edit-cancel').addEventListener('click', function () { resetForm(false); });
 
     $('#year-switch-today').addEventListener('click', function () {
       saveProfilePatch({ selectedYear: parseInt(state.boot.today.slice(0, 4), 10) }, this);
@@ -1232,6 +1696,71 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
       $('#year-banner').hidden = true;
     });
 
+    // Details drawer
+    $('#detail-close').addEventListener('click', closeDetail);
+    $('#detail-backdrop').addEventListener('click', closeDetail);
+    $('#d-do-complete').addEventListener('click', function () {
+      var mins = $('#d-actual').value;
+      detailAction('setTaskStatus', ['completed', { actualMinutes: mins === '' ? null : Number(mins), completionNotes: $('#d-cnotes').value }], 'Marked as done.', this);
+    });
+    $('#d-do-start').addEventListener('click', function () { detailAction('setTaskStatus', ['in_progress', null], 'Marked in progress.', this); });
+    $('#d-do-undo').addEventListener('click', function () { detailAction('setTaskStatus', ['pending', null], 'Activity is active again.', this); });
+    $all('[data-move]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = parseInt(b.getAttribute('data-move'), 10);
+        var base = n === 1 ? state.boot.today : (state.detail && state.detail.startDate) || state.boot.today;
+        $('#d-move-date').value = addDays(base, n); // Tomorrow = today + 1; Next week = same weekday + 7
+      });
+    });
+    $('#d-do-move').addEventListener('click', function () {
+      var d = $('#d-move-date').value;
+      if (!d) { detailError('Choose a date first.'); return; }
+      var t = state.detail;
+      var dates = { startDate: d };
+      if (t.endDate && t.startDate) {
+        var span = Math.round((parseIso(t.endDate) - parseIso(t.startDate)) / 86400000);
+        dates.endDate = addDays(d, span); // keep multi-day length
+      }
+      detailAction('rescheduleTask', [dates], 'Moved to ' + shortDate(d) + '.', this);
+    });
+    $('#d-do-edit').addEventListener('click', function () {
+      var t = state.detail;
+      closeDetail();
+      navigate('planner');
+      fillForm(t);
+      setEditing(t, 'edit');
+      $('#entry-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#f-title').focus();
+    });
+    $('#d-do-duplicate').addEventListener('click', function () {
+      var t = state.detail;
+      closeDetail();
+      navigate('planner');
+      fillForm(t);
+      setEditing(t, 'duplicate');
+      state.editing = null;
+      $('#entry-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#f-title').focus();
+    });
+    $('#d-do-cancel').addEventListener('click', function () {
+      confirmThen('Cancel this activity? It stays in your history and can be made active again.', function () {
+        detailAction('setTaskStatus', ['cancelled', null], 'Activity cancelled.', null);
+      });
+    });
+    $('#d-do-archive').addEventListener('click', function () {
+      confirmThen('Archive this activity? It will be hidden from your lists but kept in your Sheet. You can restore it.', function () {
+        detailAction('archiveTask', [], 'Archived.', null);
+      });
+    });
+    $('#d-do-restore').addEventListener('click', function () { detailAction('restoreTask', [], 'Restored.', this); });
+    $('#d-confirm-yes').addEventListener('click', function () {
+      $('#d-confirm').hidden = true;
+      var fn = pendingConfirm; pendingConfirm = null;
+      if (fn) fn();
+    });
+    $('#d-confirm-no').addEventListener('click', function () { $('#d-confirm').hidden = true; pendingConfirm = null; });
+
+    // Settings drawer
     $all('[data-open-settings]').forEach(function (b) { b.addEventListener('click', openSettings); });
     $('#settings-close').addEventListener('click', function () { closeSettings(true); });
     $('#settings-cancel').addEventListener('click', function () { closeSettings(true); });
@@ -1242,7 +1771,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
     });
     $('#settings-reload').addEventListener('click', reloadAfterConflict);
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && !$('#settings-drawer').hidden) closeSettings(true);
+      if (ev.key !== 'Escape') return;
+      if (!$('#detail-drawer').hidden) closeDetail();
+      else if (!$('#settings-drawer').hidden) closeSettings(true);
     });
 
     window.addEventListener('beforeunload', function (ev) {

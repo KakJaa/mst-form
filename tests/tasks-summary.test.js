@@ -62,7 +62,8 @@ test('todaysItems_ sorts all-day first then by time and returns minimal fields',
     t({ task_id: 'a', title: 'A', due_date: TODAY, all_day: true }),
     t({ task_id: 'c', title: 'C', due_date: TODAY, start_time: '09:00', venue: 'Meeting Room A' }),
     t({ task_id: 'd', title: 'Tomorrow', due_date: '2027-01-05' })
-  ], TODAY)));
+  ], TODAY, '10:00')));
   assert.deepEqual(items.map((i) => i.id), ['a', 'c', 'b']);
-  assert.deepEqual(Object.keys(items[0]).sort(), ['allDay', 'categoryId', 'endTime', 'id', 'itemType', 'priority', 'startTime', 'status', 'title', 'venue']);
+  for (const k of ['id', 'title', 'allDay', 'startTime', 'venue', 'status', 'version', 'overdue']) assert.ok(k in items[0], k);
+  for (const k of ['_row', 'task_id', 'tag_ids_json']) assert.ok(!(k in items[0]), 'internal field leaked: ' + k);
 });

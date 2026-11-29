@@ -78,7 +78,8 @@ function bootstrapReady_(ctx) {
     categories: listCategories_(ctx.ss),
     tags: listActiveTags_(ctx.ss),
     summary: summarizeTasks_(tasks, now.date, now.time, localDateOf_),
-    todayItems: todaysItems_(tasks, now.date),
+    todayItems: todaysItems_(tasks, now.date, now.time),
+    venues: recentVenues_(tasks),
     workspace: {
       schemaVersion: parseInt(ctx.settings.schema_version, 10) || null,
       provisionedAt: ctx.settings.provisioned_at || null,

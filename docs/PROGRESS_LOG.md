@@ -1,6 +1,28 @@
 # Development progress log: LifePlanner OS
 Newest entry first. Record only real evidence and never invent results.
 
+## 2026-11-29: Sprint 2 (core activities), app version 0.2.0-sprint2, schema v1 unchanged
+**Sprint 1 gate (real account, owner):** M1 passed: the private workspace was created in the owner's MOH Drive through the Drive API under `drive.file`. Login, the gov.my allowlist and onboarding work in production.
+
+### Done
+- Activities are tasks and events. New endpoints: `listTasks`, `getTask`, `saveTask` (create and edit), `setTaskStatus` (complete with actual minutes and note, undo, in progress, cancel), `rescheduleTask` (moves the same activity and keeps the length of multi-day items), `archiveTask` and `restoreTask`.
+- Validation: dates, end time after start time, overnight items via the "until" date, all-day, unscheduled, https meeting links only, category belongs to the user, blank minutes stay unknown (not zero).
+- Version check on every change (CONFLICT instead of overwrite), retry protection through the journal, recovery of an interrupted create with no duplicate, and an activity log with old and new values for each change.
+- UI:
+  - Save and Save & add another, with an inline server error message; typed text is kept.
+  - Online meeting link field and venue suggestions from the user's own history.
+  - Today/Week/Month/Year lists with previous/next/Today navigation, an Overdue section (earlier days) and a "No date yet" backlog.
+  - Details drawer: complete, undo, start, reschedule (tomorrow or next week), edit, duplicate, cancel and archive (with confirmation), restore.
+  - Goals are disabled with the label "Sprint 3".
+- The preview now runs the real server code against simulated Google services in the browser.
+
+### Evidence (local)
+- `npm test`: 98/98.
+- `npm run screenshots`: 48/48 in Chromium. Covers save, server validation, complete/undo, reschedule, week view, edit, archive, no duplicate rows and 7 widths. Screenshots are in `docs/qa/sprint2/`.
+
+### Not run yet (owner)
+- Real-account checks of Sprint 2 flows on laptop and iPhone Safari.
+
 ## 2026-11-29 (later): first real-account trial by the owner
 - Real test (owner, MOH account): the app loaded and the gov.my domain allowlist admitted the owner, so **the identity and allowlist work in production**.
 - Setup failed at step `create_folder`: DriveApp requires the full Drive scope (V-01 failed). Fixed by switching to the Drive API advanced service under `drive.file` (D-013). Setup errors now name the failing step and give a redacted Google reason.

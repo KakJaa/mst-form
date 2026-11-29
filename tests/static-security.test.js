@@ -39,12 +39,12 @@ test('only the documented endpoints are publicly callable (no trailing underscor
       if (!m[1].endsWith('_')) publicFns.push(m[1]);
     }
   }
-  assert.deepEqual(publicFns.sort(), ['doGet', 'getBootstrap', 'getOperationStatus', 'provisionWorkspace', 'saveSettings']);
+  assert.deepEqual(publicFns.sort(), ['archiveTask', 'doGet', 'getBootstrap', 'getOperationStatus', 'getTask', 'listTasks', 'provisionWorkspace', 'rescheduleTask', 'restoreTask', 'saveSettings', 'saveTask', 'setTaskStatus']);
 });
 
 test('every public endpoint authenticates via requireIdentity_ or requireWorkspace_', () => {
   const src = read('Code.gs');
-  for (const fn of ['getBootstrap', 'provisionWorkspace', 'saveSettings', 'getOperationStatus']) {
+  for (const fn of ['getBootstrap', 'provisionWorkspace', 'saveSettings', 'getOperationStatus', 'listTasks', 'getTask', 'saveTask', 'setTaskStatus', 'rescheduleTask', 'archiveTask', 'restoreTask']) {
     const body = src.slice(src.indexOf('function ' + fn + '('));
     const end = body.indexOf('\n}\n');
     const fnBody = body.slice(0, end);

@@ -261,6 +261,28 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 }
 .empty .icon { width: 32px; height: 32px; color: var(--sage); }
 
+/* ---------- Sprint 2: lists, actions ---------- */
+.save-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.period-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.period-label { flex: 1; text-align: center; font-weight: 700; min-width: 0; }
+.icon.flip { transform: scaleX(-1); }
+.agenda-section { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.section-h { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text-muted); }
+.tone-text-danger { color: var(--danger); }
+.date-h { font-size: 14px; font-weight: 700; color: var(--text-muted); margin-top: 6px; }
+button.agenda-item { width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.agenda-item:hover { filter: brightness(0.98); }
+.agenda-item.is-done .agenda-title { text-decoration: line-through; color: var(--text-muted); }
+.agenda-item.is-overdue { box-shadow: inset 3px 0 0 var(--danger); }
+.agenda-title { font-weight: 600; overflow-wrap: anywhere; }
+.status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.status-completed { background: var(--success-soft); color: var(--success); }
+.status-overdue { background: var(--danger-soft); color: var(--danger); }
+.status-in_progress { background: var(--lavender); color: var(--lavender-text); }
+.status-cancelled, .status-skipped, .status-archived { background: var(--surface-2); color: var(--text-muted); }
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kv a { color: var(--accent-text); overflow-wrap: anywhere; }
+
 /* ---------- Dashboard ---------- */
 .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { padding: 14px; border-radius: 14px; background: var(--surface-2); }

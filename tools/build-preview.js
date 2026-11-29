@@ -3,11 +3,13 @@
 /**
  * Builds a static LOCAL PREVIEW of the HTML Service UI at dist/preview/index.html.
  * Resolves <?!= include_('X') ?> partials and <?= var ?> printing scriptlets the
- * same way the Apps Script template does, then injects the synthetic demo mock.
- * The output is for local UI QA/screenshots only and is never deployed.
+ * same way the Apps Script template does, then injects the demo runtime, which
+ * runs the REAL bundled server code against in-memory Google fakes (synthetic
+ * data only). The output is for local UI QA/screenshots and is never deployed.
  */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'personal');
@@ -28,13 +30,18 @@ function render(file, vars, depth = 0) {
 }
 
 function build() {
+  execFileSync(process.execPath, [path.join(__dirname, 'bundle.js')], { stdio: 'ignore' });
   fs.mkdirSync(OUT, { recursive: true });
-  const demo = fs.readFileSync(path.join(__dirname, 'fixtures', 'demo-workspace.js'), 'utf8');
-  let index = render('Index.html', { appName: 'LifePlanner', appVersion: '0.1.0-sprint1-preview' });
-  // Inject the mock BEFORE the client script runs.
+  const code = fs.readFileSync(path.join(ROOT, 'deploy', 'apps-script', 'Code.gs'), 'utf8');
+  const fakes = fs.readFileSync(path.join(ROOT, 'tests', 'harness', 'gas-fakes.js'), 'utf8').replace("'use strict';", '');
+  const runtime = fs.readFileSync(path.join(__dirname, 'fixtures', 'demo-runtime.js'), 'utf8')
+    .replace('/*__GAS_FAKES__*/', () => fakes)
+    .replace('/*__CODE_GS__*/', () => code)
+    .replace(/<\/script/gi, '<\\/script');
+  let index = render('Index.html', { appName: 'LifePlanner', appVersion: 'preview' });
   const marker = '<script>\n/* LifePlanner OS — Client.html';
   if (!index.includes(marker)) throw new Error('Client script marker not found');
-  index = index.replace(marker, '<script>\n' + demo + '\n</script>\n' + marker);
+  index = index.replace(marker, () => '<script>\n' + runtime + '\n</script>\n' + marker);
   fs.writeFileSync(path.join(OUT, 'index.html'), index);
 
   const login = render('Login.html', {

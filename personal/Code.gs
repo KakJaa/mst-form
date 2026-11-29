@@ -29,7 +29,7 @@ function doGet() {
 
 /** HTML partial include for templates: <?!= include_('Styles') ?> */
 function include_(name) {
-  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Planner', 'Dashboard', 'Settings'];
+  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Planner', 'Dashboard', 'Settings', 'TaskDetail'];
   if (allowed.indexOf(name) === -1) throw new Error('Unknown partial');
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
@@ -98,5 +98,54 @@ function getOperationStatus(requestId) {
     var op = findOperation_(ctx.ss, requestId);
     if (!op) fail_(ERR.NOT_FOUND, 'No record of that request.');
     return op;
+  });
+}
+
+/* ---------- Sprint 2: activities ---------- */
+
+/** Planner list: {view:'day'|'week'|'month'|'year', date:'YYYY-MM-DD'} -> items, overdue, backlog. */
+function listTasks(query) {
+  return respond_(null, function () {
+    return listTasks_(requireWorkspace_(), query);
+  });
+}
+
+function getTask(taskId) {
+  return respond_(null, function () {
+    return getTask_(requireWorkspace_(), taskId);
+  });
+}
+
+/** Create (taskId empty) or edit (taskId + expectedVersion) an activity. */
+function saveTask(payload, requestId, taskId, expectedVersion) {
+  return respond_(requestId, function () {
+    var ctx = requireWorkspace_();
+    return saveTask_(ctx, payload, requestId, taskId ? expectedVersion : null, taskId || null);
+  });
+}
+
+/** Complete, undo (pending), start (in_progress), skip or cancel. */
+function setTaskStatus(taskId, status, details, expectedVersion, requestId) {
+  return respond_(requestId, function () {
+    return setTaskStatus_(requireWorkspace_(), taskId, status, details, expectedVersion, requestId);
+  });
+}
+
+/** Move the same activity to a new date/time (carry forward). */
+function rescheduleTask(taskId, dates, expectedVersion, requestId) {
+  return respond_(requestId, function () {
+    return rescheduleTask_(requireWorkspace_(), taskId, dates, expectedVersion, requestId);
+  });
+}
+
+function archiveTask(taskId, expectedVersion, requestId) {
+  return respond_(requestId, function () {
+    return setArchived_(requireWorkspace_(), taskId, true, expectedVersion, requestId);
+  });
+}
+
+function restoreTask(taskId, expectedVersion, requestId) {
+  return respond_(requestId, function () {
+    return setArchived_(requireWorkspace_(), taskId, false, expectedVersion, requestId);
   });
 }

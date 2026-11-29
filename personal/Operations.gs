@@ -36,11 +36,19 @@ function decideOperation_(existing, operation, digest) {
   return { action: 'busy', message: 'This change is still being processed or needs repair. Please retry.' };
 }
 
+var STALE_PENDING_MS = 120000;
+
 /**
  * Run fn exactly once per request ID. Caller must already hold the user lock.
  * fn returns {entityId, result}. result must be small and contain no secrets.
+ * opts (optional): {entityId: string known before writing,
+ *                   recover: function(entityId) -> result|null}
+ * A pending row older than STALE_PENDING_MS means a previous attempt was cut
+ * off. If recover() finds the entity was written, that result is committed
+ * instead of writing again (no duplicates); otherwise the operation reruns.
  */
-function runJournaled_(ss, requestId, operation, payload, fn) {
+function runJournaled_(ss, requestId, operation, payload, fn, opts) {
+  opts = opts || {};
   validRequestId_(requestId);
   var table = openTable_(ss, 'Operations');
   var digest = payloadDigest_(operation, payload);
@@ -52,16 +60,28 @@ function runJournaled_(ss, requestId, operation, payload, fn) {
   var decision = decideOperation_(existing, operation, digest);
   if (decision.action === 'replay') return decision.result;
   if (decision.action === 'reject') fail_(ERR.VALIDATION, decision.message);
-  if (decision.action === 'busy') fail_(ERR.BUSY, decision.message, true);
+  if (decision.action === 'busy') {
+    var age = Date.now() - Date.parse(existing.updated_at || existing.created_at || '');
+    if (!(age > STALE_PENDING_MS)) fail_(ERR.BUSY, decision.message, true);
+    if (opts.recover && existing.entity_id) {
+      var recovered = opts.recover(existing.entity_id);
+      if (recovered) {
+        updateRecordCells_(table, existing._row, {
+          state: OP_STATE.COMMITTED, result_json: JSON.stringify(recovered), updated_at: nowIso_()
+        });
+        return recovered;
+      }
+    }
+  }
 
   var now = nowIso_();
   var rowNumber;
   if (existing) {
     rowNumber = existing._row;
-    updateRecordCells_(table, rowNumber, { state: OP_STATE.PENDING, updated_at: now, error_code: '' });
+    updateRecordCells_(table, rowNumber, { state: OP_STATE.PENDING, updated_at: now, error_code: '', entity_id: opts.entityId || existing.entity_id || '' });
   } else {
     appendRecords_(table, [{
-      request_id: requestId, operation: operation, entity_id: '', payload_digest: digest,
+      request_id: requestId, operation: operation, entity_id: opts.entityId || '', payload_digest: digest,
       state: OP_STATE.PENDING, result_json: '', created_at: now, updated_at: now, error_code: '', version: 1
     }]);
     rowNumber = table.sheet.getLastRow();

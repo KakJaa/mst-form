@@ -1,0 +1,246 @@
+{
+  "runAt": "2026-11-29T08:34:06.616Z",
+  "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
+  "results": [
+    {
+      "name": "planner 320px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 320px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 320px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 375px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 375px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 375px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 390px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 390px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 390px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 430px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 430px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 430px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 768px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 768px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 768px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1024px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1024px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 1024px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1440px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner 1440px: touch targets >= 44px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard 1440px: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: empty name blocked client-side",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: server BUSY shown with retry guidance, input kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: lands on planner with personalised greeting",
+      "ok": true,
+      "detail": "Good afternoon, Aisyah Rahman"
+    },
+    {
+      "name": "planner: year banner shown when today is outside planning year",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: date input defaults to today",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: all-day hides time pickers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: unscheduled hides date pickers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planner: native date & time inputs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save: server rejects end-before-start, keeps typed title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save & add another: saved, title cleared, date kept, item listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KPI due today counts the new item",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "details: meeting link rendered as safe link",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "complete: status done and actual minutes recorded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "complete: Completed today KPI increments",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "undo completion returns to active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reschedule to tomorrow: leaves today list (same activity moved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "week view lists the moved activity once (Mon–Sun)",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "edit: form filled and banner shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "edit: change saved and shown, no duplicate",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive (with confirmation) hides it from the list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "settings: save applies dark theme",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "settings: greeting updates after confirmed save",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors (mobile flow)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "today view shows each activity once (overdue section has earlier days only)",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "desktop: sidebar visible, bottom nav hidden",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "denial page renders safely with no app shell",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "denial page: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

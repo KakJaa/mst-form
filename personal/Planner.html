@@ -38,9 +38,10 @@
     <!-- Quick entry: the main landing feature -->
     <form id="entry-form" class="card entry-form" novalidate aria-labelledby="entry-title-h">
       <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-plus"/></svg></span><h2 id="entry-title-h">Quick add</h2></div>
-      <div class="banner banner-info small" id="entry-sprint-note">
-          <svg class="icon"><use href="#i-info"/></svg>
-          <p>In development: saving activities is enabled in the next build (Sprint 2). Nothing typed here is saved yet.</p>
+      <div class="banner banner-info small" id="edit-banner" hidden>
+        <svg class="icon"><use href="#i-info"/></svg>
+        <div style="flex:1"><p id="edit-banner-text">Editing an activity</p></div>
+        <button type="button" class="btn btn-ghost" id="edit-cancel">Cancel edit</button>
       </div>
 
       <div class="field">
@@ -63,7 +64,7 @@
           <select id="f-type">
             <option value="task" selected>Task</option>
             <option value="event">Event</option>
-            <option value="goal">Goal</option>
+            <option value="goal" disabled>Goal (coming in Sprint 3)</option>
           </select>
         </div>
       </div>
@@ -96,7 +97,13 @@
 
       <div class="field">
         <label for="f-venue">Venue</label>
-        <input type="text" id="f-venue" maxlength="200" placeholder="e.g. Meeting Room A" autocomplete="off">
+        <input type="text" id="f-venue" maxlength="200" placeholder="e.g. Meeting Room A" autocomplete="off" list="venue-list">
+        <datalist id="venue-list"></datalist>
+      </div>
+
+      <div class="field">
+        <label for="f-url">Online meeting link <span class="muted">(optional)</span></label>
+        <input type="url" id="f-url" maxlength="500" placeholder="https://meet.google.com/…" inputmode="url" autocomplete="off">
       </div>
 
       <div class="field">
@@ -122,20 +129,39 @@
           <label for="f-notes">Notes</label>
           <textarea id="f-notes" maxlength="5000"></textarea>
         </div>
-        <p class="hint">Tags, attachments, recurrence and goal links are added in upcoming sprints.</p>
+        <p class="hint">Tip: until file uploads arrive (Sprint 4), paste document links into Notes. Tags, attachments, repeats and goals are added in upcoming sprints.</p>
       </div>
 
+      <div id="entry-error" class="banner banner-danger" role="alert" hidden>
+        <svg class="icon"><use href="#i-alert"/></svg><p id="entry-error-text"></p>
+      </div>
       <div class="sticky-save">
-        <button type="submit" class="btn btn-primary btn-block" id="entry-save" disabled aria-disabled="true">
-          <svg class="icon"><use href="#i-check"/></svg><span>Save</span>
-        </button>
+        <div class="save-row">
+          <button type="submit" class="btn btn-primary" id="entry-save"><svg class="icon"><use href="#i-check"/></svg><span>Save</span></button>
+          <button type="button" class="btn btn-secondary" id="entry-save-another"><svg class="icon"><use href="#i-plus"/></svg><span>Save &amp; add another</span></button>
+        </div>
       </div>
     </form>
 
     <!-- Agenda -->
     <section class="card" aria-labelledby="agenda-h">
       <div class="card-title"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-clock"/></svg></span><h2 id="agenda-h">Today's schedule</h2></div>
+      <div class="period-nav">
+        <button type="button" class="icon-btn" id="period-prev" aria-label="Previous period"><svg class="icon flip"><use href="#i-arrow"/></svg></button>
+        <div class="period-label" id="period-label" aria-live="polite"></div>
+        <button type="button" class="icon-btn" id="period-next" aria-label="Next period"><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="btn btn-ghost" id="period-today">Today</button>
+      </div>
+      <div id="agenda-status" class="hint" role="status"></div>
+      <div id="agenda-overdue" class="agenda-section" hidden>
+        <h3 class="section-h tone-text-danger"><svg class="icon"><use href="#i-alert"/></svg>Overdue</h3>
+        <div class="agenda" data-list="overdue"></div>
+      </div>
       <div id="agenda" class="agenda"></div>
+      <div id="agenda-backlog" class="agenda-section" hidden>
+        <h3 class="section-h"><svg class="icon"><use href="#i-inbox"/></svg>No date yet</h3>
+        <div class="agenda" data-list="backlog"></div>
+      </div>
     </section>
   </div>
 </section>
