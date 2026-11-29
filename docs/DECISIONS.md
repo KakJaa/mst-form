@@ -3,6 +3,7 @@ New decisions are added at the top. The baseline requirements (v1.4) are unchang
 
 | ID | Date | Decision | Why | Approved by | Impact / status |
 |---|---|---|---|---|---|
+| D-011 | 2026-11-29 | **Owner decision:** deploy and run LifePlanner from the owner's institutional (MOH) Google Workspace account, the same account that holds patient data. Safeguards kept: the `drive.file` scope (D-007) means the app can only open files it created itself, so it cannot list, search or read the existing patient sheets. The app never searches Drive and only uses its own "LifePlanner OS (private)" folder. The personal schema has no patient fields, and a test enforces this. Owner rule: **never type patient names, IC/MRN numbers or clinical details into the personal planner.** | Owner's choice; the owner has created earlier versions in this account. | **User (29 Nov 2026)** | Supersedes open item 1. New open items: (a) whether to adopt an earlier LifePlanner workbook (needs a backup and explicit approval) or start fresh; (b) whether all users are moh.gov.my (if so, use web app access `DOMAIN` instead of `ANYONE`); (c) MOH Workspace admin policy may block Apps Script web apps or the consent screen, which is a real-account check. |
 | D-010 | 2026-11-29 | The existing repo file `Index HTML.txt` (an iframe of a Google Sheet titled "MST form") is left untouched and its sheet was **not** opened. | It predates this project. "MST" may mean Malnutrition Screening Tool, which could involve patient data. | Pending owner review | Owner should confirm the sheet holds no patient data. Embedding a sheet in an iframe needs that sheet to be shared, which conflicts with the privacy rules if it contains clinical data. |
 | D-009 | 2026-11-29 | Sprint 1 Save button is visibly **disabled** and labeled "saving arrives in Sprint 2". | Rule: no placeholder may be presented as working; no fake success. | Proposed (dev) | Removed in Sprint 2. |
 | D-008 | 2026-11-29 | The local preview and browser QA use a mock `google.script.run` with synthetic data and a mandatory "DEMO PREVIEW" banner. It lives in `tools/` and is never copied to Apps Script. | Lets UI QA and screenshots run without accounts. | Proposed (dev) | `tools/fixtures/demo-workspace.js` |
@@ -15,7 +16,9 @@ New decisions are added at the top. The baseline requirements (v1.4) are unchang
 | D-001 | 2026-11-29 | Development happens in GitHub repo `KakJaa/mst-form`, branch `claude/lifeplanner-os-2027-g49n2o`. Drive remains the documentation source of truth: new docs are added as new versioned files and originals are never overwritten. | User instruction §6. | User | — |
 
 ## Open decisions for the owner
-1. **Which Google account deploys and owns the app?** The project documents are in an institutional (moh.gov.my) Workspace account. A personal account avoids institutional policy blocks and keeps personal data out of the employer tenant.
+1. ~~Which Google account deploys the app?~~ Decided in D-011: the MOH account.
+1a. Adopt an earlier LifePlanner workbook or start fresh? (Default: start fresh, so the old data is left untouched.)
+1b. Are all users moh.gov.my? If so, switch web app access to `DOMAIN`.
 2. Confirm the invite list (`ALLOWED_EMAILS`) for colleague testing.
 3. Confirm that `drive.file` is acceptable, or approve the full `drive` scope if V-01 fails.
 4. Confirm whether an existing personal workbook needs to be adopted. None was supplied, so the default is a new blank workspace.
