@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-accent="forest">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><?= appName ?></title>
+  <style>
+/* LifePlanner OS — Styles.html
+   Design tokens (04_UI_UX_Design_Spec): forest #456B55, sage #A8BBA5, cream #F5F1E8,
+   lavender #D9CBE7, charcoal #293A35. Contrast pairs are verified by tests/contrast.test.js.
+   TOKENS-LIGHT and TOKENS-DARK markers are parsed by the tests — keep them. */
+
+/* TOKENS-LIGHT:start */
+:root {
+  --bg: #F5F1E8;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DC;
+  --border: #DCD3C1;
+  --text: #293A35;
+  --text-muted: #56635E;
+  --accent: #456B55;
+  --on-accent: #FFFFFF;
+  --accent-soft: #E1E9DD;
+  --accent-text: #3A5C49;
+  --sage: #A8BBA5;
+  --lavender: #D9CBE7;
+  --lavender-text: #4E3F63;
+  --danger: #9A3B3B;
+  --danger-soft: #F6E3E0;
+  --warning: #7D5A12;
+  --warning-soft: #F6ECD3;
+  --success: #2E6A47;
+  --success-soft: #DEEEE2;
+  --focus: #2F5A43;
+  --shadow: 0 1px 2px rgba(41, 58, 53, .06), 0 6px 20px rgba(41, 58, 53, .06);
+  color-scheme: light;
+}
+/* TOKENS-LIGHT:end */
+
+/* TOKENS-DARK:start */
+:root[data-theme="dark"] {
+  --bg: #131A18;
+  --surface: #1B2421;
+  --surface-2: #24302C;
+  --border: #34433D;
+  --text: #ECEFE8;
+  --text-muted: #A7B4AD;
+  --accent: #9CC5AA;
+  --on-accent: #12201A;
+  --accent-soft: #263A30;
+  --accent-text: #A9CFB5;
+  --sage: #7F9A80;
+  --lavender: #3A3247;
+  --lavender-text: #DCCFEA;
+  --danger: #F0A39B;
+  --danger-soft: #3A2423;
+  --warning: #E9C878;
+  --warning-soft: #362C17;
+  --success: #93D3A8;
+  --success-soft: #1F3428;
+  --focus: #BFE0C8;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+/* TOKENS-DARK:end */
+
+/* Accent presets (light). Dark variants below. */
+:root[data-accent="teal"] { --accent: #2F6764; --accent-soft: #DCEAE8; --accent-text: #2A5B58; --focus: #24504D; }
+:root[data-accent="plum"] { --accent: #6B5A7E; --accent-soft: #E9E2F1; --accent-text: #5D4D70; --focus: #4E3F63; }
+:root[data-accent="clay"] { --accent: #8A5A44; --accent-soft: #F1E3DA; --accent-text: #7A4E3A; --focus: #6A4231; }
+:root[data-theme="dark"][data-accent="teal"] { --accent: #8CCAC5; --accent-soft: #1F3836; --accent-text: #9AD3CE; --focus: #B5E2DE; }
+:root[data-theme="dark"][data-accent="plum"] { --accent: #C9B6DE; --accent-soft: #342C40; --accent-text: #D3C3E6; --focus: #E0D4EE; }
+:root[data-theme="dark"][data-accent="clay"] { --accent: #E3B39A; --accent-soft: #3A2A21; --accent-text: #E9BEA8; --focus: #F2D3C3; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 24px; line-height: 1.25; letter-spacing: -.01em; }
+h2 { font-size: 20px; line-height: 1.3; }
+h3 { font-size: 16px; line-height: 1.4; }
+.muted { color: var(--text-muted); }
+.small { font-size: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-lg { width: 24px; height: 24px; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+
+/* ---------- Buttons & inputs ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid transparent;
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+  transition: background-color .15s ease, transform .1s ease;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn-ghost { background: transparent; color: var(--accent-text); }
+.btn[disabled], .btn[aria-disabled="true"] {
+  background: var(--surface-2); color: var(--text-muted); border-color: var(--border); cursor: not-allowed; transform: none; filter: none;
+}
+.btn-block { width: 100%; }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); cursor: pointer;
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label, .field-label { font-size: 14px; font-weight: 600; color: var(--text); }
+.hint { font-size: 14px; color: var(--text-muted); }
+input[type="text"], input[type="date"], input[type="time"], input[type="number"], input[type="url"], select, textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px;
+  font: inherit; font-size: 16px; /* 16px prevents iOS zoom on focus */
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  -webkit-appearance: none; appearance: none;
+}
+input[type="date"], input[type="time"] { display: block; }
+select {
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 36px;
+}
+textarea { min-height: 88px; resize: vertical; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent-soft); outline-offset: 0; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.check {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 500;
+}
+.check input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+
+/* ---------- Cards, chips, banners ---------- */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  padding: 20px; box-shadow: var(--shadow);
+}
+.card-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px;
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 14px; font-weight: 600;
+}
+.chip-lavender { background: var(--lavender); color: var(--lavender-text); }
+.chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.banner {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; font-size: 15px;
+}
+.banner .icon { margin-top: 2px; }
+.banner-info { background: var(--accent-soft); color: var(--accent-text); }
+.banner-warning { background: var(--warning-soft); color: var(--warning); }
+.banner-danger { background: var(--danger-soft); color: var(--danger); }
+.banner-demo { background: var(--lavender); color: var(--lavender-text); font-weight: 700; justify-content: center; border-radius: 0; }
+.banner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* ---------- Boot / skeleton ---------- */
+.boot { min-height: 100vh; display: grid; place-items: center; padding: 24px; text-align: center; }
+.boot-inner { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 360px; }
+.spinner {
+  width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--accent-soft); border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.brand-mark {
+  width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent);
+}
+.brand-mark .icon { width: 30px; height: 30px; }
+
+/* ---------- App shell ---------- */
+.shell { min-height: 100vh; }
+.sidebar { display: none; }
+.topbar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid transparent;
+}
+.topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+.topbar-brand .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+.topbar-brand .brand-mark .icon { width: 20px; height: 20px; }
+.avatar {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--lavender); color: var(--lavender-text); font-weight: 700; border: 0; cursor: pointer; font: inherit; font-weight: 700;
+}
+.main { padding: 8px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1280px; margin: 0 auto; }
+.view { display: flex; flex-direction: column; gap: 16px; }
+
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+.nav-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 52px; border: 0; border-radius: 14px; background: transparent; color: var(--text-muted);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.nav-btn[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+
+/* ---------- Planner ---------- */
+.greeting { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.greeting h1 { font-size: 26px; }
+.date-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text-muted); }
+
+.segmented {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px;
+  background: var(--surface-2); border-radius: 14px; border: 1px solid var(--border);
+}
+.segmented button {
+  min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.segmented button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kpi {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); min-width: 0;
+}
+.kpi-head { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted); font-weight: 600; }
+.kpi-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.kpi-icon .icon { width: 18px; height: 18px; }
+.kpi-value { font-size: 28px; font-weight: 700; line-height: 1.1; }
+.tone-accent { background: var(--accent-soft); color: var(--accent-text); }
+.tone-success { background: var(--success-soft); color: var(--success); }
+.tone-danger { background: var(--danger-soft); color: var(--danger); }
+.tone-lavender { background: var(--lavender); color: var(--lavender-text); }
+
+.planner-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+.entry-form { display: flex; flex-direction: column; gap: 14px; }
+.entry-form .title-input { font-size: 18px; font-weight: 600; min-height: 52px; }
+.details-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px;
+  padding: 8px 4px; border: 0; background: transparent; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer;
+}
+.details-toggle .icon { transition: transform .2s ease; }
+.details-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.sticky-save {
+  position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; flex-direction: column; gap: 8px; padding-top: 8px;
+  background: linear-gradient(to bottom, transparent, var(--surface) 30%);
+}
+
+.agenda { display: flex; flex-direction: column; gap: 10px; }
+.agenda-item {
+  display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; padding: 12px;
+  border-radius: 14px; background: var(--surface-2);
+}
+.agenda-time { font-weight: 700; font-size: 14px; color: var(--accent-text); }
+.agenda-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px; color: var(--text-muted); margin-top: 2px; }
+.agenda-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.agenda-meta .icon { width: 16px; height: 16px; }
+
+.empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+  padding: 28px 16px; border: 1.5px dashed var(--border); border-radius: 16px; color: var(--text-muted);
+}
+.empty .icon { width: 32px; height: 32px; color: var(--sage); }
+
+/* ---------- Dashboard ---------- */
+.stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat { padding: 14px; border-radius: 14px; background: var(--surface-2); }
+.stat-value { font-size: 24px; font-weight: 700; }
+
+/* ---------- Onboarding ---------- */
+.onboarding { min-height: 100vh; display: flex; justify-content: center; padding: calc(24px + env(safe-area-inset-top)) 16px 40px; }
+.onboarding-card { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 20px; }
+.onboarding-hero { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.onboarding-hero h1 { font-size: 28px; }
+.radio-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-pill { position: relative; }
+.radio-pill input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.radio-pill span {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 16px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 600;
+}
+.radio-pill input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.radio-pill input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.list-plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- Drawer ---------- */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(19, 26, 24, .45); }
+.drawer {
+  position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto;
+  background: var(--bg); border-radius: 22px 22px 0 0; padding: 8px 16px calc(24px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .2); -webkit-overflow-scrolling: touch;
+}
+.drawer-head {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 0; background: var(--bg);
+}
+.drawer-body { display: flex; flex-direction: column; gap: 16px; }
+.drawer-section { display: flex; flex-direction: column; gap: 12px; }
+.drawer-foot { display: flex; gap: 10px; position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
+.drawer-foot .btn { flex: 1; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 15px; }
+.kv dt { color: var(--text-muted); }
+.kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- Toast ---------- */
+.toast-region {
+  position: fixed; z-index: 60; left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+.toast {
+  pointer-events: auto; max-width: 480px; width: 100%; padding: 12px 16px; border-radius: 14px;
+  background: var(--text); color: var(--bg); box-shadow: var(--shadow); font-weight: 600;
+  display: flex; gap: 10px; align-items: center;
+}
+.toast-error { background: var(--danger); color: #FFFFFF; }
+:root[data-theme="dark"] .toast-error { color: #2A1414; }
+
+/* ---------- Denial page ---------- */
+.denial { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.denial .card { max-width: 480px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ---------- Tablet ---------- */
+@media (min-width: 600px) {
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .main { padding-left: 24px; padding-right: 24px; }
+  .drawer { left: auto; top: 0; width: 440px; max-height: none; border-radius: 22px 0 0 22px; padding-top: 16px; }
+  .stat-list { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ---------- Desktop ---------- */
+@media (min-width: 1024px) {
+  .shell { display: grid; grid-template-columns: 256px 1fr; }
+  .sidebar {
+    display: flex; flex-direction: column; gap: 24px; position: sticky; top: 0; height: 100vh;
+    padding: 24px 16px; border-right: 1px solid var(--border); background: var(--surface);
+  }
+  .sidebar .topbar-brand { padding: 0 8px; }
+  .side-nav { display: flex; flex-direction: column; gap: 6px; }
+  .side-nav .nav-btn { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 15px; }
+  .side-profile {
+    margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px;
+    background: var(--surface-2); border: 0; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  }
+  .side-profile .who { min-width: 0; }
+  .side-profile .who div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar, .bottom-nav { display: none; }
+  .main { padding: 32px 40px 48px; width: 100%; }
+  .planner-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
+  .sticky-save { position: static; background: none; }
+  .toast-region { bottom: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+
+</head>
+<body data-app-version="<?= appVersion ?>">
+  <!-- LifePlanner OS — Icons.html: local SVG sprite (no external icon CDN). Original simple line icons. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8.5 6-14 15-14 0 9-5.5 15-14 15z"/><path d="M5 19l8.5-8.5"/></symbol>
+  <symbol id="i-planner" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></symbol>
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><path d="M3 20h18M6 20v-8M11 20V5M16 20v-5M21 20V9"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h3M11 17h9"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M5 5h14l2 8v6H3v-6z"/><path d="M3 13h5l1.5 3h5l1.5-3h5"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5h6v2M3 12.5h18"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M21 15l-8-4V5a1.5 1.5 0 0 0-3 0v6l-8 4v2l8-2v4l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-4l8 2z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+</svg>
+
+  <div id="demo-banner" class="banner banner-demo" role="status" hidden>
+    DEMO PREVIEW — synthetic data only. Nothing is saved to Google.
+  </div>
+
+  <!-- Boot / loading -->
+  <div id="boot" class="boot" aria-live="polite">
+    <div class="boot-inner">
+      <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+      <div class="spinner" role="progressbar" aria-label="Loading"></div>
+      <p id="boot-message" class="muted">Opening your private planner…</p>
+      <div id="boot-error" class="banner banner-danger" role="alert" hidden>
+        <svg class="icon"><use href="#i-alert"/></svg>
+        <div><p id="boot-error-text"></p>
+          <div class="banner-actions"><button type="button" id="boot-retry" class="btn btn-secondary">Try again</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LifePlanner OS — Onboarding.html (first run, after verified Google sign-in) -->
+<section id="view-onboarding" class="onboarding" hidden aria-labelledby="ob-title">
+  <form id="onboarding-form" class="onboarding-card" novalidate>
+    <div class="onboarding-hero">
+      <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+      <h1 id="ob-title">Welcome to LifePlanner</h1>
+      <p class="muted">Make time for what matters. Let's set up your private planner.</p>
+    </div>
+
+    <div class="banner banner-info">
+      <svg class="icon"><use href="#i-lock"/></svg>
+      <div>
+        <p>Signed in with Google as <strong id="ob-email"></strong>.</p>
+        <p class="small">LifePlanner will create <strong>one private Google Sheet</strong> and <strong>one private Drive folder</strong> in this account. Nothing is shared with anyone, including the app owner.</p>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:16px">
+      <div class="field">
+        <label for="ob-name">What should we call you?</label>
+        <input type="text" id="ob-name" name="displayName" maxlength="40" autocomplete="nickname" required aria-describedby="ob-name-hint">
+        <span id="ob-name-hint" class="hint">Shown in your greeting. You can change it any time.</span>
+      </div>
+
+      <div class="field">
+        <label for="ob-year">Default planning year</label>
+        <input type="number" id="ob-year" name="selectedYear" inputmode="numeric" min="2020" max="2100" step="1">
+      </div>
+
+      <fieldset class="field" style="border:0;padding:0;margin:0">
+        <legend class="field-label" style="margin-bottom:6px">Appearance</legend>
+        <div class="radio-row" id="ob-theme">
+          <label class="radio-pill"><input type="radio" name="theme" value="system" checked><span>Match device</span></label>
+          <label class="radio-pill"><input type="radio" name="theme" value="light"><span><svg class="icon"><use href="#i-sun"/></svg>Light</span></label>
+          <label class="radio-pill"><input type="radio" name="theme" value="dark"><span><svg class="icon"><use href="#i-moon"/></svg>Dark</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field" style="border:0;padding:0;margin:0">
+        <legend class="field-label" style="margin-bottom:6px">Accent colour</legend>
+        <div class="radio-row" id="ob-accent"></div>
+      </fieldset>
+
+      <label class="check">
+        <input type="checkbox" id="ob-starter" name="starterTags" checked>
+        <span>Add optional starter tags</span>
+      </label>
+      <div class="chip-list" id="ob-starter-list" aria-label="Starter tags"></div>
+      <p class="hint">Starter categories: <span id="ob-categories"></span>. You can edit these later.</p>
+    </div>
+
+    <div id="ob-error" class="banner banner-danger" role="alert" hidden>
+      <svg class="icon"><use href="#i-alert"/></svg><p id="ob-error-text"></p>
+    </div>
+
+    <button type="submit" id="ob-submit" class="btn btn-primary btn-block">
+      <svg class="icon"><use href="#i-lock"/></svg><span>Create my private workspace</span>
+    </button>
+    <p class="hint" style="text-align:center">Requires an internet connection. Safe to retry — setup never creates duplicates.</p>
+  </form>
+</section>
+
+
+  <!-- Main application shell -->
+  <div id="shell" class="shell" hidden>
+    <aside class="sidebar" aria-label="Primary">
+      <div class="topbar-brand">
+        <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+        <span><?= appName ?></span>
+      </div>
+      <nav class="side-nav" aria-label="Pages">
+        <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon"><use href="#i-planner"/></svg>My Planner</button>
+        <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>My Dashboard</button>
+      </nav>
+      <button type="button" class="side-profile" data-open-settings aria-label="Open profile and settings">
+        <span class="avatar" aria-hidden="true" data-initials></span>
+        <span class="who"><div data-display-name style="font-weight:700"></div><div class="muted small" data-email></div></span>
+      </button>
+    </aside>
+
+    <div class="content">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
+          <span><?= appName ?></span>
+        </div>
+        <button type="button" class="avatar" data-open-settings data-initials aria-label="Open profile and settings"></button>
+      </header>
+
+      <main class="main" id="main">
+        <!-- LifePlanner OS — Planner.html (Page 1: My Planner). Static markup; Client.js fills data via textContent. -->
+<section id="view-planner" class="view" aria-labelledby="planner-greeting">
+  <div class="greeting">
+    <h1 id="planner-greeting">Hello</h1>
+    <div class="date-line">
+      <svg class="icon"><use href="#i-calendar"/></svg>
+      <span id="planner-today"></span>
+      <span class="chip" id="planner-year-chip"></span>
+    </div>
+  </div>
+
+  <div id="year-banner" class="banner banner-warning" role="status" hidden>
+    <svg class="icon"><use href="#i-info"/></svg>
+    <div>
+      <p id="year-banner-text"></p>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-secondary" id="year-switch-today"></button>
+        <button type="button" class="btn btn-ghost" id="year-keep"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="segmented" role="tablist" aria-label="Planning view">
+    <button type="button" role="tab" data-horizon="day" aria-selected="true">Today</button>
+    <button type="button" role="tab" data-horizon="week" aria-selected="false">Week</button>
+    <button type="button" role="tab" data-horizon="month" aria-selected="false">Month</button>
+    <button type="button" role="tab" data-horizon="year" aria-selected="false">Year</button>
+  </div>
+
+  <div class="kpis" aria-label="Today's summary">
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-calendar"/></svg></span>Due today</div><div class="kpi-value" data-kpi="dueToday">–</div></div>
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-success"><svg class="icon"><use href="#i-done"/></svg></span>Completed today</div><div class="kpi-value" data-kpi="completedToday">–</div></div>
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-danger"><svg class="icon"><use href="#i-alert"/></svg></span>Overdue</div><div class="kpi-value" data-kpi="overdue">–</div></div>
+    <div class="kpi"><div class="kpi-head"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-arrow"/></svg></span>Next 7 days</div><div class="kpi-value" data-kpi="upcoming7">–</div></div>
+  </div>
+
+  <div class="planner-grid">
+    <!-- Quick entry: the main landing feature -->
+    <form id="entry-form" class="card entry-form" novalidate aria-labelledby="entry-title-h">
+      <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-plus"/></svg></span><h2 id="entry-title-h">Quick add</h2></div>
+      <div class="banner banner-info small" id="entry-sprint-note">
+          <svg class="icon"><use href="#i-info"/></svg>
+          <p>In development: saving activities is enabled in the next build (Sprint 2). Nothing typed here is saved yet.</p>
+      </div>
+
+      <div class="field">
+        <label for="f-title">Title</label>
+        <input type="text" id="f-title" class="title-input" maxlength="200" placeholder="e.g. Monthly department meeting" autocomplete="off" required>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="f-horizon">Planning horizon</label>
+          <select id="f-horizon">
+            <option value="daily" selected>Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="annual">Annual</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-type">Type</label>
+          <select id="f-type">
+            <option value="task" selected>Task</option>
+            <option value="event">Event</option>
+            <option value="goal">Goal</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="f-unscheduled"><span>No date yet (unscheduled)</span></label>
+
+      <div id="f-dates" class="field-row">
+        <div class="field">
+          <label for="f-start-date">Date</label>
+          <input type="date" id="f-start-date">
+        </div>
+        <div class="field">
+          <label for="f-end-date">Until <span class="muted">(optional)</span></label>
+          <input type="date" id="f-end-date">
+        </div>
+      </div>
+
+      <label class="check" id="f-allday-wrap"><input type="checkbox" id="f-allday"><span>All day</span></label>
+
+      <div id="f-times" class="field-row">
+        <div class="field">
+          <label for="f-start-time">Start time</label>
+          <input type="time" id="f-start-time" step="300">
+        </div>
+        <div class="field">
+          <label for="f-end-time">End time</label>
+          <input type="time" id="f-end-time" step="300">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-venue">Venue</label>
+        <input type="text" id="f-venue" maxlength="200" placeholder="e.g. Meeting Room A" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="f-category">Category</label>
+        <select id="f-category"></select>
+      </div>
+
+      <button type="button" class="details-toggle" id="details-toggle" aria-expanded="false" aria-controls="f-details">
+        <span>More details</span><svg class="icon"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div id="f-details" class="entry-form" hidden>
+        <div class="field-row">
+          <div class="field">
+            <label for="f-priority">Priority</label>
+            <select id="f-priority"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select>
+          </div>
+          <div class="field">
+            <label for="f-estimate">Estimated minutes</label>
+            <input type="number" id="f-estimate" inputmode="numeric" min="0" max="10080" step="5">
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-notes">Notes</label>
+          <textarea id="f-notes" maxlength="5000"></textarea>
+        </div>
+        <p class="hint">Tags, attachments, recurrence and goal links are added in upcoming sprints.</p>
+      </div>
+
+      <div class="sticky-save">
+        <button type="submit" class="btn btn-primary btn-block" id="entry-save" disabled aria-disabled="true">
+          <svg class="icon"><use href="#i-check"/></svg><span>Save</span>
+        </button>
+      </div>
+    </form>
+
+    <!-- Agenda -->
+    <section class="card" aria-labelledby="agenda-h">
+      <div class="card-title"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-clock"/></svg></span><h2 id="agenda-h">Today's schedule</h2></div>
+      <div id="agenda" class="agenda"></div>
+    </section>
+  </div>
+</section>
+
+        <!-- LifePlanner OS — Dashboard.html (Page 2: My Dashboard). Sprint 1 shows real workspace status only. -->
+<section id="view-dashboard" class="view" aria-labelledby="dash-h" hidden>
+  <div class="greeting">
+    <h1 id="dash-h">My Dashboard</h1>
+    <p class="muted">Your activity review and analytics, from your private workbook only.</p>
+  </div>
+
+  <div class="banner banner-info">
+    <svg class="icon"><use href="#i-info"/></svg>
+    <p>Charts, filters, document explorer and receipts are built in Sprint 5. Until then this page shows only real workspace facts — no sample numbers.</p>
+  </div>
+
+  <section class="card" aria-labelledby="ws-h">
+    <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-dashboard"/></svg></span><h2 id="ws-h">Workspace at a glance</h2></div>
+    <div class="stat-list">
+      <div class="stat"><div class="muted small">Activities</div><div class="stat-value" data-stat="tasks">–</div></div>
+      <div class="stat"><div class="muted small">Categories</div><div class="stat-value" data-stat="categories">–</div></div>
+      <div class="stat"><div class="muted small">Tags</div><div class="stat-value" data-stat="tags">–</div></div>
+      <div class="stat"><div class="muted small">Unscheduled</div><div class="stat-value" data-stat="unscheduled">–</div></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="cat-h">
+    <div class="card-title"><span class="kpi-icon tone-lavender"><svg class="icon"><use href="#i-tag"/></svg></span><h2 id="cat-h">Your categories</h2></div>
+    <div class="chip-list" id="dash-categories"></div>
+  </section>
+
+  <section class="card" aria-labelledby="privacy-h">
+    <div class="card-title"><span class="kpi-icon tone-success"><svg class="icon"><use href="#i-lock"/></svg></span><h2 id="privacy-h">Privacy check</h2></div>
+    <dl class="kv">
+      <dt>Workbook</dt><dd data-privacy="workbook">–</dd>
+      <dt>Documents folder</dt><dd data-privacy="documents">–</dd>
+    </dl>
+  </section>
+</section>
+
+      </main>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Pages">
+      <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon icon-lg"><use href="#i-planner"/></svg>My Planner</button>
+      <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon icon-lg"><use href="#i-dashboard"/></svg>My Dashboard</button>
+    </nav>
+  </div>
+
+  <!-- LifePlanner OS — Settings.html (profile & preferences drawer; not a main page) -->
+<div id="settings-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="settings-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="settings-h" hidden>
+  <div class="drawer-head">
+    <h2 id="settings-h">Profile &amp; settings</h2>
+    <button type="button" class="icon-btn" id="settings-close" aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <form id="settings-form" class="drawer-body" novalidate>
+    <section class="card drawer-section" aria-labelledby="s-profile-h">
+      <h3 id="s-profile-h">Profile</h3>
+      <div style="display:flex;gap:12px;align-items:center">
+        <span class="avatar" aria-hidden="true" data-initials></span>
+        <div style="min-width:0"><div class="muted small">Signed in with Google as</div><div data-email style="font-weight:600;overflow-wrap:anywhere"></div></div>
+      </div>
+      <div class="field">
+        <label for="s-name">Display name</label>
+        <input type="text" id="s-name" maxlength="40" autocomplete="nickname" required>
+      </div>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-look-h">
+      <h3 id="s-look-h">Appearance</h3>
+      <div class="radio-row" role="radiogroup" aria-label="Theme">
+        <label class="radio-pill"><input type="radio" name="s-theme" value="system"><span>Match device</span></label>
+        <label class="radio-pill"><input type="radio" name="s-theme" value="light"><span><svg class="icon"><use href="#i-sun"/></svg>Light</span></label>
+        <label class="radio-pill"><input type="radio" name="s-theme" value="dark"><span><svg class="icon"><use href="#i-moon"/></svg>Dark</span></label>
+      </div>
+      <div class="radio-row" id="s-accent" role="radiogroup" aria-label="Accent colour"></div>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-plan-h">
+      <h3 id="s-plan-h">Planning</h3>
+      <div class="field">
+        <label for="s-year">Selected planning year</label>
+        <input type="number" id="s-year" inputmode="numeric" min="2020" max="2100" step="1">
+      </div>
+      <p class="hint">Weeks start on Monday. Time zone: Asia/Kuala_Lumpur.</p>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-tags-h">
+      <h3 id="s-tags-h">Tag library</h3>
+      <div class="chip-list" id="s-tags"></div>
+      <p class="hint">Creating, renaming and archiving tags arrives in Sprint 4.</p>
+    </section>
+
+    <section class="card drawer-section" aria-labelledby="s-acct-h">
+      <h3 id="s-acct-h">Account &amp; workspace</h3>
+      <dl class="kv">
+        <dt>Storage</dt><dd>Your own Google Drive (private)</dd>
+        <dt>Schema</dt><dd data-ws="schema">–</dd>
+        <dt>Set up</dt><dd data-ws="provisioned">–</dd>
+        <dt>App version</dt><dd data-ws="version">–</dd>
+      </dl>
+      <p class="hint">To use a different Google account, switch accounts from your Google account menu (or open the link in another browser profile). LifePlanner has no separate login or logout — Google manages your sign-in.</p>
+    </section>
+
+    <div id="settings-error" class="banner banner-danger" role="alert" hidden>
+      <svg class="icon"><use href="#i-alert"/></svg>
+      <div><p id="settings-error-text"></p>
+        <div class="banner-actions" id="settings-error-actions" hidden><button type="button" class="btn btn-secondary" id="settings-reload">Reload latest</button></div>
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      <button type="button" class="btn btn-secondary" id="settings-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="settings-save"><svg class="icon"><use href="#i-check"/></svg><span>Save</span></button>
+    </div>
+  </form>
+</aside>
+
+
+  <div id="toasts" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <script>
+/* LifePlanner OS — Client.html
+ * Vanilla JS. Rules: render user/server text with textContent only (no HTML string injection);
+ * show success only after the server confirms; keep input on failure; reuse the same
+ * request ID when retrying the same change. */
+(function () {
+  'use strict';
+
+  var state = {
+    boot: null,          // last bootstrap payload
+    view: 'planner',
+    horizon: 'day',
+    pending: {},         // in-flight request IDs keyed by action (reused on retry)
+    yearBannerDismissed: false
+  };
+
+  /* ---------------- Utilities ---------------- */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'text') node.textContent = String(v);
+      else if (k === 'className') node.className = v;
+      else node.setAttribute(k, v === true ? '' : String(v));
+    });
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+
+  function icon(name, cls) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'icon' + (cls ? ' ' + cls : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function setText(sel, value, root) {
+    $all(sel, root).forEach(function (n) { n.textContent = value === null || value === undefined ? '' : String(value); });
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function uuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    var b = new Uint8Array(16);
+    window.crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  /** Request ID for an action; stays the same until that action succeeds (safe retries). */
+  function requestIdFor(action) {
+    if (!state.pending[action]) state.pending[action] = uuid();
+    return state.pending[action];
+  }
+  function settle(action) { delete state.pending[action]; }
+
+  /** Promise wrapper over google.script.run with a client-side timeout. */
+  function api(method) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject({ code: 'TIMEOUT', message: 'The server is taking too long. Your change may not have been saved — please retry.', retryable: true });
+      }, 45000);
+      var runner = google.script.run
+        .withSuccessHandler(function (res) {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          if (res && res.ok) resolve(res.data);
+          else reject((res && res.error) || { code: 'UNKNOWN', message: 'Unexpected response from server.', retryable: true });
+        })
+        .withFailureHandler(function () {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          reject({ code: 'NETWORK', message: 'Could not reach Google. Check your internet connection and retry.', retryable: true });
+        });
+      runner[method].apply(runner, args);
+    });
+  }
+
+  function toast(message, isError) {
+    var region = $('#toasts');
+    var t = el('div', { className: 'toast' + (isError ? ' toast-error' : ''), role: isError ? 'alert' : 'status' },
+      [icon(isError ? 'alert' : 'check'), el('span', { text: message })]);
+    region.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 3500);
+  }
+
+  /* ---------------- Dates (Asia/Kuala_Lumpur, from server "today") ---------------- */
+  function parseIso(iso) {
+    var p = iso.split('-');
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
+  }
+  function longDate(iso) {
+    try {
+      return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    } catch (e) { return iso; }
+  }
+  function greetingFor(hhmm) {
+    var h = parseInt(String(hhmm || '12:00').slice(0, 2), 10);
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  /* ---------------- Theme ---------------- */
+  var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var themePref = 'system';
+  function applyTheme(theme, accent) {
+    themePref = theme || 'system';
+    var resolved = themePref === 'system' ? (mql && mql.matches ? 'dark' : 'light') : themePref;
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-accent', accent || 'forest');
+  }
+  if (mql && mql.addEventListener) mql.addEventListener('change', function () { if (themePref === 'system') applyTheme('system', document.documentElement.getAttribute('data-accent')); });
+
+  function accentPills(container, name, accents, selected) {
+    clear(container);
+    Object.keys(accents).forEach(function (key) {
+      var input = el('input', { type: 'radio', name: name, value: key });
+      input.checked = key === selected;
+      var sw = el('span', { className: 'swatch' });
+      sw.style.background = accents[key];
+      var label = el('label', { className: 'radio-pill' }, [input, el('span', null, [sw, key.charAt(0).toUpperCase() + key.slice(1)])]);
+      container.appendChild(label);
+    });
+  }
+
+  /* ---------------- Boot ---------------- */
+  function showOnly(id) {
+    ['#boot', '#view-onboarding', '#shell'].forEach(function (s) { $(s).hidden = s !== id; });
+  }
+
+  function boot() {
+    showOnly('#boot');
+    $('#boot-error').hidden = true;
+    $('.spinner').hidden = false;
+    setText('#boot-message', 'Opening your private planner…');
+    api('getBootstrap').then(function (data) {
+      state.boot = data;
+      if (data.state === 'needs_onboarding') renderOnboarding(data);
+      else renderShell(data);
+    }).catch(function (err) {
+      $('.spinner').hidden = true;
+      setText('#boot-message', '');
+      setText('#boot-error-text', err.message || 'Could not open LifePlanner.');
+      $('#boot-error').hidden = false;
+    });
+  }
+
+  /* ---------------- Onboarding ---------------- */
+  function renderOnboarding(data) {
+    applyTheme(data.defaults.theme, data.defaults.accent);
+    setText('#ob-email', data.identity.email);
+    $('#ob-year').value = data.defaults.selectedYear;
+    accentPills($('#ob-accent'), 'accent', data.accents, data.defaults.accent);
+    var list = $('#ob-starter-list');
+    clear(list);
+    data.defaults.starterTags.forEach(function (t) { list.appendChild(el('span', { className: 'chip' }, [icon('tag'), t])); });
+    setText('#ob-categories', data.defaults.categories.join(', '));
+    if (data.provisionState === 'in_progress') {
+      showObError('A previous setup was interrupted. Press the button again to safely finish it — nothing will be duplicated.');
+    }
+    showOnly('#view-onboarding');
+    $('#ob-name').focus();
+  }
+
+  function showObError(msg) {
+    setText('#ob-error-text', msg);
+    $('#ob-error').hidden = !msg;
+  }
+
+  function onboardingSubmit(ev) {
+    ev.preventDefault();
+    showObError('');
+    var name = $('#ob-name').value.trim();
+    if (!name) { showObError('Please enter a display name.'); $('#ob-name').focus(); return; }
+    var year = parseInt($('#ob-year').value, 10);
+    if (!(year >= 2020 && year <= 2100)) { showObError('Planning year must be between 2020 and 2100.'); $('#ob-year').focus(); return; }
+    var themeInput = $('input[name="theme"]:checked');
+    var accentInput = $('input[name="accent"]:checked');
+    var payload = {
+      displayName: name,
+      selectedYear: year,
+      theme: themeInput ? themeInput.value : 'system',
+      accent: accentInput ? accentInput.value : 'forest',
+      starterTags: $('#ob-starter').checked
+    };
+    var btn = $('#ob-submit');
+    btn.disabled = true;
+    setText('#ob-submit span', 'Creating your private workspace…');
+    api('provisionWorkspace', payload, requestIdFor('provision')).then(function (data) {
+      settle('provision');
+      state.boot = data;
+      renderShell(data);
+      toast('Your private workspace is ready.');
+    }).catch(function (err) {
+      showObError((err.message || 'Setup failed.') + (err.retryable ? ' You can safely press the button again.' : ''));
+    }).then(function () {
+      btn.disabled = false;
+      setText('#ob-submit span', 'Create my private workspace');
+    });
+  }
+
+  /* ---------------- Shell ---------------- */
+  function renderShell(data) {
+    var p = data.profile;
+    applyTheme(p.theme, p.accent);
+    setText('[data-initials]', p.initials);
+    setText('[data-display-name]', p.displayName);
+    setText('[data-email]', data.identity.email);
+    renderPlanner(data);
+    renderDashboard(data);
+    showOnly('#shell');
+    navigate(state.view);
+  }
+
+  function navigate(view) {
+    state.view = view;
+    $('#view-planner').hidden = view !== 'planner';
+    $('#view-dashboard').hidden = view !== 'dashboard';
+    $all('[data-nav]').forEach(function (b) {
+      if (b.getAttribute('data-nav') === view) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- Planner ---------------- */
+  var HORIZON_LABEL = { day: 'Today', week: 'This week', month: 'This month', year: 'This year' };
+
+  function renderPlanner(data) {
+    var p = data.profile;
+    setText('#planner-greeting', greetingFor(data.nowTime) + ', ' + p.displayName);
+    setText('#planner-today', longDate(data.today));
+    setText('#planner-year-chip', 'Planning ' + p.selectedYear);
+
+    var todayYear = parseInt(data.today.slice(0, 4), 10);
+    var banner = $('#year-banner');
+    if (todayYear !== p.selectedYear && !state.yearBannerDismissed) {
+      setText('#year-banner-text', 'You are planning ' + p.selectedYear + '. Today is in ' + todayYear + '.');
+      setText('#year-switch-today', 'Switch to ' + todayYear);
+      setText('#year-keep', 'Keep planning ' + p.selectedYear);
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+
+    Object.keys(data.summary).forEach(function (k) { setText('[data-kpi="' + k + '"]', data.summary[k]); });
+
+    var sel = $('#f-category');
+    var current = sel.value;
+    clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'No category' }));
+    data.categories.forEach(function (c) { sel.appendChild(el('option', { value: c.id, text: c.name })); });
+    if (current) sel.value = current;
+
+    if (!$('#f-start-date').value) $('#f-start-date').value = data.today;
+    renderAgenda(data);
+  }
+
+  function renderAgenda(data) {
+    var box = $('#agenda');
+    clear(box);
+    setText('#agenda-h', state.horizon === 'day' ? "Today's schedule" : HORIZON_LABEL[state.horizon]);
+    var items = state.horizon === 'day' ? data.todayItems : [];
+    if (!items.length) {
+      var msg = state.horizon === 'day'
+        ? 'Nothing scheduled today.'
+        : HORIZON_LABEL[state.horizon] + ' view lists your activities once saving is enabled (Sprint 2).';
+      box.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: msg }),
+        data.summary.unscheduled ? el('p', { className: 'small', text: data.summary.unscheduled + ' unscheduled item(s) in your backlog.' }) : null]));
+      return;
+    }
+    var catName = {};
+    data.categories.forEach(function (c) { catName[c.id] = c.name; });
+    items.forEach(function (it) {
+      var time = it.allDay ? 'All day' : (it.startTime || '—');
+      var meta = el('div', { className: 'agenda-meta' }, [
+        it.venue ? el('span', null, [icon('pin'), it.venue]) : null,
+        it.categoryId && catName[it.categoryId] ? el('span', null, [icon('tag'), catName[it.categoryId]]) : null,
+        el('span', null, [icon(it.status === 'completed' ? 'done' : 'clock'), it.status.replace('_', ' ')])
+      ]);
+      box.appendChild(el('div', { className: 'agenda-item' }, [
+        el('div', { className: 'agenda-time', text: time }),
+        el('div', null, [el('div', { style: 'font-weight:600', text: it.title }), meta])
+      ]));
+    });
+  }
+
+  function syncEntryVisibility() {
+    var unscheduled = $('#f-unscheduled').checked;
+    var allDay = $('#f-allday').checked;
+    $('#f-dates').hidden = unscheduled;
+    $('#f-allday-wrap').hidden = unscheduled;
+    $('#f-times').hidden = unscheduled || allDay;
+  }
+
+  /* ---------------- Dashboard (Sprint 1: real workspace facts only) ---------------- */
+  function privacyLabel(v) {
+    return v === 'private' ? 'Private — only you' : v === 'link_shared' ? 'Shared by link — review in Drive' : 'Could not verify';
+  }
+  function renderDashboard(data) {
+    setText('[data-stat="tasks"]', data.workspace.taskCount);
+    setText('[data-stat="categories"]', data.categories.length);
+    setText('[data-stat="tags"]', data.tags.length);
+    setText('[data-stat="unscheduled"]', data.summary.unscheduled);
+    var box = $('#dash-categories');
+    clear(box);
+    data.categories.forEach(function (c) {
+      var dot = el('span', { className: 'swatch' });
+      dot.style.background = c.color;
+      box.appendChild(el('span', { className: 'chip' }, [dot, c.name]));
+    });
+    setText('[data-privacy="workbook"]', privacyLabel(data.workspace.workbookSharing));
+    setText('[data-privacy="documents"]', privacyLabel(data.workspace.documentsSharing));
+  }
+
+  /* ---------------- Settings drawer ---------------- */
+  var lastFocus = null;
+  function openSettings() {
+    var d = state.boot;
+    if (!d || d.state !== 'ready') return;
+    var p = d.profile;
+    $('#s-name').value = p.displayName;
+    $('#s-year').value = p.selectedYear;
+    $all('input[name="s-theme"]').forEach(function (r) { r.checked = r.value === p.theme; });
+    accentPills($('#s-accent'), 's-accent', d.accents, p.accent);
+    var tags = $('#s-tags');
+    clear(tags);
+    if (!d.tags.length) tags.appendChild(el('p', { className: 'hint', text: 'No tags yet.' }));
+    d.tags.forEach(function (t) { tags.appendChild(el('span', { className: 'chip' }, [icon('tag'), t.name])); });
+    setText('[data-ws="schema"]', d.workspace.schemaVersion ? 'v' + d.workspace.schemaVersion : 'unknown');
+    setText('[data-ws="provisioned"]', d.workspace.provisionedAt ? d.workspace.provisionedAt.slice(0, 10) : 'unknown');
+    setText('[data-ws="version"]', d.app.version);
+    settingsError('');
+    lastFocus = document.activeElement;
+    $('#settings-backdrop').hidden = false;
+    $('#settings-drawer').hidden = false;
+    $('#s-name').focus();
+  }
+
+  function closeSettings(revert) {
+    if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
+    $('#settings-backdrop').hidden = true;
+    $('#settings-drawer').hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  function settingsError(msg, conflict) {
+    setText('#settings-error-text', msg);
+    $('#settings-error').hidden = !msg;
+    $('#settings-error-actions').hidden = !conflict;
+  }
+
+  function previewSettingsTheme() {
+    var t = $('input[name="s-theme"]:checked');
+    var a = $('input[name="s-accent"]:checked');
+    applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+  }
+
+  function settingsSubmit(ev) {
+    ev.preventDefault();
+    settingsError('');
+    var p = state.boot.profile;
+    var name = $('#s-name').value.trim();
+    var year = parseInt($('#s-year').value, 10);
+    if (!name) { settingsError('Display name is required.'); return; }
+    if (!(year >= 2020 && year <= 2100)) { settingsError('Planning year must be between 2020 and 2100.'); return; }
+    var t = $('input[name="s-theme"]:checked');
+    var a = $('input[name="s-accent"]:checked');
+    var patch = {};
+    if (name !== p.displayName) patch.displayName = name;
+    if (year !== p.selectedYear) patch.selectedYear = year;
+    if (t && t.value !== p.theme) patch.theme = t.value;
+    if (a && a.value !== p.accent) patch.accent = a.value;
+    if (!Object.keys(patch).length) { closeSettings(false); return; }
+    saveProfilePatch(patch, $('#settings-save')).then(function (ok) { if (ok) closeSettings(false); });
+  }
+
+  /** Shared by drawer and the year banner. Resolves true on confirmed save. */
+  function saveProfilePatch(patch, button) {
+    if (button) button.disabled = true;
+    var key = 'settings:' + JSON.stringify(patch);
+    return api('saveSettings', patch, requestIdFor(key), state.boot.profile.settingsVersion).then(function (profile) {
+      settle(key);
+      state.boot.profile = profile;
+      state.yearBannerDismissed = false;
+      renderShell(state.boot);
+      toast('Settings saved.');
+      return true;
+    }).catch(function (err) {
+      if (err.code === 'CONFLICT') settle(key);
+      if ($('#settings-drawer').hidden) toast(err.message || 'Could not save settings.', true);
+      else settingsError(err.message || 'Could not save settings.', err.code === 'CONFLICT');
+      return false;
+    }).then(function (ok) {
+      if (button) button.disabled = false;
+      return ok;
+    });
+  }
+
+  function reloadAfterConflict() {
+    api('getBootstrap').then(function (data) {
+      state.boot = data;
+      if (data.state === 'ready') { renderShell(data); openSettings(); }
+    }).catch(function (err) { settingsError(err.message || 'Could not reload.'); });
+  }
+
+  /* ---------------- Wire up ---------------- */
+  function bind() {
+    if (window.__LP_DEMO__) $('#demo-banner').hidden = false;
+    $('#boot-retry').addEventListener('click', boot);
+    $('#onboarding-form').addEventListener('submit', onboardingSubmit);
+    $('#ob-theme').addEventListener('change', function () {
+      var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
+      applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+    });
+    $('#ob-accent').addEventListener('change', function () {
+      var t = $('input[name="theme"]:checked'); var a = $('input[name="accent"]:checked');
+      applyTheme(t ? t.value : 'system', a ? a.value : 'forest');
+    });
+
+    $all('[data-nav]').forEach(function (b) {
+      b.addEventListener('click', function () { navigate(b.getAttribute('data-nav')); });
+    });
+    $all('[data-horizon]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.horizon = b.getAttribute('data-horizon');
+        $all('[data-horizon]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+        if (state.boot && state.boot.state === 'ready') renderAgenda(state.boot);
+      });
+    });
+
+    $('#f-unscheduled').addEventListener('change', syncEntryVisibility);
+    $('#f-allday').addEventListener('change', syncEntryVisibility);
+    $('#details-toggle').addEventListener('click', function () {
+      var open = this.getAttribute('aria-expanded') !== 'true';
+      this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      $('#f-details').hidden = !open;
+    });
+    $('#entry-form').addEventListener('submit', function (ev) { ev.preventDefault(); });
+
+    $('#year-switch-today').addEventListener('click', function () {
+      saveProfilePatch({ selectedYear: parseInt(state.boot.today.slice(0, 4), 10) }, this);
+    });
+    $('#year-keep').addEventListener('click', function () {
+      state.yearBannerDismissed = true;
+      $('#year-banner').hidden = true;
+    });
+
+    $all('[data-open-settings]').forEach(function (b) { b.addEventListener('click', openSettings); });
+    $('#settings-close').addEventListener('click', function () { closeSettings(true); });
+    $('#settings-cancel').addEventListener('click', function () { closeSettings(true); });
+    $('#settings-backdrop').addEventListener('click', function () { closeSettings(true); });
+    $('#settings-form').addEventListener('submit', settingsSubmit);
+    $('#settings-form').addEventListener('change', function (ev) {
+      if (ev.target && (ev.target.name === 's-theme' || ev.target.name === 's-accent')) previewSettingsTheme();
+    });
+    $('#settings-reload').addEventListener('click', reloadAfterConflict);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !$('#settings-drawer').hidden) closeSettings(true);
+    });
+
+    window.addEventListener('beforeunload', function (ev) {
+      var dirty = $('#f-title') && $('#f-title').value.trim() && !$('#shell').hidden;
+      if (dirty) { ev.preventDefault(); ev.returnValue = ''; }
+    });
+
+    syncEntryVisibility();
+  }
+
+  bind();
+  boot();
+})();
+</script>
+
+</body>
+</html>
