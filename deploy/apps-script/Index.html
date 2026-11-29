@@ -4431,9 +4431,10 @@ a.chip { text-decoration: none; }
     var form = {};
     function editStep() {
       clear(stage);
-      form.to = el('input', { type: 'email', multiple: true, value: draft.to.join(', '), inputmode: 'email', autocomplete: 'off' });
-      form.cc = el('input', { type: 'email', multiple: true, value: (form.ccVal || draft.cc.join(', ')), inputmode: 'email', autocomplete: 'off' });
-      form.bcc = el('input', { type: 'email', multiple: true, value: (form.bccVal || draft.bcc.join(', ')), inputmode: 'email', autocomplete: 'off' });
+      var mailInput = function (v) { var i = el('input', { type: 'email', multiple: true, inputmode: 'email', autocomplete: 'off' }); i.value = v || ''; return i; };
+      form.to = mailInput(draft.to.join(', '));
+      form.cc = mailInput(form.ccVal || draft.cc.join(', '));
+      form.bcc = mailInput(form.bccVal || draft.bcc.join(', '));
       form.subject = el('input', { type: 'text', maxlength: '200', value: draft.subject });
       form.body = el('textarea', { rows: '12', maxlength: '20000' }); form.body.value = draft.body;
       stage.appendChild(field('To', form.to, 'Separate addresses with commas. Up to ' + draft.recipientsMax + ' recipients in total.'));

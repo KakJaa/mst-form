@@ -85,3 +85,42 @@ Newest entry first. Record only real evidence and never invent results.
 
 ### Outstanding
 - Sprint 2 (task CRUD, quick add saving, activity log) starts only after the gate review.
+
+## 29 Nov 2026 — v2.0.0 Work Management Edition
+
+### Done
+- Phase 0 audit and migration plan (`docs/v2/V2_AUDIT_AND_MIGRATION_PLAN.md`).
+- Schema v3, additive: 19 tabs. User-approved, backup-first, repeatable migration.
+- Five modules:
+  - My Tasks (home)
+  - Activities
+  - Project Planner, with Contacts, Gantt and reviewed email + EmailLog
+  - Calendar
+  - Dashboard, with drill-down
+- Category Manager (the 14 official categories) and Tag Manager (merge, usage counts).
+- Reference links and files on every record type.
+- Archive & deleted view.
+- CSV, XLSX and private Google Sheets exports.
+- Documentation in `docs/v2/`: master requirements, client API, migration guide, testing & deployment, changelog.
+
+### Test evidence (local, synthetic data)
+- `npm test`: **154/154 pass**.
+- Browser QA:
+  - qa-v2-core: **44/44 pass**
+  - qa-projects: **61/61 pass**
+  - qa-calendar-dashboard: **26/26 pass**
+  - Widths checked: 390px and 1280px.
+
+### Bugs found and fixed
+- Removing `migrated_to='task'` rows from My Tasks by mistake.
+- A Buffer used in the browser fakes.
+- Desktop page scrolling sideways because of a wide dashboard chart (now `minmax(0, 1fr)`).
+- A duplicate helper name between Email.gs and Export.gs.
+- A demo seed task that turned overdue in the evening.
+
+### Outstanding (needs the owner)
+- Approve and paste the deployment.
+- Real consent screen.
+- Migration review of the 2 live records.
+- Checks V1–V11, including iPhone Safari.
+- Confirm that a real XLSX export works and that a test email reaches only yourself.

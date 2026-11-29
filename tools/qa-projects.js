@@ -122,7 +122,7 @@ async function browse() {
     // Gantt
     await page.click('#view-projects .pj-tabs button >> text=Gantt');
     await page.waitForSelector('#view-projects .pj-gantt-controls');
-    await page.click('#view-projects .pj-gantt-controls label.radio-pill >> text=Chart');
+    await page.check('#view-projects input[name=pj-gview][value=chart]');
     await page.waitForSelector('#view-projects .pj-gantt-scroll');
     ok(W + 'gantt: 3 bars (dated, non-milestone)', (await page.$$('#view-projects .pj-g-bar')).length === 3);
     ok(W + 'gantt: 1 milestone diamond', (await page.$$('#view-projects .pj-g-ms')).length === 1);
@@ -148,7 +148,7 @@ async function browse() {
     ok(W + 'task editor: contact picker + milestone + dependencies', (await page.$$('#pj-task-drawer .pj-check-list')).length >= 2);
     await page.screenshot({ path: path.join(OUT, 'task-editor-' + width + '.png'), fullPage: false });
     await page.keyboard.press('Escape');
-    await page.click('#view-projects .pj-gantt-controls label.radio-pill >> text=List');
+    await page.check('#view-projects input[name=pj-gview][value=list]');
     ok(W + 'gantt: list view alternative', (await page.$$('#view-projects .pj-task-card')).length === 4);
     // Email composer
     await page.click('#view-projects .pj-tabs button >> text=Emails');
@@ -191,4 +191,4 @@ async function browse() {
 }
 
 build();
-if (!process.argv.includes('--no-browser')) browse().catch((e) => { console.error(e); process.exitCode = 1; });
+if (!process.argv.includes('--no-browser')) browse().catch((e) => { console.error(e); process.exitCode = 1; }).then(() => process.exit());
