@@ -7,6 +7,7 @@
   </div>
   <div class="drawer-body">
     <div class="chip-list" id="d-chips"></div>
+    <div id="d-series" class="banner banner-info small" hidden><svg class="icon"><use href="#i-clock"/></svg><p id="d-series-text"></p></div>
 
     <section class="card drawer-section" aria-label="Details">
       <dl class="kv" id="d-kv"></dl>
@@ -29,7 +30,11 @@
         </div>
       </div>
       <button type="button" class="btn btn-primary btn-block" id="d-do-complete"><svg class="icon"><use href="#i-done"/></svg><span>Complete</span></button>
-      <button type="button" class="btn btn-secondary btn-block" id="d-do-start">Mark in progress</button>
+      <div class="save-row">
+        <button type="button" class="btn btn-secondary" id="d-do-start">Mark in progress</button>
+        <button type="button" class="btn btn-secondary" id="d-do-top3"><svg class="icon"><use href="#i-sparkle"/></svg><span>Top 3</span></button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-block" id="d-do-skip" hidden>Skip this occurrence</button>
     </section>
 
     <section class="card drawer-section" id="d-undo" aria-label="Completed" hidden>

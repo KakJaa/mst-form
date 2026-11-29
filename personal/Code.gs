@@ -149,3 +149,71 @@ function restoreTask(taskId, expectedVersion, requestId) {
     return setArchived_(requireWorkspace_(), taskId, false, expectedVersion, requestId);
   });
 }
+
+/* ---------- Sprint 3: repeats, goals, reviews, top 3, carry forward ---------- */
+
+/** Preview the next dates of a repeat rule (no writes). */
+function previewRepeat(rule, startDate) {
+  return respond_(null, function () {
+    requireWorkspace_();
+    var r = validateRule_(rule, startDate);
+    if (!r) return { dates: [], summary: describeRule_(null) };
+    return { dates: expandRule_(r, startDate, addDaysIso_(startDate, 3660), 8), summary: describeRule_(r) };
+  });
+}
+
+function listGoals(query) {
+  return respond_(null, function () { return listGoals_(requireWorkspace_(), query); });
+}
+
+function saveGoal(payload, requestId, goalId, expectedVersion) {
+  return respond_(requestId, function () {
+    return saveGoal_(requireWorkspace_(), payload, requestId, goalId || null, goalId ? expectedVersion : null);
+  });
+}
+
+function archiveGoal(goalId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return setGoalArchived_(requireWorkspace_(), goalId, true, expectedVersion, requestId); });
+}
+
+function restoreGoal(goalId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return setGoalArchived_(requireWorkspace_(), goalId, false, expectedVersion, requestId); });
+}
+
+function getReview(type, date) {
+  return respond_(null, function () { return getReview_(requireWorkspace_(), type, date); });
+}
+
+function saveReview(payload, requestId, expectedVersion) {
+  return respond_(requestId, function () { return saveReview_(requireWorkspace_(), payload, requestId, expectedVersion); });
+}
+
+function setTop3(date, taskIds, requestId) {
+  return respond_(requestId, function () { return setTop3_(requireWorkspace_(), date, taskIds, requestId); });
+}
+
+function carryForward(taskIds, toDate, requestId) {
+  return respond_(requestId, function () { return carryForward_(requireWorkspace_(), taskIds, toDate, requestId); });
+}
+
+/* ---------- Sprint 4: tag library ---------- */
+
+function listTags(query) {
+  return respond_(null, function () { return listTags_(requireWorkspace_(), query); });
+}
+
+function createTag(payload, requestId) {
+  return respond_(requestId, function () { return createTag_(requireWorkspace_(), payload, requestId); });
+}
+
+function updateTag(tagId, payload, expectedVersion, requestId) {
+  return respond_(requestId, function () { return updateTag_(requireWorkspace_(), tagId, payload, expectedVersion, requestId); });
+}
+
+function archiveTag(tagId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return setTagArchived_(requireWorkspace_(), tagId, true, expectedVersion, requestId); });
+}
+
+function reactivateTag(tagId, expectedVersion, requestId) {
+  return respond_(requestId, function () { return setTagArchived_(requireWorkspace_(), tagId, false, expectedVersion, requestId); });
+}

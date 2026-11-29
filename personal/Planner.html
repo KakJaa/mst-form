@@ -37,10 +37,15 @@
   <div class="planner-grid">
     <!-- Quick entry: the main landing feature -->
     <form id="entry-form" class="card entry-form" novalidate aria-labelledby="entry-title-h">
-      <div class="card-title"><span class="kpi-icon tone-accent"><svg class="icon"><use href="#i-plus"/></svg></span><h2 id="entry-title-h">Quick add</h2></div>
+      <div class="card-title"><button type="button" class="kpi-icon tone-accent icon-tap" id="entry-new" aria-label="Start a new activity"><svg class="icon"><use href="#i-plus"/></svg></button><h2 id="entry-title-h">Quick add</h2></div>
       <div class="banner banner-info small" id="edit-banner" hidden>
         <svg class="icon"><use href="#i-info"/></svg>
-        <div style="flex:1"><p id="edit-banner-text">Editing an activity</p></div>
+        <div style="flex:1"><p id="edit-banner-text">Editing an activity</p>
+          <div class="radio-row" id="f-scope-wrap" role="radiogroup" aria-label="Apply changes to" hidden>
+            <label class="radio-pill"><input type="radio" name="f-scope" value="this" checked><span>Only this one</span></label>
+            <label class="radio-pill"><input type="radio" name="f-scope" value="future"><span>This and following</span></label>
+          </div>
+        </div>
         <button type="button" class="btn btn-ghost" id="edit-cancel">Cancel edit</button>
       </div>
 
@@ -64,16 +69,33 @@
           <select id="f-type">
             <option value="task" selected>Task</option>
             <option value="event">Event</option>
-            <option value="goal" disabled>Goal (coming in Sprint 3)</option>
+            <option value="goal">Goal</option>
           </select>
         </div>
       </div>
 
-      <label class="check"><input type="checkbox" id="f-unscheduled"><span>No date yet (unscheduled)</span></label>
+      <div id="f-goal-fields" class="entry-form" hidden>
+        <div class="field-row">
+          <div class="field">
+            <label for="g-target">Target value <span class="muted">(optional)</span></label>
+            <input type="number" id="g-target" inputmode="decimal" min="0" step="any" placeholder="e.g. 12">
+          </div>
+          <div class="field">
+            <label for="g-unit">Unit</label>
+            <input type="text" id="g-unit" maxlength="30" placeholder="e.g. books">
+          </div>
+        </div>
+        <div class="field">
+          <label for="g-mode">Track progress by</label>
+          <select id="g-mode"><option value="tasks">Linked tasks completed</option><option value="manual">Numbers I record</option></select>
+        </div>
+      </div>
+
+      <label class="check" id="f-unscheduled-wrap"><input type="checkbox" id="f-unscheduled"><span>No date yet (unscheduled)</span></label>
 
       <div id="f-dates" class="field-row">
         <div class="field">
-          <label for="f-start-date">Date</label>
+          <label for="f-start-date" id="f-start-date-label">Date</label>
           <input type="date" id="f-start-date">
         </div>
         <div class="field">
@@ -83,6 +105,55 @@
       </div>
 
       <label class="check" id="f-allday-wrap"><input type="checkbox" id="f-allday"><span>All day</span></label>
+
+      <div id="f-repeat-wrap" class="repeat-box">
+        <div class="field">
+          <label for="f-repeat">Repeat</label>
+          <select id="f-repeat">
+            <option value="none" selected>Does not repeat</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+        <div id="f-repeat-opts" class="entry-form" hidden>
+          <div class="field">
+            <label for="f-interval">Every</label>
+            <div class="inline-row"><input type="number" id="f-interval" inputmode="numeric" min="1" max="99" value="1"><span id="f-interval-unit" class="muted">day(s)</span></div>
+          </div>
+          <fieldset class="field" id="f-weekdays-wrap" style="border:0;padding:0;margin:0" hidden>
+            <legend class="field-label" style="margin-bottom:6px">On</legend>
+            <div class="radio-row" id="f-weekdays"></div>
+          </fieldset>
+          <fieldset class="field" id="f-month-wrap" style="border:0;padding:0;margin:0" hidden>
+            <legend class="field-label" style="margin-bottom:6px">Monthly on</legend>
+            <div class="radio-row">
+              <label class="radio-pill"><input type="radio" name="f-month-mode" value="day" checked><span id="f-month-day-label">Day</span></label>
+              <label class="radio-pill"><input type="radio" name="f-month-mode" value="ordinal"><span id="f-month-ord-label">Weekday</span></label>
+            </div>
+          </fieldset>
+          <div class="field" id="f-missing-wrap" hidden>
+            <label for="f-missing">If that day doesn't exist in a month</label>
+            <select id="f-missing"><option value="clamp">Use the last day of the month</option><option value="skip">Skip that month</option></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="f-ends">Ends</label>
+              <select id="f-ends"><option value="never">Never</option><option value="date">On a date</option><option value="count">After a number of times</option></select>
+            </div>
+            <div class="field" id="f-ends-date-wrap" hidden>
+              <label for="f-repeat-end">End date</label>
+              <input type="date" id="f-repeat-end">
+            </div>
+            <div class="field" id="f-ends-count-wrap" hidden>
+              <label for="f-repeat-count">Times</label>
+              <input type="number" id="f-repeat-count" inputmode="numeric" min="1" max="1000" value="10">
+            </div>
+          </div>
+          <div class="hint" id="f-repeat-preview" aria-live="polite"></div>
+        </div>
+      </div>
 
       <div id="f-times" class="field-row">
         <div class="field">
@@ -101,14 +172,24 @@
         <datalist id="venue-list"></datalist>
       </div>
 
-      <div class="field">
-        <label for="f-url">Online meeting link <span class="muted">(optional)</span></label>
-        <input type="url" id="f-url" maxlength="500" placeholder="https://meet.google.com/…" inputmode="url" autocomplete="off">
+      <div class="field" id="f-url-wrap">
+        <label for="f-url">Link <span class="muted">(optional — any web address)</span></label>
+        <input type="url" id="f-url" maxlength="500" placeholder="https://…" inputmode="url" autocomplete="off">
+        <span class="hint">Meeting, website, Google Drive or form link. Add more links and files after saving.</span>
       </div>
 
       <div class="field">
         <label for="f-category">Category</label>
         <select id="f-category"></select>
+      </div>
+
+      <div class="field" id="f-tags-wrap">
+        <label for="tag-input">Tags</label>
+        <div class="tag-picker" id="tag-picker">
+          <div class="chip-list" id="tag-chips"></div>
+          <input type="text" id="tag-input" autocomplete="off" placeholder="Type to find or add a tag" role="combobox" aria-expanded="false" aria-controls="tag-suggest" aria-autocomplete="list">
+          <div class="tag-suggest" id="tag-suggest" role="listbox" hidden></div>
+        </div>
       </div>
 
       <button type="button" class="details-toggle" id="details-toggle" aria-expanded="false" aria-controls="f-details">
@@ -125,11 +206,15 @@
             <input type="number" id="f-estimate" inputmode="numeric" min="0" max="10080" step="5">
           </div>
         </div>
+        <div class="field" id="f-goal-link-wrap">
+          <label for="f-goal">Part of goal <span class="muted">(optional)</span></label>
+          <select id="f-goal"></select>
+        </div>
         <div class="field">
           <label for="f-notes">Notes</label>
           <textarea id="f-notes" maxlength="5000"></textarea>
         </div>
-        <p class="hint">Tip: until file uploads arrive (Sprint 4), paste document links into Notes. Tags, attachments, repeats and goals are added in upcoming sprints.</p>
+        
       </div>
 
       <div id="entry-error" class="banner banner-danger" role="alert" hidden>
@@ -153,8 +238,13 @@
         <button type="button" class="btn btn-ghost" id="period-today">Today</button>
       </div>
       <div id="agenda-status" class="hint" role="status"></div>
+      <div id="top3-card" class="agenda-section top3" hidden>
+        <h3 class="section-h"><svg class="icon"><use href="#i-sparkle"/></svg>Today's top 3</h3>
+        <div class="agenda" data-list="top3"></div>
+      </div>
       <div id="agenda-overdue" class="agenda-section" hidden>
-        <h3 class="section-h tone-text-danger"><svg class="icon"><use href="#i-alert"/></svg>Overdue</h3>
+        <div class="section-row"><h3 class="section-h tone-text-danger"><svg class="icon"><use href="#i-alert"/></svg>Overdue</h3>
+          <button type="button" class="btn btn-ghost" id="carry-all">Move all to today</button></div>
         <div class="agenda" data-list="overdue"></div>
       </div>
       <div id="agenda" class="agenda"></div>

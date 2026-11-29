@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-29T08:46:59.485Z",
+  "runAt": "2026-11-29T09:03:53.013Z",
   "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
   "results": [
     {
@@ -219,6 +219,66 @@
     },
     {
       "name": "no uncaught page errors (mobile flow)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "+ button clears the form and focuses Title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "repeat preview shows the chosen days (Mon, Wed) and next dates",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tag picker: chooses existing \"Meeting\" and creates \"Fitness Plan\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tag picker: similar name \"meetings\" asks before creating",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tag suggestions close when the box is empty/unfocused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "repeating series shows multiple occurrences in Year view",
+      "ok": true,
+      "detail": "104"
+    },
+    {
+      "name": "details show repeat summary and Skip option",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "goal type hides times/venue and shows goal fields",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "goal progress: manual 3/12 shows 25%",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "weekly review saves",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "top 3: item appears in Today's top 3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors (Sprint 3/4 flow)",
       "ok": true,
       "detail": ""
     },

@@ -37,6 +37,8 @@ function build() {
   const runtime = fs.readFileSync(path.join(__dirname, 'fixtures', 'demo-runtime.js'), 'utf8')
     .replace('/*__GAS_FAKES__*/', () => fakes)
     .replace('/*__CODE_GS__*/', () => code)
+    .replace('/*__PUBLIC_FNS__*/', () => [...code.matchAll(/^function ([A-Za-z][A-Za-z0-9]*[A-Za-z0-9])\(/gm)]
+      .map((m) => m[1]).filter((n) => !n.endsWith('_') && n !== 'doGet').map((n) => n + ': ' + n).join(', '))
     .replace(/<\/script/gi, '<\\/script');
   let index = render('Index.html', { appName: 'LifePlanner', appVersion: 'preview' });
   const marker = '<script>\n/* LifePlanner OS — Client.html';

@@ -174,6 +174,96 @@ async function smallTargets(page) {
       await ctx.close();
     }
 
+    // 2b) Sprint 3/4 flows (desktop width, real server code in the preview runtime)
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(PREVIEW + '?state=ready');
+      await page.waitForSelector('#shell:not([hidden])');
+      await page.fill('#f-title', 'temp');
+      await page.click('#entry-new');
+      check('+ button clears the form and focuses Title', (await page.inputValue('#f-title')) === '' && (await page.evaluate(() => document.activeElement.id)) === 'f-title');
+
+      // Repeat weekly Mon+Wed with preview
+      await page.fill('#f-title', 'Gym session');
+      await page.selectOption('#f-repeat', 'weekly');
+      await page.check('input[name="f-wd"][value="1"]');
+      await page.check('input[name="f-wd"][value="3"]');
+      await page.waitForFunction(() => /Every week on Mon, Wed/.test(document.querySelector('#f-repeat-preview').textContent));
+      check('repeat preview shows the chosen days (Mon, Wed) and next dates', /Next:/.test(await page.textContent('#f-repeat-preview')));
+      // Tag picker: existing tag via typing, then a new tag
+      await page.fill('#tag-input', 'meet');
+      await page.waitForSelector('#tag-suggest:not([hidden]) .tag-option');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      await page.fill('#tag-input', '#Fitness Plan');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelectorAll('#tag-chips .chip').length === 2);
+      check('tag picker: chooses existing "Meeting" and creates "Fitness Plan"', /Meeting/.test(await page.textContent('#tag-chips')) && /Fitness Plan/.test(await page.textContent('#tag-chips')));
+      await page.fill('#tag-input', 'meetings');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => /Similar tag exists/.test(document.querySelector('#tag-suggest').textContent));
+      check('tag picker: similar name "meetings" asks before creating', true);
+      await page.keyboard.press('Escape');
+      await page.fill('#tag-input', '');
+      await page.click('#f-title');
+      check('tag suggestions close when the box is empty/unfocused', await page.isHidden('#tag-suggest'));
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-repeat-tags.png'), fullPage: true });
+      await page.click('#entry-save');
+      await page.waitForFunction(() => document.querySelector('#f-title').value === '');
+      await page.click('[data-horizon="year"]');
+      await page.waitForTimeout(700);
+      const gymCount = await page.evaluate(() => Array.from(document.querySelectorAll('#agenda .agenda-title')).filter((n) => n.textContent === 'Gym session').length);
+      check('repeating series shows multiple occurrences in Year view', gymCount >= 8, String(gymCount));
+      await page.click('#agenda button[aria-label="Open Gym session"]');
+      await page.waitForFunction(() => /Every week on Mon, Wed/.test(document.querySelector('#d-series-text').textContent));
+      check('details show repeat summary and Skip option', await page.isVisible('#d-do-skip'));
+      await page.click('#detail-close');
+      await page.click('[data-horizon="day"]');
+
+      // Goal via Quick add + Dashboard goals view
+      await page.selectOption('#f-type', 'goal');
+      check('goal type hides times/venue and shows goal fields', (await page.isHidden('#f-times')) && (await page.isVisible('#f-goal-fields')));
+      await page.fill('#f-title', 'Read 12 books');
+      await page.fill('#g-target', '12');
+      await page.fill('#g-unit', 'books');
+      await page.selectOption('#g-mode', 'manual');
+      await page.click('#entry-save');
+      await page.waitForFunction(() => document.querySelector('#f-title').value === '');
+      await page.click('.sidebar [data-nav="dashboard"]');
+      await page.click('[data-sub="goals"]');
+      await page.waitForFunction(() => /Read 12 books/.test(document.querySelector('#goal-list').textContent));
+      await page.click('#goal-list .goal-row');
+      await page.fill('#gd-current', '3');
+      await page.click('#goal-save');
+      await page.waitForFunction(() => /25%/.test(document.querySelector('#goal-list').textContent));
+      check('goal progress: manual 3/12 shows 25%', true);
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-goals.png'), fullPage: true });
+
+      // Weekly review
+      await page.click('[data-sub="reviews"]');
+      await page.waitForFunction(() => document.querySelector('#rev-stats').children.length === 4);
+      await page.fill('#rev-wins', 'Finished QA');
+      await page.click('#rev-save');
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('.toast')).some((t) => /Review saved/.test(t.textContent)));
+      check('weekly review saves', true);
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-review.png'), fullPage: true });
+
+      // Top 3
+      await page.click('.sidebar [data-nav="planner"]');
+      await page.click('#period-today');
+      await page.waitForSelector('#agenda .agenda-item');
+      await page.click('#agenda button[aria-label="Open [DEMO] Online course module 3"]');
+      await page.click('#d-do-top3');
+      await page.waitForSelector('#top3-card:not([hidden])');
+      check('top 3: item appears in Today\'s top 3', true);
+      await page.click('#detail-close');
+      check('no uncaught page errors (Sprint 3/4 flow)', errors.length === 0, errors.join('; '));
+      await ctx.close();
+    }
+
     // 3) Desktop screenshots
     {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });

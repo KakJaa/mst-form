@@ -15,8 +15,9 @@ var TASK_LIMITS = Object.freeze({ PROJECT: 100, VENUE: 200, URL: 500, NOTES: 500
 var TASK_FIELDS = Object.freeze([
   'title', 'itemType', 'categoryId', 'project', 'horizon', 'unscheduled', 'startDate', 'endDate',
   'allDay', 'startTime', 'endTime', 'venue', 'meetingUrl', 'priority', 'status',
-  'estimatedMinutes', 'actualMinutes', 'notes', 'completionNotes'
+  'estimatedMinutes', 'actualMinutes', 'notes', 'completionNotes', 'parentGoalId', 'tagIds'
 ]);
+var SAVE_EXTRA_FIELDS = Object.freeze(['repeat', 'scope']);
 
 /* ===================== Pure helpers (unit-tested) ===================== */
 
@@ -75,7 +76,7 @@ function optionalUrl_(v) {
  * @param {Object} input whitelisted DTO
  * @param {string[]} categoryIds active category IDs of this workspace
  */
-function validateTaskInput_(input, categoryIds) {
+function validateTaskInput_(input, categoryIds, goalIds, tagIds) {
   var p = whitelist_(input, TASK_FIELDS, 'Activity');
   var rec = {};
   rec.title = cleanText_(p.title, { label: 'Title', required: true, max: LIMITS.TITLE });
@@ -86,6 +87,10 @@ function validateTaskInput_(input, categoryIds) {
   var cat = p.categoryId === undefined || p.categoryId === null ? '' : String(p.categoryId);
   if (cat && categoryIds.indexOf(cat) === -1) fail_(ERR.VALIDATION, 'Category is not valid.');
   rec.category_id = cat;
+  var goal = p.parentGoalId ? String(p.parentGoalId) : '';
+  if (goal && (!goalIds || goalIds.indexOf(goal) === -1)) fail_(ERR.VALIDATION, 'Linked goal is not valid.');
+  rec.parent_goal_id = goal;
+  if (p.tagIds !== undefined) rec.tag_ids_json = JSON.stringify(validateTagIdList_(p.tagIds, tagIds || []));
   rec.project = cleanText_(p.project === undefined ? '' : p.project, { label: 'Project', max: TASK_LIMITS.PROJECT });
   rec.venue = cleanText_(p.venue === undefined ? '' : p.venue, { label: 'Venue', max: TASK_LIMITS.VENUE });
   rec.meeting_url = optionalUrl_(p.meetingUrl);
@@ -158,7 +163,8 @@ function toClientTask_(t, todayIso, nowHHmm) {
   return {
     id: t.task_id, title: t.title, itemType: t.item_type, categoryId: t.category_id, project: t.project,
     horizon: t.horizon, startDate: t.start_date, endDate: t.due_date && t.due_date !== t.start_date ? t.due_date : '',
-    dueDate: t.due_date, unscheduled: !t.start_date && !t.due_date, allDay: parseBool_(t.all_day),
+    dueDate: t.due_date, seriesId: t.series_id || '', originalDate: slotDate_(t.original_slot_key),
+    parentGoalId: t.parent_goal_id || '', tagIds: parseJsonArray_(t.tag_ids_json), unscheduled: !t.start_date && !t.due_date, allDay: parseBool_(t.all_day),
     startTime: t.start_time, endTime: t.end_time, venue: t.venue, meetingUrl: t.meeting_url, priority: t.priority,
     status: t.status, estimatedMinutes: t.estimated_minutes, actualMinutes: t.actual_minutes, notes: t.notes,
     completionNotes: t.completion_notes, completedAt: t.completed_at || '', archived: !!t.archived_at,
@@ -289,35 +295,77 @@ function applyTaskChange_(table, row, changes) {
 }
 
 function saveTask_(ctx, input, requestId, expectedVersion, taskId) {
-  var rec = validateTaskInput_(input, activeCategoryIds_(ctx.ss));
+  var raw = whitelist_(input, TASK_FIELDS.concat(SAVE_EXTRA_FIELDS), 'Activity');
+  var repeatInput = raw.repeat;
+  var scope = raw.scope === undefined ? 'this' : oneOf_(raw.scope, ['this', 'future'], 'Change scope');
+  delete raw.repeat; delete raw.scope;
+  var rec = validateTaskInput_(raw, activeCategoryIds_(ctx.ss), activeGoalIds_(ctx.ss), activeTagIds_(ctx.ss));
+  var rule = validateRule_(repeatInput, rec.start_date);
+  if (repeatInput && repeatInput.frequency && repeatInput.frequency !== 'none' && !rec.start_date) {
+    fail_(ERR.VALIDATION, 'A repeating activity needs a date.');
+  }
   var isNew = !taskId;
   var newId = isNew ? newId_() : taskId;
   var ref = withUserLock_(function () {
-    return runJournaled_(ctx.ss, requestId, isNew ? 'createTask' : 'updateTask', { id: taskId || null, rec: rec, v: expectedVersion || null }, function () {
+    return runJournaled_(ctx.ss, requestId, isNew ? 'createTask' : 'updateTask',
+      { id: taskId || null, rec: rec, rule: rule, scope: scope, v: expectedVersion || null }, function () {
       var data = loadTasks_(ctx.ss);
       var now = nowIso_();
+      if (isNew && rule) {
+        var seriesId = createSeries_(ctx.ss, rule, rec);
+        generateOccurrences_(ctx.ss, generationTarget_(localNow_().date, rule.startDate));
+        var first = null;
+        loadTasks_(ctx.ss).rows.forEach(function (t) {
+          if (t.series_id === seriesId && (!first || t.start_date < first.start_date)) first = t;
+        });
+        logActivity_(ctx.ss, first ? first.task_id : '', 'create_series', null, { series_id: seriesId, rule: describeRule_(rule) }, requestId);
+        return { entityId: seriesId, result: { taskId: first ? first.task_id : null, seriesId: seriesId } };
+      }
       if (isNew) {
         rec.completed_at = rec.status === 'completed' ? now : '';
         var full = Object.assign({
-          task_id: newId, series_id: '', original_slot_key: '', parent_goal_id: '', tag_ids_json: '[]',
+          task_id: newId, series_id: '', original_slot_key: '', tag_ids_json: '[]',
           reminder_offset_minutes: null, created_at: now, updated_at: now, archived_at: '', version: 1
         }, rec);
         appendRecords_(data.table, [full]);
         logActivity_(ctx.ss, newId, 'create', null, rec, requestId);
-      } else {
-        var row = findTask_(data.rows, taskId);
-        if (row.archived_at) fail_(ERR.VALIDATION, 'Restore this activity before editing it.');
-        checkVersion_(row, expectedVersion);
-        if (rec.status === 'completed' && row.status !== 'completed') rec.completed_at = now;
-        else if (rec.status !== 'completed') rec.completed_at = '';
-        var d = diffFields_(row, rec);
-        applyTaskChange_(data.table, row, rec);
-        logActivity_(ctx.ss, taskId, 'update', d.oldV, d.newV, requestId);
+        return { entityId: newId, result: { taskId: newId } };
       }
+      var row = findTask_(data.rows, taskId);
+      if (row.archived_at) fail_(ERR.VALIDATION, 'Restore this activity before editing it.');
+      checkVersion_(row, expectedVersion);
+      if (rec.status === 'completed' && row.status !== 'completed') rec.completed_at = now;
+      else if (rec.status !== 'completed') rec.completed_at = '';
+      if (scope === 'future' && row.series_id) {
+        // Split: old series ends before this occurrence's ORIGINAL slot; history untouched.
+        var split = slotDate_(row.original_slot_key) || row.start_date;
+        var archivedCount = endSeriesBefore_(ctx.ss, row.series_id, split, row.task_id);
+        var newRule = rule;
+        if (repeatInput === undefined) {
+          newRule = ruleFromRow_(findSeries_(ctx.ss, row.series_id).row);
+          newRule.startDate = rec.start_date || split;
+          newRule.count = null;
+        }
+        var changes = rec;
+        if (newRule && rec.start_date) {
+          newRule.startDate = rec.start_date;
+          var newSeries = createSeries_(ctx.ss, newRule, rec);
+          changes = Object.assign({}, rec, { series_id: newSeries, original_slot_key: slotKey_(newSeries, rec.start_date) });
+          applyTaskChange_(loadTasks_(ctx.ss).table, row, changes);
+          generateOccurrences_(ctx.ss, generationTarget_(localNow_().date, rec.start_date));
+        } else {
+          applyTaskChange_(data.table, row, changes);
+        }
+        logActivity_(ctx.ss, taskId, 'update_series_future', { series_id: row.series_id }, { archived_future: archivedCount, rule: describeRule_(newRule) }, requestId);
+        return { entityId: taskId, result: { taskId: taskId } };
+      }
+      var d = diffFields_(row, rec);
+      applyTaskChange_(data.table, row, rec);
+      logActivity_(ctx.ss, taskId, 'update', d.oldV, d.newV, requestId);
       return { entityId: newId, result: { taskId: newId } };
     }, {
       entityId: newId,
-      recover: isNew ? function (id) {
+      recover: isNew && !rule ? function (id) {
         var rows = loadTasks_(ctx.ss).rows;
         for (var i = 0; i < rows.length; i++) if (rows[i].task_id === id) return { taskId: id };
         return null;
@@ -409,6 +457,7 @@ function listTasks_(ctx, query) {
   var now = localNow_();
   var range = rangeFor_(view, q.date === undefined ? now.date : q.date);
   var includeArchived = q.includeArchived === true;
+  var gen = ensureOccurrences_(ctx.ss, range.to);
   var rows = loadTasks_(ctx.ss).rows.filter(function (t) {
     return t.item_type !== 'goal' && (includeArchived || !t.archived_at);
   });
@@ -422,11 +471,15 @@ function listTasks_(ctx, query) {
   return {
     view: view, from: range.from, to: range.to, today: now.date,
     items: inRange.slice(0, TASK_LIMITS.LIST_MAX).map(map), truncated: truncated, total: inRange.length,
-    overdue: overdue.map(map), backlog: backlog.map(map)
+    overdue: overdue.map(map), backlog: backlog.map(map),
+    top3: view === 'day' ? getTop3_(readSettings_(ctx.ss), range.from) : [],
+    generationIncomplete: gen.incomplete
   };
 }
 
 function getTask_(ctx, taskId) {
   var now = localNow_();
-  return toClientTask_(findTask_(loadTasks_(ctx.ss).rows, taskId), now.date, now.time);
+  var t = toClientTask_(findTask_(loadTasks_(ctx.ss).rows, taskId), now.date, now.time);
+  t.series = seriesInfo_(ctx.ss, t.seriesId);
+  return t;
 }

@@ -103,7 +103,21 @@ function requireWorkspace_() {
   } catch (e) {
     fail_(ERR.STORAGE_ERROR, 'Your private workbook could not be opened.', true);
   }
-  return { identity: identity, ss: ss, settings: readSettings_(ss) };
+  var settings = readSettings_(ss);
+  if ((parseInt(settings.schema_version, 10) || 0) < APP.SCHEMA_VERSION) settings = migrateWorkspace_(ss);
+  return { identity: identity, ss: ss, settings: settings };
+}
+
+/** Additive, idempotent schema upgrade of an existing workspace (never clears data). */
+function migrateWorkspace_(ss) {
+  return withUserLock_(function () {
+    var current = readSettings_(ss);
+    if ((parseInt(current.schema_version, 10) || 0) >= APP.SCHEMA_VERSION) return current;
+    ensureSchema_(ss);
+    verifySchema_(ss);
+    writeSettings_(ss, { schema_version: String(APP.SCHEMA_VERSION), migrated_at: nowIso_() });
+    return readSettings_(ss);
+  });
 }
 
 /** Validate onboarding input (pure; unit-tested). */

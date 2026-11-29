@@ -32,7 +32,9 @@ var SCHEMA = Object.freeze({
     ['reference_no', 's'], ['sender', 's'], ['tag_ids_json', 'j'], ['notes', 's'],
     ['receipt_amount_minor', 'n'], ['receipt_currency', 's'], ['receipt_vendor', 's'],
     ['receipt_category', 's'], ['claim_status', 's'], ['upload_request_id', 's'], ['state', 's'],
-    ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['version', 'n']
+    ['created_at', 'ts'], ['updated_at', 'ts'], ['archived_at', 'ts'], ['version', 'n'],
+    // schema v2
+    ['external_url', 's']
   ],
   DocumentLinks: [
     ['link_id', 's'], ['document_id', 's'], ['entity_type', 's'], ['entity_id', 's'],
@@ -42,7 +44,9 @@ var SCHEMA = Object.freeze({
     ['series_id', 's'], ['template_json', 'j'], ['frequency', 's'], ['interval', 'n'],
     ['weekdays_json', 'j'], ['month_day', 'n'], ['ordinal_weekday', 's'], ['year_month', 's'],
     ['start_date', 'd'], ['end_date', 'd'], ['max_count', 'n'], ['invalid_day_policy', 's'],
-    ['active', 'b'], ['created_at', 'ts'], ['updated_at', 'ts'], ['version', 'n']
+    ['active', 'b'], ['created_at', 'ts'], ['updated_at', 'ts'], ['version', 'n'],
+    // schema v2
+    ['generated_through', 'd'], ['title', 's']
   ],
   Categories: [
     ['category_id', 's'], ['name', 's'], ['icon', 's'], ['color', 's'], ['sort_order', 'n'], ['active', 'b'],
@@ -63,7 +67,9 @@ var SCHEMA = Object.freeze({
   ],
   Reviews: [
     ['review_id', 's'], ['period_type', 's'], ['period_start', 'd'], ['period_end', 'd'],
-    ['reflection', 's'], ['wins', 's'], ['next_priorities', 's'], ['created_at', 'ts']
+    ['reflection', 's'], ['wins', 's'], ['next_priorities', 's'], ['created_at', 'ts'],
+    // schema v2
+    ['updated_at', 'ts'], ['version', 'n']
   ],
   Reminders: [
     ['reminder_id', 's'], ['task_id', 's'], ['scheduled_at', 'ts'], ['channel', 's'], ['state', 's'],

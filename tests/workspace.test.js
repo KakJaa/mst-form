@@ -29,7 +29,7 @@ test('provisioning creates one private workbook + folders and seeds once', () =>
   assert.equal(res.data.profile.selectedYear, 2027);
   assert.equal(res.data.categories.length, 10);
   assert.equal(res.data.tags.length, 10);
-  assert.equal(res.data.workspace.schemaVersion, 1);
+  assert.equal(res.data.workspace.schemaVersion, 2);
   assert.equal(res.data.workspace.workbookSharing, 'private');
   assert.equal(world.calls.createSpreadsheet, 1);
   assert.equal(world.calls.createFolder, 2);
@@ -208,4 +208,23 @@ test('setup failure names the step and Google reason, with emails/IDs redacted',
   assert.match(r.error.message, /step: create_workbook/);
   assert.match(r.error.message, /Service error: Spreadsheets/);
   assert.equal(app.safeErrorDetail_(new Error('No access for alice@example.com to 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789')), 'No access for [email] to [id]');
+});
+
+test('existing v1 workspace with data is upgraded to v2 additively on next use', () => {
+  const { app, world } = loadApp();
+  provision(app);
+  const props = world.userProps['alice@example.com'];
+  const ss = app.SpreadsheetApp.openById(props.LP_SPREADSHEET_ID);
+  const saved = wire(app.saveTask(wire({ title: 'Keep me', unscheduled: true }), rid()));
+  assert.equal(saved.ok, true);
+  // Simulate a v1 workbook: drop the v2 columns' headers and mark schema 1.
+  const rec = ss.getSheetByName('Recurrence');
+  const hdr = rec.getRange(1, 1, 1, rec.getLastColumn()).getValues()[0];
+  rec.getRange(1, hdr.indexOf('generated_through') + 1, 1, 2).setValues([['', '']]);
+  app.writeSettings_(ss, { schema_version: '1' });
+  const boot = wire(app.getBootstrap());
+  assert.equal(boot.ok, true, JSON.stringify(boot.error));
+  assert.equal(boot.data.workspace.schemaVersion, 2);
+  assert.ok(app.openTable_(ss, 'Recurrence').index.generated_through >= 0);
+  assert.equal(boot.data.workspace.taskCount, 1, 'existing data kept');
 });

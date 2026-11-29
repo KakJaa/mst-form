@@ -283,6 +283,30 @@ button.agenda-item:hover { filter: brightness(0.98); }
 .pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kv a { color: var(--accent-text); overflow-wrap: anywhere; }
 
+/* ---------- Sprint 3/4: repeat, tags, goals ---------- */
+.icon-tap { border: 0; cursor: pointer; width: 44px; height: 44px; border-radius: 12px; }
+.repeat-box { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.inline-row { display: flex; align-items: center; gap: 10px; }
+.inline-row input { max-width: 110px; }
+.section-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.top3 { padding: 10px; border-radius: 14px; background: var(--lavender); }
+.top3 .section-h { color: var(--lavender-text); }
+.tag-picker { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.tag-suggest { position: absolute; z-index: 15; top: 100%; left: 0; right: 0; margin-top: 4px; max-height: 260px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 4px; }
+.tag-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.tag-option[aria-selected="true"], .tag-option:hover { background: var(--accent-soft); color: var(--accent-text); }
+.chip-remove { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; min-width: 28px; min-height: 28px; border-radius: 50%; }
+.progress { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.goal-row { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: var(--surface-2); }
+.subnav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 14px; border: 1px solid var(--border); }
+.subnav button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.subnav button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.subnav button { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 400px) { .subnav button { font-size: 13px; } .segmented button { font-size: 14px; } }
+
 /* ---------- Dashboard ---------- */
 .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { padding: 14px; border-radius: 14px; background: var(--surface-2); }

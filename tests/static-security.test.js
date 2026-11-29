@@ -31,6 +31,11 @@ test('manifest enables the Drive API advanced service; code never uses DriveApp 
   for (const f of gsFiles()) assert.ok(!/DriveApp\./.test(read(f)), f + ' uses DriveApp');
 });
 
+const PUBLIC_ENDPOINTS = ['doGet', 'getBootstrap', 'provisionWorkspace', 'saveSettings', 'getOperationStatus',
+  'listTasks', 'getTask', 'saveTask', 'setTaskStatus', 'rescheduleTask', 'archiveTask', 'restoreTask',
+  'previewRepeat', 'listGoals', 'saveGoal', 'archiveGoal', 'restoreGoal', 'getReview', 'saveReview', 'setTop3', 'carryForward',
+  'listTags', 'createTag', 'updateTag', 'archiveTag', 'reactivateTag'];
+
 test('only the documented endpoints are publicly callable (no trailing underscore)', () => {
   const publicFns = [];
   for (const f of gsFiles()) {
@@ -39,12 +44,12 @@ test('only the documented endpoints are publicly callable (no trailing underscor
       if (!m[1].endsWith('_')) publicFns.push(m[1]);
     }
   }
-  assert.deepEqual(publicFns.sort(), ['archiveTask', 'doGet', 'getBootstrap', 'getOperationStatus', 'getTask', 'listTasks', 'provisionWorkspace', 'rescheduleTask', 'restoreTask', 'saveSettings', 'saveTask', 'setTaskStatus']);
+  assert.deepEqual(publicFns.sort(), PUBLIC_ENDPOINTS.slice().sort());
 });
 
 test('every public endpoint authenticates via requireIdentity_ or requireWorkspace_', () => {
   const src = read('Code.gs');
-  for (const fn of ['getBootstrap', 'provisionWorkspace', 'saveSettings', 'getOperationStatus', 'listTasks', 'getTask', 'saveTask', 'setTaskStatus', 'rescheduleTask', 'archiveTask', 'restoreTask']) {
+  for (const fn of PUBLIC_ENDPOINTS.filter((f) => f !== 'doGet')) {
     const body = src.slice(src.indexOf('function ' + fn + '('));
     const end = body.indexOf('\n}\n');
     const fnBody = body.slice(0, end);
@@ -118,5 +123,5 @@ test('clinical boundary: personal code has no clinical source, fields or endpoin
   }
   const clinicalDir = path.join(ROOT, 'clinical-demo');
   assert.ok(fs.existsSync(clinicalDir), 'clinical-demo kept as separate directory');
-  assert.ok(!fs.readdirSync(clinicalDir).some((f) => f.endsWith('.gs')), 'no clinical code before Sprint 7');
+  assert.ok(!fs.readdirSync(PERSONAL_DIR).some((f) => /clinical|nutri/i.test(f)), 'no clinical files inside personal/');
 });

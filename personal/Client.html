@@ -300,6 +300,8 @@
     if (current) sel.value = current;
 
     renderVenues(data.venues || []);
+    buildWeekdayPills();
+    renderGoalOptions();
     if (!$('#f-start-date').value) $('#f-start-date').value = data.today;
   }
 
@@ -317,6 +319,12 @@
   function categoryName(id) {
     var cats = (state.boot && state.boot.categories) || [];
     for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name;
+    return '';
+  }
+
+  function tagName(id) {
+    var l = (state.boot && state.boot.tags) || [];
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name;
     return '';
   }
 
@@ -370,6 +378,8 @@
       t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
       t.meetingUrl ? el('span', null, [icon('arrow'), 'Online']) : null,
       categoryName(t.categoryId) ? el('span', null, [icon('tag'), categoryName(t.categoryId)]) : null,
+      t.seriesId ? el('span', null, [icon('clock'), 'repeats']) : null,
+      (t.tagIds || []).length ? el('span', null, ['#' + (t.tagIds || []).map(tagName).filter(Boolean).join(' #')]) : null,
       statusPill(t)
     ]);
     var cls = 'agenda-item' + (t.status === 'completed' ? ' is-done' : '') + (t.overdue ? ' is-overdue' : '');
@@ -397,6 +407,16 @@
     var earlier = list.overdue.filter(function (t) { return !shownIds[t.id]; });
     od.hidden = !(showSide && earlier.length);
     if (showSide) earlier.forEach(function (t) { odList.appendChild(itemCard(t, true)); });
+
+    state.top3 = list.top3 || [];
+    var t3 = $('#top3-card');
+    var t3List = $('[data-list="top3"]');
+    clear(t3List);
+    var all = list.items.concat(list.overdue, list.backlog);
+    var t3Items = state.top3.map(function (id) { for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return null; }).filter(Boolean);
+    t3.hidden = !(list.view === 'day' && t3Items.length);
+    t3Items.forEach(function (t) { t3List.appendChild(itemCard(t, false)); });
+    state.carryIds = showSide ? earlier.map(function (t) { return t.id; }) : [];
 
     var bl = $('#agenda-backlog');
     var blList = $('[data-list="backlog"]');
@@ -433,17 +453,107 @@
   }
 
   /* ---------------- Entry form: create / edit / duplicate ---------------- */
+  var WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var ORDINALS = { '1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '-1': 'last' };
+  var WEEKDAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  function isoWeekday(iso) { var d = parseIso(iso).getUTCDay(); return d === 0 ? 7 : d; }
+
+  function buildWeekdayPills() {
+    var box = $('#f-weekdays');
+    if (box.childNodes.length) return;
+    WEEKDAYS.forEach(function (d, i) {
+      var input = el('input', { type: 'checkbox', name: 'f-wd', value: String(i + 1) });
+      box.appendChild(el('label', { className: 'radio-pill' }, [input, el('span', { text: d })]));
+    });
+  }
+
   function syncEntryVisibility() {
-    var unscheduled = $('#f-unscheduled').checked;
+    var type = $('#f-type').value;
+    var isGoal = type === 'goal';
+    var unscheduled = $('#f-unscheduled').checked && !isGoal;
     var allDay = $('#f-allday').checked;
+    $('#f-goal-fields').hidden = !isGoal;
+    $('#f-unscheduled-wrap').hidden = isGoal;
     $('#f-dates').hidden = unscheduled;
-    $('#f-allday-wrap').hidden = unscheduled;
-    $('#f-times').hidden = unscheduled || allDay;
+    $('#f-end-date').parentNode.hidden = isGoal;
+    setText('#f-start-date-label', isGoal ? 'Target date (optional)' : 'Date');
+    $('#f-allday-wrap').hidden = unscheduled || isGoal;
+    $('#f-times').hidden = unscheduled || allDay || isGoal;
+    $('#f-url-wrap').hidden = isGoal;
+    $('#f-tags-wrap').hidden = isGoal;
+    $('#f-goal-link-wrap').hidden = isGoal;
+    var canRepeat = !unscheduled && !isGoal && !(state.editing && state.editing.seriesId && scopeValue() === 'this');
+    $('#f-repeat-wrap').hidden = !canRepeat;
+    var freq = $('#f-repeat').value;
+    $('#f-repeat-opts').hidden = !canRepeat || freq === 'none';
+    setText('#f-interval-unit', { daily: 'day(s)', weekly: 'week(s)', monthly: 'month(s)', yearly: 'year(s)' }[freq] || '');
+    $('#f-weekdays-wrap').hidden = freq !== 'weekly';
+    $('#f-month-wrap').hidden = freq !== 'monthly';
+    var start = $('#f-start-date').value;
+    if (start) {
+      var day = +start.slice(8, 10);
+      var ord = Math.ceil(day / 7);
+      var dim = new Date(Date.UTC(+start.slice(0, 4), +start.slice(5, 7), 0)).getUTCDate();
+      if (day + 7 > dim) ord = -1;
+      setText('#f-month-day-label', 'Day ' + day);
+      setText('#f-month-ord-label', 'The ' + ORDINALS[String(ord)] + ' ' + WEEKDAY_LONG[isoWeekday(start) - 1]);
+      $('#f-month-wrap').setAttribute('data-ord', String(ord));
+      var monthMode = ($('input[name="f-month-mode"]:checked') || {}).value;
+      $('#f-missing-wrap').hidden = !((freq === 'monthly' && monthMode === 'day' && day > 28) || (freq === 'yearly' && start.slice(5) === '02-29'));
+    }
+    var ends = $('#f-ends').value;
+    $('#f-ends-date-wrap').hidden = ends !== 'date';
+    $('#f-ends-count-wrap').hidden = ends !== 'count';
+    schedulePreview();
+  }
+
+  function scopeValue() { var r = $('input[name="f-scope"]:checked'); return r ? r.value : 'this'; }
+
+  function readRepeat() {
+    var freq = $('#f-repeat').value;
+    if ($('#f-repeat-wrap').hidden || freq === 'none') return { frequency: 'none' };
+    var r = { frequency: freq, interval: parseInt($('#f-interval').value, 10) || 1, invalidDayPolicy: $('#f-missing').value };
+    if (freq === 'weekly') {
+      r.weekdays = $all('input[name="f-wd"]:checked').map(function (x) { return parseInt(x.value, 10); });
+      if (!r.weekdays.length) delete r.weekdays;
+    }
+    if (freq === 'monthly') {
+      var mode = ($('input[name="f-month-mode"]:checked') || {}).value || 'day';
+      r.monthMode = mode;
+      if (mode === 'ordinal') {
+        r.ordinal = parseInt($('#f-month-wrap').getAttribute('data-ord'), 10);
+        r.ordinalWeekday = isoWeekday($('#f-start-date').value);
+      }
+    }
+    var ends = $('#f-ends').value;
+    if (ends === 'date' && $('#f-repeat-end').value) r.endDate = $('#f-repeat-end').value;
+    if (ends === 'count') r.count = parseInt($('#f-repeat-count').value, 10) || 1;
+    return r;
+  }
+
+  var previewTimer = null;
+  var previewSeq = 0;
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    var box = $('#f-repeat-preview');
+    var rule = readRepeat();
+    var start = $('#f-start-date').value;
+    if (rule.frequency === 'none' || !start || !state.boot || state.boot.state !== 'ready') { setText('#f-repeat-preview', ''); return; }
+    var seq = ++previewSeq;
+    previewTimer = setTimeout(function () {
+      api('previewRepeat', rule, start).then(function (p) {
+        if (seq !== previewSeq) return; // a newer preview superseded this one
+        clear(box);
+        box.appendChild(el('div', { style: 'font-weight:600', text: p.summary }));
+        box.appendChild(el('div', { text: 'Next: ' + p.dates.slice(0, 6).map(shortDate).join(' · ') + (p.dates.length > 6 ? ' …' : '') }));
+      }).catch(function (err) { if (seq === previewSeq) setText('#f-repeat-preview', err.message || ''); });
+    }, 350);
   }
 
   function readForm() {
     var est = $('#f-estimate').value;
-    return {
+    var dto = {
       title: $('#f-title').value.trim(),
       itemType: $('#f-type').value,
       horizon: $('#f-horizon').value,
@@ -458,8 +568,37 @@
       meetingUrl: $('#f-url').value.trim(),
       priority: $('#f-priority').value,
       estimatedMinutes: est === '' ? null : Number(est),
-      notes: $('#f-notes').value
+      notes: $('#f-notes').value,
+      parentGoalId: $('#f-goal').value,
+      tagIds: tagPicker.ids()
     };
+    var repeat = readRepeat();
+    if (repeat.frequency !== 'none' && !state.editing) dto.repeat = repeat;
+    if (state.editing && state.editing.seriesId) {
+      dto.scope = scopeValue();
+      if (dto.scope === 'future') dto.repeat = repeat;
+    }
+    return dto;
+  }
+
+  function readGoalForm(dto) {
+    var tv = $('#g-target').value;
+    return {
+      title: dto.title, categoryId: dto.categoryId, targetDate: dto.unscheduled ? '' : dto.startDate,
+      targetValue: tv === '' ? null : Number(tv), currentValue: null, unit: $('#g-unit').value.trim(),
+      progressMode: $('#g-mode').value, notes: dto.notes
+    };
+  }
+
+  function fillRepeat(rule) {
+    $('#f-repeat').value = rule ? rule.frequency : 'none';
+    $('#f-interval').value = rule ? rule.interval : 1;
+    $all('input[name="f-wd"]').forEach(function (x) { x.checked = !!(rule && rule.weekdays && rule.weekdays.indexOf(parseInt(x.value, 10)) !== -1); });
+    $all('input[name="f-month-mode"]').forEach(function (x) { x.checked = x.value === ((rule && rule.monthMode) || 'day'); });
+    $('#f-missing').value = (rule && rule.invalidDayPolicy) || 'clamp';
+    $('#f-ends').value = rule && rule.endDate ? 'date' : rule && rule.count ? 'count' : 'never';
+    $('#f-repeat-end').value = (rule && rule.endDate) || '';
+    $('#f-repeat-count').value = (rule && rule.count) || 10;
   }
 
   function fillForm(t) {
@@ -478,7 +617,12 @@
     $('#f-priority').value = t.priority || 'normal';
     $('#f-estimate').value = t.estimatedMinutes === null || t.estimatedMinutes === undefined ? '' : t.estimatedMinutes;
     $('#f-notes').value = t.notes || '';
-    if (t.notes || t.estimatedMinutes || (t.priority && t.priority !== 'normal')) {
+    $('#f-goal').value = t.parentGoalId || '';
+    $('#g-target').value = ''; $('#g-unit').value = ''; $('#g-mode').value = 'tasks';
+    tagPicker.set(t.tagIds || []);
+    fillRepeat(t.series && t.series.rule ? t.series.rule : null);
+    $all('input[name="f-scope"]').forEach(function (x) { x.checked = x.value === 'this'; });
+    if (t.notes || t.estimatedMinutes || t.parentGoalId || (t.priority && t.priority !== 'normal')) {
       $('#details-toggle').setAttribute('aria-expanded', 'true');
       $('#f-details').hidden = false;
     }
@@ -490,17 +634,18 @@
       itemType: $('#f-type').value, horizon: $('#f-horizon').value, categoryId: $('#f-category').value,
       startDate: $('#f-start-date').value, unscheduled: $('#f-unscheduled').checked, venue: $('#f-venue').value
     } : {};
+    setEditing(null);
     fillForm(keep);
     if (!keepContext) $('#f-start-date').value = (state.horizon === 'day' && state.anchor) || state.boot.today;
-    setEditing(null);
     entryError('');
+    syncEntryVisibility();
   }
 
   function setEditing(t, mode) {
-    state.editing = t && mode === 'edit' ? { id: t.id, version: t.version, title: t.title } : null;
+    state.editing = t && mode === 'edit' ? { id: t.id, version: t.version, title: t.title, seriesId: t.seriesId || '' } : null;
     var b = $('#edit-banner');
     if (t && mode === 'edit') {
-      setText('#edit-banner-text', 'Editing: ' + t.title);
+      setText('#edit-banner-text', 'Editing: ' + t.title + (t.seriesId ? ' (repeating)' : ''));
       b.hidden = false;
     } else if (t && mode === 'duplicate') {
       setText('#edit-banner-text', 'Duplicating — saving creates a new activity.');
@@ -508,6 +653,7 @@
     } else {
       b.hidden = true;
     }
+    $('#f-scope-wrap').hidden = !(state.editing && state.editing.seriesId);
     setText('#entry-save span', state.editing ? 'Save changes' : 'Save');
     $('#entry-save-another').hidden = !!state.editing;
     setText('#entry-title-h', state.editing ? 'Edit activity' : 'Quick add');
@@ -522,20 +668,28 @@
     entryError('');
     var dto = readForm();
     if (!dto.title) { entryError('Please enter a title.'); $('#f-title').focus(); return; }
-    if (dto.itemType === 'goal') { entryError('Goals arrive in Sprint 3. Choose Task or Event for now.'); return; }
     var editing = state.editing;
-    var key = 'save:' + (editing ? editing.id + ':' + editing.version : 'new') + ':' + JSON.stringify(dto);
+    var isGoal = dto.itemType === 'goal';
+    if (isGoal && editing) { entryError('Edit goals from Dashboard → Goals.'); return; }
+    var payload = isGoal ? readGoalForm(dto) : dto;
+    var key = 'save:' + (editing ? editing.id + ':' + editing.version : 'new') + ':' + JSON.stringify(payload);
     var buttons = [$('#entry-save'), $('#entry-save-another')];
     buttons.forEach(function (b) { b.disabled = true; });
-    var call = editing
-      ? api('saveTask', dto, requestIdFor(key), editing.id, editing.version)
-      : api('saveTask', dto, requestIdFor(key), '', null);
+    var call = isGoal ? api('saveGoal', payload, requestIdFor(key), '', null)
+      : editing ? api('saveTask', payload, requestIdFor(key), editing.id, editing.version)
+      : api('saveTask', payload, requestIdFor(key), '', null);
     call.then(function (res) {
       settle(key);
-      toast(editing ? 'Changes saved.' : 'Saved to your planner.');
+      if (isGoal) {
+        state.boot.goals = res.goals;
+        renderGoalOptions();
+        toast('Goal saved. See it in Dashboard → Goals.');
+        resetForm(false);
+        return;
+      }
+      toast(editing ? 'Changes saved.' : (dto.repeat ? 'Repeating activity saved.' : 'Saved to your planner.'));
       resetForm(addAnother && !editing);
       if (addAnother && !editing) $('#f-title').focus();
-      // Show the saved item's day so the user sees it immediately.
       if (res.task && !res.task.unscheduled && state.horizon === 'day') state.anchor = res.task.startDate;
       applyMutation(res);
     }).catch(function (err) {
@@ -545,6 +699,124 @@
       buttons.forEach(function (b) { b.disabled = false; });
     });
   }
+
+  function renderGoalOptions() {
+    var sel = $('#f-goal');
+    var cur = sel.value;
+    clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'No goal' }));
+    ((state.boot && state.boot.goals) || []).filter(function (g) { return !g.archived && g.status === 'active'; })
+      .forEach(function (g) { sel.appendChild(el('option', { value: g.id, text: g.title })); });
+    sel.value = cur;
+  }
+
+  /* ---------------- Tag picker (reusable library, no free-text tags on records) ---------------- */
+  var tagPicker = (function () {
+    var selected = [];
+    var active = -1;
+    var options = [];
+    function lib() { return (state.boot && state.boot.tags) || []; }
+    function byId(id) { var l = lib(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+    function norm(s) { return String(s || '').normalize('NFKC').trim().replace(/^#/, '').replace(/\s+/g, ' ').toLowerCase(); }
+    function renderChips() {
+      var box = $('#tag-chips');
+      clear(box);
+      selected.forEach(function (id) {
+        var t = byId(id);
+        var rm = el('button', { type: 'button', className: 'chip-remove', 'aria-label': 'Remove tag ' + (t ? t.name : '') }, ['×']);
+        rm.addEventListener('click', function () { selected = selected.filter(function (x) { return x !== id; }); renderChips(); });
+        box.appendChild(el('span', { className: 'chip' }, [icon('tag'), t ? t.name : '(archived tag)', rm]));
+      });
+    }
+    function close() { $('#tag-suggest').hidden = true; $('#tag-input').setAttribute('aria-expanded', 'false'); active = -1; }
+    function choose(opt) {
+      if (opt.create) return createTag(opt.name, false);
+      if (selected.indexOf(opt.id) === -1) selected.push(opt.id);
+      $('#tag-input').value = '';
+      renderChips();
+      close();
+      $('#tag-input').focus();
+    }
+    function createTag(name, confirmSimilar) {
+      var key = 'tag:' + norm(name) + ':' + !!confirmSimilar;
+      api('createTag', { name: name, confirmSimilar: confirmSimilar }, requestIdFor(key)).then(function (res) {
+        settle(key);
+        state.boot.tags = res.tags;
+        if (res.status === 'similar') {
+          var names = res.similar.map(function (t) { return t.name; }).join(', ');
+          showSimilar(name, res.similar, names);
+          return;
+        }
+        if (res.status === 'archived_match') { toast('"' + res.tag.name + '" is archived. Reactivate it in Settings → Tag library.', true); return; }
+        if (res.tag && selected.indexOf(res.tag.id) === -1) selected.push(res.tag.id);
+        toast(res.status === 'created' ? 'Tag "' + res.tag.name + '" added to your library.' : 'Using existing tag "' + res.tag.name + '".');
+        $('#tag-input').value = '';
+        renderChips();
+        close();
+      }).catch(function (err) { settle(key); toast(err.message || 'Could not add tag.', true); });
+    }
+    function showSimilar(name, similar, names) {
+      var box = $('#tag-suggest');
+      clear(box);
+      box.appendChild(el('div', { className: 'hint', style: 'padding:8px 12px', text: 'Similar tag exists: ' + names + '. Use it, or create "' + name + '" anyway?' }));
+      similar.forEach(function (t) {
+        var b = el('button', { type: 'button', className: 'tag-option' }, [icon('tag'), 'Use "' + t.name + '"']);
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); choose({ id: t.id }); });
+        box.appendChild(b);
+      });
+      var c = el('button', { type: 'button', className: 'tag-option' }, [icon('plus'), 'Create "' + name + '" anyway']);
+      c.addEventListener('mousedown', function (e) { e.preventDefault(); createTag(name, true); });
+      box.appendChild(c);
+      box.hidden = false;
+    }
+    function suggest() {
+      var q = $('#tag-input').value;
+      var nq = norm(q);
+      var box = $('#tag-suggest');
+      clear(box);
+      options = [];
+      var exact = false;
+      lib().forEach(function (t) {
+        if (selected.indexOf(t.id) !== -1) return;
+        var keys = [norm(t.name)].concat((t.aliases || []).map(norm));
+        if (keys.indexOf(nq) !== -1) exact = true;
+        if (!nq || keys.some(function (k) { return k.indexOf(nq) !== -1; })) options.push({ id: t.id, name: t.name, alias: nq && norm(t.name).indexOf(nq) === -1 });
+      });
+      options.sort(function (a, b) { return (norm(a.name).indexOf(nq) === 0 ? 0 : 1) - (norm(b.name).indexOf(nq) === 0 ? 0 : 1) || (a.name < b.name ? -1 : 1); });
+      options = options.slice(0, 12);
+      if (nq && !exact) options.push({ create: true, name: q.trim().replace(/^#/, '') });
+      options.forEach(function (o, i) {
+        var b = el('button', { type: 'button', className: 'tag-option', role: 'option', id: 'tag-opt-' + i, 'aria-selected': i === active ? 'true' : 'false' },
+          o.create ? [icon('plus'), 'Create tag "' + o.name + '"'] : [icon('tag'), o.name + (o.alias ? ' (alias match)' : '')]);
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); choose(o); });
+        box.appendChild(b);
+      });
+      box.hidden = !options.length;
+      $('#tag-input').setAttribute('aria-expanded', options.length ? 'true' : 'false');
+    }
+    function bindPicker() {
+      var input = $('#tag-input');
+      input.addEventListener('input', function () { active = -1; if (input.value.trim()) suggest(); else close(); });
+      input.addEventListener('focus', suggest);
+      input.addEventListener('blur', function () { setTimeout(close, 150); });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(options.length - 1, active + 1); suggest(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); suggest(); }
+        else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (active >= 0 && options[active]) choose(options[active]);
+          else if (options.length === 1 || (options[0] && !options[0].create && norm(options[0].name) === norm(input.value))) choose(options[0]);
+          else if (input.value.trim()) choose({ create: true, name: input.value.trim().replace(/^#/, '') });
+        } else if (e.key === 'Escape') close();
+        else if (e.key === 'Backspace' && !input.value && selected.length) { selected.pop(); renderChips(); }
+      });
+    }
+    return {
+      bind: bindPicker,
+      ids: function () { return selected.slice(); },
+      set: function (ids) { selected = (ids || []).slice(); renderChips(); }
+    };
+  })();
 
   /* ---------------- Details drawer ---------------- */
   var lastFocus = null;
@@ -587,6 +859,16 @@
     if (categoryName(t.categoryId)) chips.appendChild(el('span', { className: 'chip' }, [icon('tag'), categoryName(t.categoryId)]));
     var pill = statusPill(t);
     if (pill) chips.appendChild(pill);
+    (t.tagIds || []).forEach(function (id) { if (tagName(id)) chips.appendChild(el('span', { className: 'chip chip-lavender' }, ['#' + tagName(id)])); });
+    var sb = $('#d-series');
+    sb.hidden = !t.seriesId;
+    if (t.seriesId) {
+      setText('#d-series-text', t.series ? t.series.summary + (t.originalDate && t.originalDate !== t.startDate ? ' · originally ' + shortDate(t.originalDate) : '') : 'Repeating activity');
+      if (!t.series) {
+        api('getTask', t.id).then(function (full) { if (state.detail && state.detail.id === full.id) { state.detail = full; renderDetail(); } }).catch(function () {});
+      }
+    }
+    var goal = ((state.boot && state.boot.goals) || []).filter(function (g) { return g.id === t.parentGoalId; })[0];
 
     var dl = $('#d-kv');
     clear(dl);
@@ -599,6 +881,7 @@
       kvRow(dl, 'Online', a);
     }
     kvRow(dl, 'Priority', t.priority);
+    if (goal) kvRow(dl, 'Goal', goal.title);
     kvRow(dl, 'Project', t.project);
     kvRow(dl, 'Estimate', t.estimatedMinutes !== null && t.estimatedMinutes !== undefined ? t.estimatedMinutes + ' min' : '');
     kvRow(dl, 'Actual time', t.actualMinutes !== null && t.actualMinutes !== undefined ? t.actualMinutes + ' min' : '');
@@ -609,6 +892,9 @@
     var active = t.status === 'pending' || t.status === 'in_progress';
     $('#d-complete').hidden = t.archived || !active;
     $('#d-do-start').hidden = t.status !== 'pending';
+    $('#d-do-skip').hidden = !t.seriesId;
+    var inTop = (state.top3 || []).indexOf(t.id) !== -1;
+    setText('#d-do-top3 span', inTop ? 'Remove from top 3' : 'Add to top 3');
     $('#d-undo').hidden = t.archived || active;
     setText('#d-done-text', t.status === 'completed' ? 'Completed.' : 'This activity is ' + t.status.replace('_', ' ') + '.');
     $('#d-do-undo').textContent = t.status === 'completed' ? 'Undo completion' : 'Make active again';
@@ -655,24 +941,139 @@
     $('#d-confirm-yes').focus();
   }
 
-  /* ---------------- Dashboard (Sprint 1-2: real workspace facts only) ---------------- */
+  /* ---------------- Dashboard ---------------- */
   function privacyLabel(v) {
     return v === 'private' ? 'Private — only you' : v === 'link_shared' ? 'Shared by link — review in Drive' : v === 'not_created' ? 'Created when you add your first file' : 'Could not verify';
   }
+
   function renderDashboard(data) {
-    setText('[data-stat="tasks"]', data.workspace.taskCount);
-    setText('[data-stat="categories"]', data.categories.length);
-    setText('[data-stat="tags"]', data.tags.length);
-    setText('[data-stat="unscheduled"]', data.summary.unscheduled);
-    var box = $('#dash-categories');
+    if (window.LPDash && window.LPDash.render) { window.LPDash.render(data); return; }
+    var box = $('#analytics');
     clear(box);
-    data.categories.forEach(function (c) {
-      var dot = el('span', { className: 'swatch' });
-      dot.style.background = c.color;
-      box.appendChild(el('span', { className: 'chip' }, [dot, c.name]));
+    var stats = el('div', { className: 'stat-list' }, [
+      ['Activities', data.workspace.taskCount], ['Categories', data.categories.length], ['Tags', data.tags.length], ['Goals', (data.goals || []).length]
+    ].map(function (p) { return el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: p[0] }), el('div', { className: 'stat-value', text: String(p[1]) })]); }));
+    box.appendChild(el('section', { className: 'card' }, [el('h2', { text: 'Workspace at a glance' }), stats]));
+    var kv = el('dl', { className: 'kv' });
+    kvRow(kv, 'Workbook', privacyLabel(data.workspace.workbookSharing));
+    kvRow(kv, 'Documents folder', privacyLabel(data.workspace.documentsSharing));
+    box.appendChild(el('section', { className: 'card' }, [el('h2', { text: 'Privacy check' }), kv]));
+  }
+
+  function showSub(name) {
+    $all('[data-sub]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sub') === name ? 'true' : 'false'); });
+    ['overview', 'documents', 'goals', 'reviews'].forEach(function (n) { $('#sub-' + n).hidden = n !== name; });
+    if (name === 'goals') loadGoals();
+    if (name === 'reviews') loadReview();
+    if (name === 'documents' && window.LPDocs) window.LPDocs.show();
+    if (name === 'overview' && window.LPDash && window.LPDash.load) window.LPDash.load();
+  }
+
+  /* ---- Goals ---- */
+  var goalEditing = null;
+  function loadGoals() {
+    api('listGoals', {}).then(function (goals) { state.boot.goals = goals; renderGoals(); renderGoalOptions(); })
+      .catch(function (err) { toast(err.message || 'Could not load goals.', true); });
+  }
+  function renderGoals() {
+    var box = $('#goal-list');
+    clear(box);
+    var goals = (state.boot.goals || []).filter(function (g) { return !g.archived; });
+    if (!goals.length) { box.appendChild(el('div', { className: 'empty' }, [icon('target'), el('p', { text: 'No goals yet. Add one with "New goal" or choose Type → Goal in Quick add.' })])); return; }
+    goals.forEach(function (g) {
+      var bar = el('div', { className: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': g.progress.percent === null ? '0' : String(g.progress.percent), 'aria-label': g.title + ' progress' });
+      var fill = el('span');
+      fill.style.width = (g.progress.percent || 0) + '%';
+      bar.appendChild(fill);
+      var row = el('button', { type: 'button', className: 'goal-row', style: 'border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%' }, [
+        el('div', { className: 'section-row' }, [el('div', { className: 'agenda-title', text: g.title }),
+          el('span', { className: 'status-pill ' + (g.status === 'achieved' ? 'status-completed' : 'status-in_progress'), text: g.status })]),
+        bar,
+        el('div', { className: 'agenda-meta' }, [
+          el('span', { text: g.progress.percent === null ? g.progress.label : g.progress.percent + '% · ' + g.progress.label }),
+          g.targetDate ? el('span', null, [icon('calendar'), 'by ' + shortDate(g.targetDate)]) : null,
+          categoryName(g.categoryId) ? el('span', null, [icon('tag'), categoryName(g.categoryId)]) : null
+        ])
+      ]);
+      row.addEventListener('click', function () { openGoal(g); });
+      box.appendChild(row);
     });
-    setText('[data-privacy="workbook"]', privacyLabel(data.workspace.workbookSharing));
-    setText('[data-privacy="documents"]', privacyLabel(data.workspace.documentsSharing));
+  }
+  function openGoal(g) {
+    goalEditing = g || null;
+    var sel = $('#gd-cat');
+    clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'No category' }));
+    state.boot.categories.forEach(function (c) { sel.appendChild(el('option', { value: c.id, text: c.name })); });
+    $('#gd-title').value = g ? g.title : '';
+    $('#gd-date').value = g ? g.targetDate || '' : '';
+    sel.value = g ? g.categoryId || '' : '';
+    $('#gd-mode').value = g ? g.progressMode : 'tasks';
+    $('#gd-current').value = g && g.currentValue !== null ? g.currentValue : '';
+    $('#gd-target').value = g && g.targetValue !== null ? g.targetValue : '';
+    $('#gd-unit').value = g ? g.unit || '' : '';
+    $('#gd-status').value = g ? g.status : 'active';
+    $('#gd-notes').value = g ? g.notes || '' : '';
+    $('#goal-archive').hidden = !g;
+    setText('#goal-error-text', ''); $('#goal-error').hidden = true;
+    $('#goal-backdrop').hidden = false; $('#goal-drawer').hidden = false;
+    $('#gd-title').focus();
+  }
+  function closeGoal() { $('#goal-backdrop').hidden = true; $('#goal-drawer').hidden = true; }
+  function goalSubmit(ev) {
+    ev.preventDefault();
+    var num = function (v) { return v === '' ? null : Number(v); };
+    var payload = { title: $('#gd-title').value.trim(), targetDate: $('#gd-date').value, categoryId: $('#gd-cat').value,
+      progressMode: $('#gd-mode').value, currentValue: num($('#gd-current').value), targetValue: num($('#gd-target').value),
+      unit: $('#gd-unit').value.trim(), status: $('#gd-status').value, notes: $('#gd-notes').value };
+    var key = 'goal:' + (goalEditing ? goalEditing.id + ':' + goalEditing.version : 'new') + JSON.stringify(payload);
+    $('#goal-save').disabled = true;
+    api('saveGoal', payload, requestIdFor(key), goalEditing ? goalEditing.id : '', goalEditing ? goalEditing.version : null).then(function (res) {
+      settle(key); state.boot.goals = res.goals; renderGoals(); renderGoalOptions(); closeGoal(); toast('Goal saved.');
+    }).catch(function (err) {
+      if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
+      setText('#goal-error-text', err.message || 'Could not save goal.'); $('#goal-error').hidden = false;
+    }).then(function () { $('#goal-save').disabled = false; });
+  }
+
+  /* ---- Reviews ---- */
+  var rev = { type: 'week', date: null, data: null };
+  function loadReview() {
+    if (!rev.date) rev.date = state.boot.today;
+    api('getReview', rev.type, rev.date).then(function (r) { rev.data = r; renderReview(); })
+      .catch(function (err) { toast(err.message || 'Could not load review.', true); });
+  }
+  function renderReview() {
+    var r = rev.data;
+    setText('#rev-label', r.type === 'year' ? r.start.slice(0, 4) : r.type === 'month' ? MONTHS[+r.start.slice(5, 7) - 1] + ' ' + r.start.slice(0, 4) : dayMonth(r.start) + ' – ' + dayMonth(r.end) + ' ' + r.end.slice(0, 4));
+    var st = $('#rev-stats');
+    clear(st);
+    [['Completed', r.stats.completed], ['Still open', r.stats.open], ['Overdue', r.stats.overdue],
+      ['Hours recorded', (r.stats.actualMinutes / 60).toFixed(1) + (r.stats.missingActual ? ' (' + r.stats.missingActual + ' without time)' : '')]]
+      .forEach(function (p) { st.appendChild(el('div', { className: 'stat' }, [el('div', { className: 'muted small', text: p[0] }), el('div', { className: 'stat-value', text: String(p[1]) })])); });
+    var lists = $('#rev-lists');
+    clear(lists);
+    if (r.stats.completedTitles.length) lists.appendChild(el('div', null, [el('div', { className: 'muted small', text: 'Completed' }), el('p', { text: r.stats.completedTitles.join(' · ') })]));
+    if (r.stats.openTitles.length) lists.appendChild(el('div', null, [el('div', { className: 'muted small', text: 'Still open (carry forward from Planner → Overdue)' }), el('p', { text: r.stats.openTitles.join(' · ') })]));
+    $('#rev-wins').value = r.review ? r.review.wins : '';
+    $('#rev-reflection').value = r.review ? r.review.reflection : '';
+    $('#rev-next-p').value = r.review ? r.review.nextPriorities : '';
+    $('#rev-error').hidden = true;
+  }
+  function reviewSubmit(ev) {
+    ev.preventDefault();
+    var payload = { type: rev.type, date: rev.data.start, wins: $('#rev-wins').value, reflection: $('#rev-reflection').value, nextPriorities: $('#rev-next-p').value };
+    var v = rev.data.review ? rev.data.review.version : null;
+    var key = 'rev:' + JSON.stringify(payload) + v;
+    $('#rev-save').disabled = true;
+    api('saveReview', payload, requestIdFor(key), v).then(function (r) { settle(key); rev.data = r; renderReview(); toast('Review saved.'); })
+      .catch(function (err) { if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key); setText('#rev-error-text', err.message || 'Could not save.'); $('#rev-error').hidden = false; })
+      .then(function () { $('#rev-save').disabled = false; });
+  }
+  function shiftReview(dir) {
+    var d = rev.data ? rev.data.start : state.boot.today;
+    rev.date = rev.type === 'week' ? addDays(d, 7 * dir) : rev.type === 'month' ? addMonths(d, dir) : (parseInt(d.slice(0, 4), 10) + dir) + '-01-01';
+    loadReview();
   }
 
   /* ---------------- Settings drawer ---------------- */
@@ -891,7 +1292,8 @@
     $('#settings-reload').addEventListener('click', reloadAfterConflict);
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
-      if (!$('#detail-drawer').hidden) closeDetail();
+      if (!$('#goal-drawer').hidden) closeGoal();
+      else if (!$('#detail-drawer').hidden) closeDetail();
       else if (!$('#settings-drawer').hidden) closeSettings(true);
     });
 
@@ -900,9 +1302,78 @@
       if (dirty) { ev.preventDefault(); ev.returnValue = ''; }
     });
 
+    // Sprint 3
+    $('#entry-new').addEventListener('click', function () {
+      navigate('planner');
+      resetForm(false);
+      $('#entry-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#f-title').focus();
+    });
+    ['#f-type', '#f-repeat', '#f-ends', '#f-start-date', '#f-interval', '#f-missing', '#f-repeat-end', '#f-repeat-count'].forEach(function (sel) {
+      $(sel).addEventListener('change', syncEntryVisibility);
+    });
+    $('#f-weekdays').addEventListener('change', schedulePreview);
+    $('#f-month-wrap').addEventListener('change', syncEntryVisibility);
+    $('#f-scope-wrap').addEventListener('change', syncEntryVisibility);
+    tagPicker.bind();
+    $('#carry-all').addEventListener('click', function () {
+      var ids = state.carryIds || [];
+      if (!ids.length) return;
+      var key = 'carry:' + ids.join(',') + ':' + state.boot.today;
+      this.disabled = true;
+      var btn = this;
+      api('carryForward', ids, state.boot.today, requestIdFor(key)).then(function (res) {
+        settle(key); toast('Moved ' + res.moved + ' activit' + (res.moved === 1 ? 'y' : 'ies') + ' to today.'); applyMutation(res);
+      }).catch(function (err) { toast(err.message || 'Could not move.', true); }).then(function () { btn.disabled = false; });
+    });
+    $('#d-do-skip').addEventListener('click', function () {
+      confirmThen('Skip this occurrence only? The rest of the series stays as it is.', function () {
+        detailAction('setTaskStatus', ['skipped', null], 'Occurrence skipped.', null);
+      });
+    });
+    $('#d-do-top3').addEventListener('click', function () {
+      var t = state.detail;
+      var day = state.list && state.list.view === 'day' ? state.list.from : state.boot.today;
+      var cur = (state.top3 || []).slice();
+      var i = cur.indexOf(t.id);
+      if (i !== -1) cur.splice(i, 1);
+      else if (cur.length >= 3) { detailError('Top 3 is full. Remove one first.'); return; }
+      else cur.push(t.id);
+      var key = 'top3:' + day + ':' + cur.join(',');
+      api('setTop3', day, cur, requestIdFor(key)).then(function (r) {
+        settle(key); state.top3 = r.ids; renderDetail(); loadList(); toast(i !== -1 ? 'Removed from top 3.' : 'Added to top 3.');
+      }).catch(function (err) { settle(key); detailError(err.message || 'Could not update top 3.'); });
+    });
+    $all('[data-sub]').forEach(function (b) { b.addEventListener('click', function () { showSub(b.getAttribute('data-sub')); }); });
+    $('#goal-new').addEventListener('click', function () { openGoal(null); });
+    $('#goal-close').addEventListener('click', closeGoal);
+    $('#goal-backdrop').addEventListener('click', closeGoal);
+    $('#goal-form').addEventListener('submit', goalSubmit);
+    $('#goal-archive').addEventListener('click', function () {
+      if (!goalEditing) return;
+      var key = 'goalarch:' + goalEditing.id + ':' + goalEditing.version;
+      api('archiveGoal', goalEditing.id, goalEditing.version, requestIdFor(key)).then(function (res) {
+        settle(key); state.boot.goals = res.goals; renderGoals(); renderGoalOptions(); closeGoal(); toast('Goal archived.');
+      }).catch(function (err) { settle(key); setText('#goal-error-text', err.message || 'Could not archive.'); $('#goal-error').hidden = false; });
+    });
+    $all('[data-rev]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        rev.type = b.getAttribute('data-rev'); rev.date = state.boot.today;
+        $all('[data-rev]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+        loadReview();
+      });
+    });
+    $('#rev-prev').addEventListener('click', function () { shiftReview(-1); });
+    $('#rev-next').addEventListener('click', function () { shiftReview(1); });
+    $('#rev-form').addEventListener('submit', reviewSubmit);
+
     syncEntryVisibility();
   }
 
+  window.LP = { api: api, el: el, icon: icon, setText: setText, clear: clear, $: $, $all: $all, toast: toast,
+    requestIdFor: requestIdFor, settle: settle, state: state, shortDate: shortDate, longDate: longDate, addDays: addDays,
+    addMonths: addMonths, categoryName: categoryName, tagName: tagName, kvRow: kvRow, privacyLabel: privacyLabel,
+    openDetail: function (t) { openDetail(t); }, applyMutation: function (r) { applyMutation(r); }, MONTHS: MONTHS, dayMonth: dayMonth };
   bind();
   boot();
 })();

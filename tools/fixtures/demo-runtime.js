@@ -32,9 +32,7 @@
   var g = fakes.globals;
   var server = (function (Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console) {
     /*__CODE_GS__*/
-    return { getBootstrap: getBootstrap, provisionWorkspace: provisionWorkspace, saveSettings: saveSettings,
-      getOperationStatus: getOperationStatus, listTasks: listTasks, getTask: getTask, saveTask: saveTask,
-      setTaskStatus: setTaskStatus, rescheduleTask: rescheduleTask, archiveTask: archiveTask, restoreTask: restoreTask };
+    return {/*__PUBLIC_FNS__*/};
   })(g.Drive, g.DriveApp, g.SpreadsheetApp, g.PropertiesService, g.Session, g.LockService, g.Utilities, g.HtmlService, g.console);
 
   /* ---- seed a ready workspace with fictional [DEMO] activities unless ?state=onboarding ---- */

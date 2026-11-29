@@ -65,6 +65,7 @@ function bootstrapOnboarding_(identity) {
 
 function bootstrapReady_(ctx) {
   var now = localNow_();
+  ensureOccurrences_(ctx.ss, null);
   var tasks = readAll_(openTable_(ctx.ss, 'Tasks'));
   var props = userProps_();
   var wbSharing = sharingStatus_(props.getProperty(USER_PROP.SPREADSHEET_ID));
@@ -76,10 +77,11 @@ function bootstrapReady_(ctx) {
     today: now.date,
     nowTime: now.time,
     categories: listCategories_(ctx.ss),
-    tags: listActiveTags_(ctx.ss),
+    tags: listTags_(ctx, {}),
     summary: summarizeTasks_(tasks, now.date, now.time, localDateOf_),
     todayItems: todaysItems_(tasks, now.date, now.time),
     venues: recentVenues_(tasks),
+    goals: listGoals_(ctx, {}),
     workspace: {
       schemaVersion: parseInt(ctx.settings.schema_version, 10) || null,
       provisionedAt: ctx.settings.provisioned_at || null,
