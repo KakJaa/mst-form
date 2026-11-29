@@ -331,6 +331,7 @@ async function smallTargets(page) {
       await page.setInputFiles('#doc-only-input', [{ name: 'Certificate.pdf', mimeType: 'application/pdf', buffer: pdf }]);
       await page.waitForFunction(() => /Certificate/.test(document.querySelector('#documents-view').textContent), null, { timeout: 15000 });
       check('documents: document-only upload listed; receipts total per currency shown', /Total MYR/.test(await page.textContent('#documents-view')));
+      check('documents: links from the activity Link field are listed', /meet\.google\.com/.test(await page.textContent('#activity-links')));
       await page.screenshot({ path: path.join(SHOTS, 'desktop-documents.png'), fullPage: true });
       check('no uncaught page errors (Sprint 4/5 flow)', errors.length === 0, errors.join('; '));
       await ctx.close();

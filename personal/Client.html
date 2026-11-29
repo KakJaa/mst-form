@@ -7,7 +7,7 @@
   'use strict';
 
   // Must equal APP.VERSION in Code.gs; a mismatch means only one file was updated.
-  var CLIENT_VERSION = '1.0.0-rc3';
+  var CLIENT_VERSION = '1.0.0-rc4';
 
   var state = {
     boot: null,          // last bootstrap payload
@@ -376,7 +376,7 @@
     var meta = el('div', { className: 'agenda-meta' }, [
       showDate && !t.unscheduled ? el('span', null, [icon('calendar'), shortDate(t.startDate) + (t.endDate ? ' – ' + shortDate(t.endDate) : '')]) : null,
       t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
-      t.meetingUrl ? el('span', null, [icon('arrow'), 'Online']) : null,
+      t.meetingUrl ? el('span', null, [icon('arrow'), 'Link']) : null,
       categoryName(t.categoryId) ? el('span', null, [icon('tag'), categoryName(t.categoryId)]) : null,
       t.seriesId ? el('span', null, [icon('clock'), 'repeats']) : null,
       (t.tagIds || []).length ? el('span', null, ['#' + (t.tagIds || []).map(tagName).filter(Boolean).join(' #')]) : null,
@@ -902,7 +902,7 @@
     kvRow(dl, 'Venue', t.venue);
     if (t.meetingUrl && /^https?:\/\//i.test(t.meetingUrl)) {
       var a = el('a', { href: t.meetingUrl, target: '_blank', rel: 'noopener noreferrer', text: t.meetingUrl });
-      kvRow(dl, 'Online', a);
+      kvRow(dl, 'Link', a);
     }
     kvRow(dl, 'Priority', t.priority);
     if (goal) kvRow(dl, 'Goal', goal.title);

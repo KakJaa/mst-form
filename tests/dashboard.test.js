@@ -155,3 +155,15 @@ test('dashboard filter validation and isolation', () => {
   assert.equal(dash(app, {}).total, 0);
   assert.equal(wire(app.listDocuments(wire({}))).data.total, 0);
 });
+
+test('links typed in an activity Link field appear in the Documents view (not counted as documents)', () => {
+  const { app, save } = ready();
+  save({ title: 'Webinar', startDate: '2027-03-03', meetingUrl: 'https://zoom.us/j/123' });
+  save({ title: 'No link', startDate: '2027-03-04' });
+  const r = wire(app.listDocuments(wire({}))).data;
+  assert.equal(r.total, 0, 'not counted as documents');
+  assert.deepEqual(r.activityLinks.map((l) => [l.title, l.url]), [['Webinar', 'https://zoom.us/j/123']]);
+  assert.equal(wire(app.listDocuments(wire({ search: 'zoom' }))).data.activityLinks.length, 1);
+  assert.equal(wire(app.listDocuments(wire({ search: 'nothing' }))).data.activityLinks.length, 0);
+  assert.equal(wire(app.listDocuments(wire({ types: ['Receipt'] }))).data.activityLinks.length, 0);
+});

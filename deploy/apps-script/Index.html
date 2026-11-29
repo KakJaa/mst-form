@@ -1194,7 +1194,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
   'use strict';
 
   // Must equal APP.VERSION in Code.gs; a mismatch means only one file was updated.
-  var CLIENT_VERSION = '1.0.0-rc3';
+  var CLIENT_VERSION = '1.0.0-rc4';
 
   var state = {
     boot: null,          // last bootstrap payload
@@ -1563,7 +1563,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
     var meta = el('div', { className: 'agenda-meta' }, [
       showDate && !t.unscheduled ? el('span', null, [icon('calendar'), shortDate(t.startDate) + (t.endDate ? ' – ' + shortDate(t.endDate) : '')]) : null,
       t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
-      t.meetingUrl ? el('span', null, [icon('arrow'), 'Online']) : null,
+      t.meetingUrl ? el('span', null, [icon('arrow'), 'Link']) : null,
       categoryName(t.categoryId) ? el('span', null, [icon('tag'), categoryName(t.categoryId)]) : null,
       t.seriesId ? el('span', null, [icon('clock'), 'repeats']) : null,
       (t.tagIds || []).length ? el('span', null, ['#' + (t.tagIds || []).map(tagName).filter(Boolean).join(' #')]) : null,
@@ -2089,7 +2089,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
     kvRow(dl, 'Venue', t.venue);
     if (t.meetingUrl && /^https?:\/\//i.test(t.meetingUrl)) {
       var a = el('a', { href: t.meetingUrl, target: '_blank', rel: 'noopener noreferrer', text: t.meetingUrl });
-      kvRow(dl, 'Online', a);
+      kvRow(dl, 'Link', a);
     }
     kvRow(dl, 'Priority', t.priority);
     if (goal) kvRow(dl, 'Goal', goal.title);
@@ -3599,6 +3599,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
           LP.categoryName(t.categoryId) ? el('span', { text: LP.categoryName(t.categoryId) }) : null,
           t.venue ? el('span', null, [icon('pin'), t.venue]) : null,
           t.attachments ? el('span', null, [icon('book'), t.attachments + ' file' + (t.attachments === 1 ? '' : 's')]) : null,
+          t.meetingUrl ? el('span', null, [icon('arrow'), 'Link']) : null,
           (t.effectiveTags || []).length ? el('span', { text: t.effectiveTags.map(function (x) { return '#' + (LP.tagName(x.id) || '?') + (x.via === 'inherited' ? '*' : ''); }).join(' ') }) : null
         ])])
       ]);
@@ -3729,6 +3730,25 @@ button.agenda-item:hover { filter: brightness(0.98); }
     box.appendChild(el('section', { className: 'card' }, [el('h3', { text: 'Summary' }), stats,
       el('p', { className: 'hint', text: 'Totals are per currency — never converted or added across currencies. Each receipt counts once even if linked to several activities. Claim status is what you recorded; LifePlanner does not submit claims.' }),
       res.types.length ? hBars(res.types.map(function (t) { return { key: t.type, label: t.type, value: t.count }; }), { label: 'Documents by type', onClick: function (it) { df.types = [it.key]; df.page = 1; loadDocs(); } }) : null]));
+    if (res.activityLinks && res.activityLinks.length) {
+      var linkList = el('div', { className: 'doc-list' });
+      res.activityLinks.forEach(function (l) {
+        var host = l.url.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0];
+        var open = el('a', { className: 'btn btn-secondary btn-sm', href: l.url, target: '_blank', rel: 'noopener noreferrer', text: 'Open link' });
+        var act = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Activity']);
+        act.addEventListener('click', function () { api('getTask', l.taskId).then(function (t) { LP.openDetail(t); }).catch(function (e) { toast(e.message || 'Could not open.', true); }); });
+        linkList.appendChild(el('div', { className: 'doc-row' }, [
+          el('span', { className: 'kpi-icon tone-lavender' }, [icon('arrow')]),
+          el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: l.title }),
+            el('div', { className: 'muted small', text: host + (l.date ? ' · ' + LP.shortDate(l.date) : '') })]),
+          el('div', { className: 'doc-actions' }, [open, act])
+        ]));
+      });
+      box.appendChild(el('section', { className: 'card', id: 'activity-links' }, [
+        el('h3', { text: 'Links saved on activities (' + res.activityLinks.length + ')' }),
+        el('p', { className: 'hint', text: 'From the Link field in Quick add. To keep several links or files on one activity, open it and use Files & links.' }),
+        linkList]));
+    }
     var list = el('div', { className: 'doc-list' });
     res.rows.forEach(function (d) { list.appendChild(C.docRow(d, { showLinks: true })); });
     if (!res.rows.length) list.appendChild(el('div', { className: 'empty' }, [icon('inbox'), el('p', { text: 'No documents match.' })]));

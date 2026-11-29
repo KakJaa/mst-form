@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-29T09:55:21.878Z",
+  "runAt": "2026-11-29T09:56:36.823Z",
   "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
   "results": [
     {
@@ -319,6 +319,11 @@
     },
     {
       "name": "documents: document-only upload listed; receipts total per currency shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "documents: links from the activity Link field are listed",
       "ok": true,
       "detail": ""
     },
