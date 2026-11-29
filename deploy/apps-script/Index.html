@@ -375,6 +375,13 @@ button.agenda-item:hover { filter: brightness(0.98); }
 .kpis-dash .kpi-value { font-size: 26px; }
 @media (min-width: 1024px) { .chart-grid { grid-template-columns: 1fr 1fr; } .kpis-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+/* ---------- Quick colours & theme panel ---------- */
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.popover-backdrop { position: fixed; inset: 0; z-index: 54; background: rgba(19, 26, 24, .25); }
+.popover { position: fixed; z-index: 55; top: calc(72px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 420px; margin-left: auto;
+  display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 1024px) { .popover { left: 272px; right: auto; top: auto; bottom: 120px; } }
+
 /* ---------- Dashboard ---------- */
 .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { padding: 14px; border-radius: 14px; background: var(--surface-2); }
@@ -501,6 +508,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
   <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M21 15l-8-4V5a1.5 1.5 0 0 0-3 0v6l-8 4v2l8-2v4l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-4l8 2z"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-.9 2-1.8 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
 </svg>
 
@@ -601,6 +609,7 @@ button.agenda-item:hover { filter: brightness(0.98); }
         <button type="button" class="nav-btn" data-nav="planner" aria-current="page"><svg class="icon"><use href="#i-planner"/></svg>My Planner</button>
         <button type="button" class="nav-btn" data-nav="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>My Dashboard</button>
       </nav>
+      <button type="button" class="nav-btn" data-open-appearance aria-label="Change colours and theme"><svg class="icon"><use href="#i-palette"/></svg>Colours &amp; theme</button>
       <button type="button" class="side-profile" data-open-settings aria-label="Open profile and settings">
         <span class="avatar" aria-hidden="true" data-initials></span>
         <span class="who"><div data-display-name style="font-weight:700"></div><div class="muted small" data-email></div></span>
@@ -613,7 +622,10 @@ button.agenda-item:hover { filter: brightness(0.98); }
           <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
           <span><?= appName ?></span>
         </div>
-        <button type="button" class="avatar" data-open-settings data-initials aria-label="Open profile and settings"></button>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" data-open-appearance aria-label="Change colours and theme"><svg class="icon"><use href="#i-palette"/></svg></button>
+          <button type="button" class="avatar" data-open-settings data-initials aria-label="Open profile and settings"></button>
+        </div>
       </header>
 
       <main class="main" id="main">
@@ -877,9 +889,10 @@ button.agenda-item:hover { filter: brightness(0.98); }
 
         <!-- LifePlanner OS — Dashboard.html (Page 2: My Dashboard). Subviews are tabs inside this page, not extra pages. -->
 <section id="view-dashboard" class="view" aria-labelledby="dash-h" hidden>
-  <div class="greeting">
-    <h1 id="dash-h">My Dashboard</h1>
-    <p class="muted">Your activity review and analytics, from your private workbook only.</p>
+  <div class="greeting section-row" style="align-items:flex-start">
+    <div><h1 id="dash-h">My Dashboard</h1>
+    <p class="muted">Your activity review and analytics, from your private workbook only.</p></div>
+    <button type="button" class="btn btn-secondary btn-sm" data-open-appearance aria-label="Change colours and theme"><svg class="icon"><use href="#i-palette"/></svg><span>Colours</span></button>
   </div>
 
   <div class="subnav" role="tablist" aria-label="Dashboard views">
@@ -1134,6 +1147,23 @@ button.agenda-item:hover { filter: brightness(0.98); }
   </div>
 </aside>
 
+
+  <!-- Quick colours & theme panel (available on every screen) -->
+  <div id="appearance-backdrop" class="popover-backdrop" hidden></div>
+  <div id="appearance-panel" class="popover card" role="dialog" aria-modal="true" aria-labelledby="ap-h" hidden>
+    <div class="section-row">
+      <h3 id="ap-h">Colours &amp; theme</h3>
+      <button type="button" class="icon-btn" id="ap-close" aria-label="Close colours"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="radio-row" id="ap-theme" role="radiogroup" aria-label="Theme">
+      <label class="radio-pill"><input type="radio" name="ap-theme" value="light"><span><svg class="icon"><use href="#i-sun"/></svg>Light</span></label>
+      <label class="radio-pill"><input type="radio" name="ap-theme" value="dark"><span><svg class="icon"><use href="#i-moon"/></svg>Dark</span></label>
+      <label class="radio-pill"><input type="radio" name="ap-theme" value="system"><span>Match device</span></label>
+    </div>
+    <div class="field-label">Accent colour</div>
+    <div class="radio-row" id="ap-accent" role="radiogroup" aria-label="Accent colour"></div>
+    <p class="hint" id="ap-status" role="status">Changes apply instantly and are saved to your account.</p>
+  </div>
 
   <div id="toasts" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
@@ -2299,6 +2329,54 @@ button.agenda-item:hover { filter: brightness(0.98); }
     });
   }
 
+  /* ---------------- Quick colours & theme (any screen) ---------------- */
+  var ap = { saving: false, pending: null, saved: null };
+  function openAppearance() {
+    var d = state.boot;
+    if (!d || d.state !== 'ready') return;
+    var p = d.profile;
+    ap.saved = { theme: p.theme, accent: p.accent };
+    $all('input[name="ap-theme"]').forEach(function (r) { r.checked = r.value === p.theme; });
+    accentPills($('#ap-accent'), 'ap-accent', d.accents, p.accent);
+    setText('#ap-status', 'Changes apply instantly and are saved to your account.');
+    $('#appearance-backdrop').hidden = false;
+    $('#appearance-panel').hidden = false;
+    var cur = $('input[name="ap-theme"]:checked');
+    if (cur) cur.focus();
+  }
+  function closeAppearance() { $('#appearance-backdrop').hidden = true; $('#appearance-panel').hidden = true; }
+  function appearanceChanged() {
+    var t = $('input[name="ap-theme"]:checked');
+    var a = $('input[name="ap-accent"]:checked');
+    var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest' };
+    applyTheme(want.theme, want.accent); // preview immediately
+    ap.pending = want;
+    flushAppearance();
+  }
+  function flushAppearance() {
+    if (ap.saving || !ap.pending) return;
+    var want = ap.pending;
+    ap.pending = null;
+    var p = state.boot.profile;
+    var patch = {};
+    if (want.theme !== p.theme) patch.theme = want.theme;
+    if (want.accent !== p.accent) patch.accent = want.accent;
+    if (!Object.keys(patch).length) return;
+    ap.saving = true;
+    setText('#ap-status', 'Saving…');
+    var key = 'appearance:' + JSON.stringify(patch) + ':' + p.settingsVersion;
+    api('saveSettings', patch, requestIdFor(key), p.settingsVersion).then(function (profile) {
+      settle(key);
+      state.boot.profile = profile;
+      ap.saved = { theme: profile.theme, accent: profile.accent };
+      setText('#ap-status', 'Saved to your account.');
+    }).catch(function (err) {
+      if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
+      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent); // revert preview
+      setText('#ap-status', (err.message || 'Could not save colours.') + (err.code === 'CONFLICT' ? ' Reload the page and try again.' : ''));
+    }).then(function () { ap.saving = false; flushAppearance(); });
+  }
+
   function reloadAfterConflict() {
     api('getBootstrap').then(function (data) {
       state.boot = data;
@@ -2421,6 +2499,10 @@ button.agenda-item:hover { filter: brightness(0.98); }
 
     // Settings drawer
     $all('[data-open-settings]').forEach(function (b) { b.addEventListener('click', openSettings); });
+    $all('[data-open-appearance]').forEach(function (b) { b.addEventListener('click', openAppearance); });
+    $('#ap-close').addEventListener('click', closeAppearance);
+    $('#appearance-backdrop').addEventListener('click', closeAppearance);
+    $('#appearance-panel').addEventListener('change', appearanceChanged);
     $('#settings-close').addEventListener('click', function () { closeSettings(true); });
     $('#settings-cancel').addEventListener('click', function () { closeSettings(true); });
     $('#settings-backdrop').addEventListener('click', function () { closeSettings(true); });
@@ -2431,7 +2513,8 @@ button.agenda-item:hover { filter: brightness(0.98); }
     $('#settings-reload').addEventListener('click', reloadAfterConflict);
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
-      if (!$('#goal-drawer').hidden) closeGoal();
+      if (!$('#appearance-panel').hidden) closeAppearance();
+      else if (!$('#goal-drawer').hidden) closeGoal();
       else if (!$('#detail-drawer').hidden) closeDetail();
       else if (!$('#settings-drawer').hidden) closeSettings(true);
     });

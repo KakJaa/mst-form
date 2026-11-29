@@ -1160,6 +1160,54 @@
     });
   }
 
+  /* ---------------- Quick colours & theme (any screen) ---------------- */
+  var ap = { saving: false, pending: null, saved: null };
+  function openAppearance() {
+    var d = state.boot;
+    if (!d || d.state !== 'ready') return;
+    var p = d.profile;
+    ap.saved = { theme: p.theme, accent: p.accent };
+    $all('input[name="ap-theme"]').forEach(function (r) { r.checked = r.value === p.theme; });
+    accentPills($('#ap-accent'), 'ap-accent', d.accents, p.accent);
+    setText('#ap-status', 'Changes apply instantly and are saved to your account.');
+    $('#appearance-backdrop').hidden = false;
+    $('#appearance-panel').hidden = false;
+    var cur = $('input[name="ap-theme"]:checked');
+    if (cur) cur.focus();
+  }
+  function closeAppearance() { $('#appearance-backdrop').hidden = true; $('#appearance-panel').hidden = true; }
+  function appearanceChanged() {
+    var t = $('input[name="ap-theme"]:checked');
+    var a = $('input[name="ap-accent"]:checked');
+    var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest' };
+    applyTheme(want.theme, want.accent); // preview immediately
+    ap.pending = want;
+    flushAppearance();
+  }
+  function flushAppearance() {
+    if (ap.saving || !ap.pending) return;
+    var want = ap.pending;
+    ap.pending = null;
+    var p = state.boot.profile;
+    var patch = {};
+    if (want.theme !== p.theme) patch.theme = want.theme;
+    if (want.accent !== p.accent) patch.accent = want.accent;
+    if (!Object.keys(patch).length) return;
+    ap.saving = true;
+    setText('#ap-status', 'Saving…');
+    var key = 'appearance:' + JSON.stringify(patch) + ':' + p.settingsVersion;
+    api('saveSettings', patch, requestIdFor(key), p.settingsVersion).then(function (profile) {
+      settle(key);
+      state.boot.profile = profile;
+      ap.saved = { theme: profile.theme, accent: profile.accent };
+      setText('#ap-status', 'Saved to your account.');
+    }).catch(function (err) {
+      if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
+      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent); // revert preview
+      setText('#ap-status', (err.message || 'Could not save colours.') + (err.code === 'CONFLICT' ? ' Reload the page and try again.' : ''));
+    }).then(function () { ap.saving = false; flushAppearance(); });
+  }
+
   function reloadAfterConflict() {
     api('getBootstrap').then(function (data) {
       state.boot = data;
@@ -1282,6 +1330,10 @@
 
     // Settings drawer
     $all('[data-open-settings]').forEach(function (b) { b.addEventListener('click', openSettings); });
+    $all('[data-open-appearance]').forEach(function (b) { b.addEventListener('click', openAppearance); });
+    $('#ap-close').addEventListener('click', closeAppearance);
+    $('#appearance-backdrop').addEventListener('click', closeAppearance);
+    $('#appearance-panel').addEventListener('change', appearanceChanged);
     $('#settings-close').addEventListener('click', function () { closeSettings(true); });
     $('#settings-cancel').addEventListener('click', function () { closeSettings(true); });
     $('#settings-backdrop').addEventListener('click', function () { closeSettings(true); });
@@ -1292,7 +1344,8 @@
     $('#settings-reload').addEventListener('click', reloadAfterConflict);
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
-      if (!$('#goal-drawer').hidden) closeGoal();
+      if (!$('#appearance-panel').hidden) closeAppearance();
+      else if (!$('#goal-drawer').hidden) closeGoal();
       else if (!$('#detail-drawer').hidden) closeDetail();
       else if (!$('#settings-drawer').hidden) closeSettings(true);
     });

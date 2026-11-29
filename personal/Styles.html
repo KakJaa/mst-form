@@ -368,6 +368,13 @@ button.agenda-item:hover { filter: brightness(0.98); }
 .kpis-dash .kpi-value { font-size: 26px; }
 @media (min-width: 1024px) { .chart-grid { grid-template-columns: 1fr 1fr; } .kpis-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+/* ---------- Quick colours & theme panel ---------- */
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.popover-backdrop { position: fixed; inset: 0; z-index: 54; background: rgba(19, 26, 24, .25); }
+.popover { position: fixed; z-index: 55; top: calc(72px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: 420px; margin-left: auto;
+  display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 1024px) { .popover { left: 272px; right: auto; top: auto; bottom: 120px; } }
+
 /* ---------- Dashboard ---------- */
 .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { padding: 14px; border-radius: 14px; background: var(--surface-2); }

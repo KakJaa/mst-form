@@ -347,6 +347,39 @@ async function smallTargets(page) {
       await ctx.close();
     }
 
+    // 2d) Quick colours & theme from any screen
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      await page.goto(PREVIEW + '?state=ready&theme=light');
+      await page.waitForSelector('#shell:not([hidden])');
+      await page.click('.sidebar [data-nav="dashboard"]');
+      await page.click('#view-dashboard [data-open-appearance]');
+      await page.waitForSelector('#appearance-panel:not([hidden])');
+      await page.check('input[name="ap-theme"][value="dark"]');
+      check('colours: dark applies instantly from the Dashboard', (await page.getAttribute('html', 'data-theme')) === 'dark');
+      await page.check('input[name="ap-accent"][value="plum"]');
+      await page.waitForFunction(() => /Saved to your account/.test(document.querySelector('#ap-status').textContent));
+      check('colours: accent applies and both changes are saved', (await page.getAttribute('html', 'data-accent')) === 'plum');
+      await page.screenshot({ path: path.join(SHOTS, 'desktop-colours-panel.png') });
+      await page.keyboard.press('Escape');
+      check('colours panel closes with Escape', await page.isHidden('#appearance-panel'));
+      await page.click('.side-profile');
+      await page.waitForSelector('#settings-drawer:not([hidden])');
+      check('settings drawer shows the saved choice', await page.isChecked('input[name="s-theme"][value="dark"]'));
+      await ctx.close();
+      const m = await browser.newContext(Object.assign({}, devices['iPhone 13']));
+      const mp = await m.newPage();
+      await mp.goto(PREVIEW + '?state=ready');
+      await mp.waitForSelector('#shell:not([hidden])');
+      await mp.click('.topbar [data-open-appearance]');
+      await mp.waitForSelector('#appearance-panel:not([hidden])');
+      await mp.check('input[name="ap-accent"][value="teal"]');
+      check('colours: phone top-bar button works', (await mp.getAttribute('html', 'data-accent')) === 'teal' && await noOverflow(mp));
+      await mp.screenshot({ path: path.join(SHOTS, 'mobile-colours-panel.png') });
+      await m.close();
+    }
+
     // 3) Desktop screenshots
     {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });

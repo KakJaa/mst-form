@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-29T09:19:23.950Z",
+  "runAt": "2026-11-29T09:24:28.018Z",
   "environment": "Local Chromium (Playwright) on preview build with SYNTHETIC demo mock — not Google, not a real iPhone",
   "results": [
     {
@@ -334,6 +334,31 @@
     },
     {
       "name": "dashboard analytics 390px dark: no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "colours: dark applies instantly from the Dashboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "colours: accent applies and both changes are saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "colours panel closes with Escape",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "settings drawer shows the saved choice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "colours: phone top-bar button works",
       "ok": true,
       "detail": ""
     },
