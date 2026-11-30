@@ -4,28 +4,28 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createGoogleFakes } = require('./harness/gas-fakes');
 
-const OWNER = 'owner@moh.gov.my';
+const OWNER = 'owner@example.gov.my';
 function setup() {
-  const { world, globals } = createGoogleFakes({ user: OWNER, ownerDomain: 'moh.gov.my' });
+  const { world, globals } = createGoogleFakes({ user: OWNER, ownerDomain: 'example.gov.my' });
   const ss = globals.SpreadsheetApp.create('db');
   return { world, g: globals, id: ss.getId() };
 }
 
 test('Viewer can read but not write a shared Sheet; stranger cannot even read', () => {
   const { world, g, id } = setup();
-  world.share(id, 'viewer@hkl.gov.my', 'viewer');
-  world.currentUser = 'viewer@hkl.gov.my';
+  world.share(id, 'viewer@hospital.example.gov.my', 'viewer');
+  world.currentUser = 'viewer@hospital.example.gov.my';
   const sh = g.SpreadsheetApp.openById(id).getSheets()[0];
   assert.deepEqual(sh.getRange(1, 1).getValues(), [['']]);
   assert.throws(() => sh.appendRow(['x']), /do not have permission/);
-  world.currentUser = 'stranger@hkl.gov.my';
+  world.currentUser = 'stranger@hospital.example.gov.my';
   assert.throws(() => g.SpreadsheetApp.openById(id), /No item with the given ID/);
 });
 
 test('owner execution writes as the owner even when a Viewer is at the keyboard', () => {
   const { world, g, id } = setup();
-  world.share(id, 'viewer@hkl.gov.my', 'viewer');
-  world.currentUser = 'viewer@hkl.gov.my';
+  world.share(id, 'viewer@hospital.example.gov.my', 'viewer');
+  world.currentUser = 'viewer@hospital.example.gov.my';
   world.effectiveUser = OWNER;
   g.SpreadsheetApp.openById(id).getSheets()[0].appendRow(['written by owner']);
   assert.equal(g.Session.getEffectiveUser().getEmail(), OWNER);
@@ -34,13 +34,13 @@ test('owner execution writes as the owner even when a Viewer is at the keyboard'
 test('owner execution hides the email of visitors from another Workspace domain', () => {
   const { world, g } = setup();
   world.effectiveUser = OWNER;
-  world.currentUser = 'h@hkl.gov.my';
+  world.currentUser = 'h@hospital.example.gov.my';
   assert.equal(g.Session.getActiveUser().getEmail(), '');
-  world.currentUser = 'm@moh.gov.my';
-  assert.equal(g.Session.getActiveUser().getEmail(), 'm@moh.gov.my');
+  world.currentUser = 'm@example.gov.my';
+  assert.equal(g.Session.getActiveUser().getEmail(), 'm@example.gov.my');
   world.effectiveUser = null;
-  world.currentUser = 'h@hkl.gov.my';
-  assert.equal(g.Session.getActiveUser().getEmail(), 'h@hkl.gov.my');
+  world.currentUser = 'h@hospital.example.gov.my';
+  assert.equal(g.Session.getActiveUser().getEmail(), 'h@hospital.example.gov.my');
 });
 
 test('DriveApp fails like the real runtime under drive.file; Drive advanced service works', () => {
@@ -52,9 +52,9 @@ test('DriveApp fails like the real runtime under drive.file; Drive advanced serv
 
 test('tokeninfo returns 200 for a live token and 400 for unknown or expired ones', () => {
   const { world, g } = setup();
-  const t = world.issueToken('a@hkl.gov.my');
+  const t = world.issueToken('a@hospital.example.gov.my');
   assert.equal(g.UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + t).getResponseCode(), 200);
   assert.equal(g.UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=nope').getResponseCode(), 400);
-  const e = world.issueToken('a@hkl.gov.my', { expires_in: '0' });
+  const e = world.issueToken('a@hospital.example.gov.my', { expires_in: '0' });
   assert.equal(g.UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + e).getResponseCode(), 400);
 });

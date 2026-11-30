@@ -1,0 +1,126 @@
+<script>
+/* TeamPlanner OS 2027 — Shell.html: navigation (sidebar ≥1024 px; top bar + bottom bar + More drawer below),
+   hash router, and honest "arrives in Sprint N" placeholders for modules not built yet (no fake features). */
+(function () {
+  'use strict';
+  var TP = window.TP;
+
+  var PRIMARY = [
+    { code: 'qa', label: 'Quality Activities', icon: 'quality', sub: true },
+    { code: 'cr', label: 'Census & Returns', icon: 'census', sub: true },
+    { code: 'qi', label: 'Quality Indicators', icon: 'indicator', sub: true },
+    { code: 'meetings', label: 'Meetings', icon: 'meetings' },
+    { code: 'systems', label: 'Systems', icon: 'systems' },
+    { code: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { code: 'calendar', label: 'Calendar', icon: 'calendar' }
+  ];
+  var SECONDARY = [
+    { route: 'settings/theme', label: 'Colours & Theme', icon: 'palette' },
+    { route: 'team', label: 'Team Management', icon: 'team' },
+    { route: 'categories', label: 'Category Manager', icon: 'category' },
+    { route: 'tags', label: 'Tag Manager', icon: 'tag' }
+  ];
+  var BOTTOM = [
+    { route: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { route: 'my-checklist', label: 'My Checklist', icon: 'checklist' },
+    { route: 'calendar', label: 'Calendar', icon: 'calendar' },
+    { route: 'meetings', label: 'Meetings', icon: 'meetings' }
+  ];
+  var PLANNED = {
+    programmes: { sprint: 2, text: 'Programmes with their tasks (title, category, responsible person, dates, milestone, priority, tags, links and files). Only the team leader creates programmes; the PIC and responsible person can edit.' },
+    checklist: { sprint: 2, text: 'One checklist entry for every task, with status updates (Not Started, In Progress, Completed, On Hold, Cancelled), automatic Overdue, search and filters.' },
+    'my-checklist': { sprint: 2, text: 'A shortcut to every task where you are the responsible person, across all three programme modules.' },
+    meetings: { sprint: 4, text: 'Meetings (Technical, Bureau, BSKB, Others) with status and separate Tasks to Do, each with links and files.' },
+    systems: { sprint: 4, text: 'A shared, searchable directory of system names, links and descriptions. Never passwords.' },
+    dashboard: { sprint: 5, text: 'Team KPIs and charts. Every number opens the matching records.' },
+    calendar: { sprint: 5, text: 'Monthly calendar of tasks, milestones, meetings and team events, with a day agenda on mobile.' },
+    categories: { sprint: 2, text: 'Add, rename, recolour, merge and archive task, meeting and event categories (team leader).' },
+    tags: { sprint: 2, text: 'The shared tag library: rename, merge, archive (team leader).' }
+  };
+
+  function routeLabel(route) {
+    var parts = route.split('/');
+    var mod = PRIMARY.filter(function (p) { return p.code === parts[0]; })[0];
+    if (mod && mod.sub) return mod.label + ' — ' + (parts[1] === 'checklist' ? 'Checklist' : 'Programmes');
+    if (mod) return mod.label;
+    var sec = SECONDARY.filter(function (s) { return s.route === route; })[0];
+    if (sec) return sec.label;
+    return route === 'my-checklist' ? 'My Checklist' : 'TeamPlanner';
+  }
+
+  function navLinks(onNavigate) {
+    var ul = TP.el('ul', { className: 'tp-nav' });
+    PRIMARY.forEach(function (p) {
+      var target = p.sub ? p.code + '/programmes' : p.code;
+      ul.appendChild(TP.el('li', {}, [TP.el('a', { href: '#/' + target, 'data-route': target, 'data-group': p.code, onclick: onNavigate }, [TP.icon(p.icon), TP.el('span', { text: p.label })])]));
+      if (p.sub) {
+        ['programmes', 'checklist'].forEach(function (s) {
+          ul.appendChild(TP.el('li', {}, [TP.el('a', { className: 'tp-sub', href: '#/' + p.code + '/' + s, 'data-route': p.code + '/' + s, onclick: onNavigate, text: s === 'programmes' ? 'Programmes' : 'Checklist' })]));
+        });
+      }
+    });
+    var group = TP.el('li', { className: 'tp-nav-group', text: 'Settings & team' });
+    ul.appendChild(group);
+    SECONDARY.forEach(function (s) {
+      ul.appendChild(TP.el('li', {}, [TP.el('a', { href: '#/' + s.route, 'data-route': s.route, onclick: onNavigate }, [TP.icon(s.icon), TP.el('span', { text: s.label })])]));
+    });
+    return ul;
+  }
+
+  function markCurrent(root, route) {
+    root.querySelectorAll('[data-route]').forEach(function (a) {
+      var on = a.getAttribute('data-route') === route;
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+
+  function openMore() {
+    var d = TP.drawer('All sections', { className: 'tp-nav-drawer', footer: false });
+    d.body.appendChild(navLinks(function () { d.close(); }));
+    markCurrent(d.body, TP.state.route);
+  }
+
+  function placeholder(main, route) {
+    var key = route.split('/')[1] || route;
+    var plan = PLANNED[key] || PLANNED[route];
+    main.appendChild(TP.el('div', { className: 'tp-page-head' }, [TP.el('h1', { text: routeLabel(route) })]));
+    main.appendChild(TP.el('div', { className: 'tp-card tp-empty' }, [
+      TP.icon('programme'),
+      TP.el('h2', { className: 'tp-section', style: 'margin-top:8px', text: 'Arrives in Sprint ' + (plan ? plan.sprint : '—') }),
+      TP.el('p', { className: 'tp-muted', text: plan ? plan.text : 'This section is planned.' })
+    ]));
+  }
+
+  function render() {
+    var route = (location.hash || '').replace(/^#\/?/, '') || 'dashboard';
+    TP.state.route = route;
+    var main = TP.clear(TP.$('#tp-main'));
+    TP.$('#tp-topbar-title').textContent = routeLabel(route);
+    document.title = routeLabel(route) + ' · TeamPlanner';
+    markCurrent(TP.$('#tp-sidebar'), route);
+    markCurrent(TP.$('#tp-bottombar'), route === 'qa/checklist' ? 'my-checklist' : route);
+    var mod = TP.modules[route];
+    if (mod) mod.show(main); else placeholder(main, route);
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  TP.startShell = function () {
+    var boot = TP.state.boot;
+    var side = TP.clear(TP.$('#tp-sidebar'));
+    side.appendChild(TP.el('p', { className: 'tp-brand', text: 'TeamPlanner OS 2027' }));
+    side.appendChild(navLinks());
+    side.appendChild(TP.el('div', { className: 'tp-me' }, [TP.avatar(boot.me), TP.el('span', { text: boot.me.displayName })]));
+    var bar = TP.clear(TP.$('#tp-bottombar'));
+    BOTTOM.forEach(function (b) {
+      bar.appendChild(TP.el('button', { type: 'button', 'data-route': b.route, onclick: function () { location.hash = '#/' + b.route; } }, [TP.icon(b.icon), TP.el('span', { text: b.label })]));
+    });
+    bar.appendChild(TP.el('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: openMore }, [TP.icon('more'), TP.el('span', { text: 'More' })]));
+    var top = TP.$('#tp-topbar-user');
+    TP.clear(top).appendChild(TP.avatar(boot.me));
+    top.setAttribute('aria-label', 'Signed in as ' + boot.me.displayName);
+    window.addEventListener('hashchange', render);
+    render();
+  };
+})();
+</script>

@@ -1,6 +1,65 @@
 # Development progress log — TeamPlanner OS 2027
 Newest entry first. Only real evidence; never invented results.
 
+## 2026-11-30 — Sprint 1, part 1 (independent of the Mode B result), version 0.1.0-sprint1a
+**Owner decisions applied:**
+- **D-T05 = option (a):** private documents stay in Drive, and the repository blocks Drive links.
+- **D-T08:** use system fonts and keep all five palettes.
+- **D-T10:** build only the work that does not depend on S0-3. No change to the access mode, authentication or permissions.
+
+### Mode B test support
+- **Beginner paste kit:** `spike/mode-b/paste/` holds exactly 3 files (built by `tools/build-spike.js`, tested).
+- **In the owner's Drive ("04 — Testing & Deployment"):**
+  - beginner Google Doc "TP_ModeB_Test_Guide_v1.0";
+  - results Google Sheet "TP_ModeB_Test_Results_v1.0" (18 checks with expected results).
+  - These are documentation; no app data. Direct file links are pinned to commit 18ceed2.
+- The testing URL itself cannot exist until the owner deploys the Front in their own account.
+
+### Built
+**Server:**
+- `Schema.gs`: all 16 tabs from TP_03 v1.1, additive migrations.
+- `Repo.gs`: one read per tab, whole-row writes, request cache.
+- `Respond.gs`: response envelope, typed errors, lock, journal, audit, version check.
+- `Auth.gs`: Front identity plus gov.my rule plus ACTIVE roster.
+- `Permissions.gs`: the D-T04 `can_()` table.
+- `Gateway.gs`: in-process write pipeline. It fails closed when `WRITER_URL` is set, because the relay is not built.
+- `Prefs.gs`: per-person theme, density and landing page. Does not touch team data.
+- `Team.gs`: add, edit, deactivate and reactivate, with a last-Admin guard, audit and data_version.
+- `Api.gs`: 5 endpoints.
+- `Setup.gs`: idempotent setup via the Drive API; fails closed.
+- `Code.gs`: `doGet` with theme injection and the Not Authorised page.
+
+**Client:**
+- `Client.html`: TP core with api, request IDs, toast, drawer with focus trap, confirm, form field errors.
+- `Shell.html`: sidebar at ≥ 1024 px; top bar, bottom bar and All-sections drawer below that; honest "Arrives in Sprint N" placeholders.
+- `ModTheme.html`: Colours & Theme with live previews, save, revert on failure, reset.
+- `ModTeam.html`: Team Management.
+- `Icons.html`, `Styles.html`, `Index.html`, `NotAuthorised.html`.
+
+**Preview:** the DEMO preview runs setup and seeds the fictional team. `?as=daniel|siti|kumar|farah|mei` shows the app as that person (D-T11).
+
+### Evidence (this container: Node v22.23.5, Chromium via preinstalled Playwright; fictional data)
+- `npm test` → **71 / 71 pass**. New: sprint1-server.test.js with 22 tests, plus static tests for the endpoint snapshot, respond_/authentication and gateway-only writes.
+- `npm run qa` → **Browser QA (Sprint 1): 1108 passed, 0 failed**.
+  - Layout: 5 routes × 7 widths × 5 themes, with each theme chosen through the UI.
+  - Flows: theme save and reset; Team Management validation, adding a member and the last-Admin guard; member and viewer views; inactive member refused; More drawer keyboard and focus; Not Authorised page.
+  - Screenshots: `docs/qa/sprint1/` (15).
+- **Mutation checks:** letting any member edit task files, and removing the last-Admin guard, each made the matching test fail. Both were restored.
+
+### Fixed during the sprint
+- A load-order risk: Apps Script runs files in editor order. Write operations are now plain definitions looked up at call time.
+- The fictional test people's domain clashed with the gov.my rule → switched to `example.gov.my` (D-T09).
+- The preview exposed no `api_` functions (its name pattern excluded underscores) → fixed and tested.
+- A comment in Client.html tripped the static security scan → reworded.
+- QA script selector and timing problems (2) → fixed.
+- The `qa-sprint0.js` script was retired, because the token preview page it tested was replaced by the real shell. Its screenshots remain in `docs/qa/sprint0/`.
+
+### Not done (waiting for the owner's Mode B test, or later sprints)
+- The Mode B relay: Writer `doPost` in the app, Front → Writer forwarding, and token verification inside the app.
+- Real-account checks: setup on the owner's account, iPhone Safari, iPad.
+
+### Classification: **Ready with open items** — blocked on S0-3 for real saving.
+
 ## 2026-11-30 — Sprint 0: foundation and Mode B spike kit (version 0.0.1-sprint0)
 **Branch:** `claude/modest-lamport-5awahn` (D-T07) · **Package:** v1.1 (owner decisions D-T01…D-T04)
 

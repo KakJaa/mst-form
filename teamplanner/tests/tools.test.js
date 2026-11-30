@@ -10,7 +10,7 @@ const { ROOT } = require('./harness/load');
 test('bundle: Code.gs contains every src .gs file, pages have no unresolved includes, manifest copied verbatim', () => {
   const written = require('../tools/bundle').build();
   const out = path.join(ROOT, 'deploy', 'apps-script');
-  assert.deepEqual(written.slice().sort(), ['Code.gs', 'Index.html', 'appsscript.json']);
+  assert.deepEqual(written.slice().sort(), ['Code.gs', 'Index.html', 'NotAuthorised.html', 'appsscript.json']);
   const code = fs.readFileSync(path.join(out, 'Code.gs'), 'utf8');
   for (const f of fs.readdirSync(path.join(ROOT, 'src')).filter((x) => x.endsWith('.gs'))) assert.ok(code.includes('// ===================== ' + f), f);
   assert.doesNotThrow(() => new vm.Script(code), 'bundled Code.gs parses');
@@ -25,7 +25,10 @@ test('preview: renders all scriptlets, injects the DEMO banner runtime, escapes 
   const file = require('../tools/build-preview').build();
   const html = fs.readFileSync(file, 'utf8');
   assert.ok(!/<\?/.test(html), 'no unresolved scriptlets');
-  assert.ok(html.includes('DEMO PREVIEW — synthetic data only'));
+  assert.ok(html.includes('DEMO PREVIEW — fictional people and synthetic data only'));
+  assert.ok(/api_bootstrap: api_bootstrap/.test(html), 'public api functions are exposed to the mock google.script.run');
+  assert.ok(!/setup: setup,|setup: setup}/.test(html.replace('__setup: setup', '')), 'setup is not exposed to the page');
+  assert.ok(fs.existsSync(path.join(path.dirname(file), 'denied.html')));
   assert.ok(html.includes('data-theme="C"'));
   assert.ok(html.includes('TeamPlanner OS 2027'));
 });

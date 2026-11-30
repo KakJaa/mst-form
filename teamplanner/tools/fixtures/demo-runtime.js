@@ -15,13 +15,34 @@
     /*__GAS_FAKES__*/
   })(function () { return cryptoShim; }, module, { from: function (s) { return Array.prototype.map.call(unescape(encodeURIComponent(s)), function (c) { return c.charCodeAt(0); }); } });
 
-  var fakes = module.exports.createGoogleFakes({ user: 'aina.rahman@example.test' });
-  fakes.world.scriptProps.ALLOWED_DOMAINS = 'gov.my';
+  /* Fictional team (tests/fixtures/team.json). ?as=<key> shows the app as that person. */
+  var TEAM = /*__TEAM__*/;
+  var OWNER = TEAM[0].email;
+  var fakes = module.exports.createGoogleFakes({ user: OWNER, ownerDomain: 'example.gov.my' });
+  fakes.world.scriptProps.OWNER_EMAIL = OWNER;
+  fakes.world.scriptProps.FIRST_ADMIN_NAME = TEAM[0].displayName;
   var g = fakes.globals;
   var server = (function (Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, ContentService, CacheService, UrlFetchApp, ScriptApp, console) {
     /*__CODE_GS__*/
-    return {/*__PUBLIC_FNS__*/};
+    return {/*__PUBLIC_FNS__*/, __setup: setup};
   })(g.Drive, g.DriveApp, g.SpreadsheetApp, g.PropertiesService, g.Session, g.LockService, g.Utilities, g.HtmlService, g.ContentService, g.CacheService, g.UrlFetchApp, g.ScriptApp, g.console);
+
+  /* Seed: setup + fictional members. DEMO ONLY: members are made Editors of the fake workbook so the
+     in-process gateway can stand in for the Mode B Writer relay, which is added after the owner approves S0-3.
+     The real app gives members Viewer access only (D-T03). Permission rules (can_) still run unchanged. */
+  var seed = server.__setup();
+  if (!seed.ok) throw new Error('demo setup failed: ' + seed.error.message);
+  var dbId = fakes.world.scriptProps.DB_ID;
+  var R = function () { return window.crypto.randomUUID(); };
+  TEAM.slice(1).forEach(function (m) {
+    fakes.world.share(dbId, m.email, 'editor');
+    var r = server.api_saveMember({ requestId: R(), member: { email: m.email, displayName: m.displayName, role: m.role } });
+    if (r.ok && m.status === 'INACTIVE') server.api_setMemberStatus({ requestId: R(), memberId: r.data.member.memberId, expectedVersion: 1, status: 'INACTIVE' });
+  });
+  var as = (params.get('as') || '').toLowerCase();
+  var who = TEAM.filter(function (m) { return as && m.email.indexOf(as) === 0; })[0];
+  if (who) fakes.world.currentUser = who.email;
+  delete server.__setup;
 
   function runner(ok, fail) {
     var api = {
@@ -45,7 +66,7 @@
     var b = document.createElement('div');
     b.setAttribute('role', 'note');
     b.id = 'tp-demo-banner';
-    b.textContent = 'DEMO PREVIEW — synthetic data only. This is not the live app.';
+    b.textContent = 'DEMO PREVIEW — fictional people and synthetic data only. Not the live app. Viewing as: ' + (who ? who.displayName : TEAM[0].displayName);
     b.style.cssText = 'position:sticky;top:0;z-index:9999;background:#1F1A1C;color:#FFFFFF;font:600 14px system-ui,sans-serif;padding:8px 16px;text-align:center';
     document.body.insertBefore(b, document.body.firstChild);
   });

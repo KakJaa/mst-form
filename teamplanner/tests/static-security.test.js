@@ -61,13 +61,31 @@ function publicFunctions(dir) {
 
 // Reviewed snapshots. Adding a public function must be a deliberate change to this list.
 const PUBLIC = {
-  src: [],   // Sprint 0: no endpoints yet. Sprint 1 adds doGet, doPost, setup, runMigrations and api_* (TP_06).
+  // Sprint 1 (independent part). doPost (Mode B Writer) is added only after the owner approves the S0-3 results.
+  src: ['api_bootstrap', 'api_listMembers', 'api_saveMember', 'api_savePreferences', 'api_setMemberStatus', 'doGet', 'setup'],
   spike: ['doGet', 'doPost', 'spike_driveCheck', 'spike_readSheet', 'spike_tryDirectWrite', 'spike_whoami', 'spike_writeViaWriter']
 };
 
 test('T-SEC-01 only the reviewed functions are publicly callable (no trailing underscore)', () => {
   assert.deepEqual(publicFunctions(SRC_DIR).map((p) => p.name).sort(), PUBLIC.src);
   assert.deepEqual(publicFunctions(SPIKE_DIR).map((p) => p.name).sort(), PUBLIC.spike);
+});
+
+test('every src api_* endpoint uses respond_ and authenticates (frontIdentity_ or gatewayWrite_); setup requires the owner', () => {
+  for (const fn of publicFunctions(SRC_DIR)) {
+    if (fn.name === 'doGet') { assert.ok(/frontIdentity_\(\)/.test(fn.body) && /memberForEmail_\(/.test(fn.body), 'doGet must authenticate'); continue; }
+    if (fn.name === 'setup') { assert.ok(/requireOwner_\(\)/.test(fn.body), 'setup must require the owner'); continue; }
+    assert.ok(/^function api_/.test(fn.body), fn.name + ' must use the api_ prefix');
+    assert.ok(/respond_\(/.test(fn.body), fn.name + ' must use respond_');
+    assert.ok(/frontIdentity_\(\)|gatewayWrite_\(/.test(fn.body), fn.name + ' must authenticate');
+  }
+});
+
+test('no src write endpoint writes directly: writes go through gatewayWrite_ only', () => {
+  for (const fn of publicFunctions(SRC_DIR).filter((f) => /^api_(save|set)/.test(f.name))) {
+    assert.ok(/gatewayWrite_\(/.test(fn.body), fn.name);
+    assert.ok(!/appendRows_|updateRow_|setValues/.test(fn.body), fn.name + ' writes directly');
+  }
 });
 
 test('every spike endpoint authenticates (tester list / owner check / token verification)', () => {
@@ -162,7 +180,7 @@ test('synthetic-data guard: fixtures and code contain no IC/MRN-like identifiers
     }
   }
   const team = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'team.json'), 'utf8'));
-  for (const m of team.members) assert.match(m.email, /@(example\.test|hospital\.example\.test)$/, m.email);
+  for (const m of team.members) assert.match(m.email, /@(hospital\.)?example\.gov\.my$/, m.email);
 });
 
 test('WorkPlanner is untouched: TeamPlanner code lives only under teamplanner/', () => {

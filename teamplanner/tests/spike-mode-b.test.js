@@ -7,13 +7,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProject, asUser, mountWriter, wire, SPIKE_DIR } = require('./harness/load');
 
-const OWNER = 'owner@moh.gov.my';
-const M = 'tester.m@moh.gov.my';
-const H = 'tester.h@hkl.gov.my';
+const OWNER = 'owner@example.gov.my';
+const M = 'tester.m@example.gov.my';
+const H = 'tester.h@hospital.example.gov.my';
 const WRITER_URL = 'https://script.google.com/macros/s/WRITER/exec';
 
 function world0() {
-  const { app, world } = loadProject(SPIKE_DIR, { user: OWNER, ownerDomain: 'moh.gov.my' });
+  const { app, world } = loadProject(SPIKE_DIR, { user: OWNER, ownerDomain: 'example.gov.my' });
   const ss = asUser(world, OWNER, () => app.SpreadsheetApp.create('spike'));
   const id = ss.getId();
   ss.getSheets()[0].appendRow(['time', 'email', 'text', 'requestId']);
@@ -93,7 +93,7 @@ test('Writer refuses non-gov.my, non-tester and unknown operations even with a v
   const post = (body) => asUser(w.world, 'x', () => JSON.parse(w.app.doPost({ postData: { contents: JSON.stringify(body) } }).getContent()), { asOwner: OWNER });
   assert.equal(post({ op: 'append', userToken: w.world.issueToken('someone@gmail.com') }).error.code, 'NOT_AUTHORISED');
   assert.equal(post({ op: 'append', userToken: w.world.issueToken('evil@evilgov.my') }).error.code, 'NOT_AUTHORISED');
-  assert.equal(post({ op: 'append', userToken: w.world.issueToken('other@hkl.gov.my') }).error.code, 'NOT_AUTHORISED');
+  assert.equal(post({ op: 'append', userToken: w.world.issueToken('other@hospital.example.gov.my') }).error.code, 'NOT_AUTHORISED');
   assert.equal(post({ op: 'delete', userToken: w.world.issueToken(H) }).error.code, 'FORBIDDEN');
   assert.equal(post('not json').ok, false);
   assert.equal(w.rows().length, 1);
@@ -109,8 +109,8 @@ test('Writer refuses to write when it is not running as OWNER_EMAIL (misconfigur
 
 test('Front refuses callers not on TESTER_EMAILS and never forwards their token', () => {
   const w = world0();
-  w.world.share(w.id, 'outsider@hkl.gov.my', 'viewer');
-  const r = front(w, 'outsider@hkl.gov.my', () => w.app.spike_writeViaWriter('x'));
+  w.world.share(w.id, 'outsider@hospital.example.gov.my', 'viewer');
+  const r = front(w, 'outsider@hospital.example.gov.my', () => w.app.spike_writeViaWriter('x'));
   assert.equal(r.ok, false);
   assert.equal(r.error.code, 'NOT_AUTHORISED');
   assert.equal(w.world.calls.writer, 0);

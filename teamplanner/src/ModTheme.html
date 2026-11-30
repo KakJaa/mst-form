@@ -1,0 +1,84 @@
+<script>
+/* TeamPlanner OS 2027 — ModTheme.html: Settings › Colours & Theme (THM-1…3).
+   Applies instantly, saves to the person's own server-side preference, reverts on failure, offers Reset.
+   Never uses browser storage; never changes anyone else's theme or any team record. */
+(function () {
+  'use strict';
+  var TP = window.TP;
+  var SWATCH_VARS = ['--tp-primary-dark', '--tp-accent', '--tp-secondary', '--tp-surface-soft', '--tp-bg'];
+
+  function card(theme, selected, onPick) {
+    var mini = TP.el('div', { className: 'tp-mini', 'aria-hidden': 'true' }, [
+      TP.el('div', { className: 'tp-mini-side' }, [TP.el('i'), TP.el('i'), TP.el('i')]),
+      TP.el('div', { className: 'tp-mini-body' }, [
+        TP.el('div', { className: 'tp-mini-card' }, [TP.el('div', { className: 'tp-mini-bar' }), TP.el('div', { className: 'tp-mini-bar b2' })]),
+        TP.el('span', { className: 'tp-mini-btn', text: 'Save' })
+      ])
+    ]);
+    var sw = TP.el('div', { className: 'tp-swatches', 'aria-hidden': 'true' }, SWATCH_VARS.map(function (v) {
+      var i = TP.el('i'); i.style.background = 'var(' + v + ')'; return i;
+    }));
+    return TP.el('button', { type: 'button', role: 'radio', className: 'tp-card tp-theme-card', 'data-theme': theme.id, 'data-id': theme.id,
+      'aria-checked': selected ? 'true' : 'false', onclick: function () { onPick(theme.id); } }, [
+      TP.el('span', { className: 'tp-theme-check', 'aria-hidden': 'true', text: '✓' }),
+      TP.el('h3', { text: theme.id + ' — ' + theme.name }), mini, sw
+    ]);
+  }
+
+  TP.registerModule('settings/theme', {
+    show: function (main) {
+      var boot = TP.state.boot;
+      var prefs = boot.prefs;
+      main.appendChild(TP.el('div', { className: 'tp-page-head' }, [TP.el('h1', { text: 'Colours & Theme' })]));
+      main.appendChild(TP.el('p', { className: 'tp-lead', text: 'Choose the palette you like. It changes TeamPlanner only for you, on every device you sign in with. Team records and other people\'s screens are not affected.' }));
+      var grid = TP.el('div', { className: 'tp-grid', role: 'radiogroup', 'aria-label': 'Colour palette' });
+      var status = TP.el('p', { className: 'tp-muted', 'aria-live': 'polite' });
+      var resetBtn = TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Reset to default (' + boot.settings.defaultTheme + ')' });
+
+      function paint() {
+        TP.clear(grid);
+        boot.themes.forEach(function (t) { grid.appendChild(card(t, t.id === prefs.effectiveThemeId, pick)); });
+        resetBtn.disabled = !prefs.themeId;
+        status.textContent = prefs.themeId ? 'Your palette: ' + nameOf(prefs.effectiveThemeId) + '.' : 'You are using the default palette: ' + nameOf(prefs.effectiveThemeId) + '.';
+      }
+      function nameOf(id) { return (boot.themes.filter(function (t) { return t.id === id; })[0] || {}).name || id; }
+
+      function save(themeId) {
+        var previous = { themeId: prefs.themeId, effectiveThemeId: prefs.effectiveThemeId };
+        var key = 'prefs-theme';
+        TP.applyTheme(themeId || boot.settings.defaultTheme);
+        prefs.effectiveThemeId = themeId || boot.settings.defaultTheme;
+        prefs.themeId = themeId;
+        paint();
+        status.textContent = 'Saving…';
+        TP.api('api_savePreferences', { requestId: TP.requestIdFor(key), themeId: themeId, expectedVersion: prefs.rowVersion })
+          .then(function (data) {
+            TP.settle(key);
+            boot.prefs = prefs = data.prefs;
+            paint();
+            TP.toast(themeId ? 'Palette saved: ' + nameOf(prefs.effectiveThemeId) + '.' : 'Palette reset to the default.');
+          })
+          .catch(function (err) {
+            if (!err.retryable) TP.settle(key);
+            if (err.code === 'CONFLICT' && err.details && err.details.current) boot.prefs = prefs = err.details.current;
+            else { prefs.themeId = previous.themeId; prefs.effectiveThemeId = previous.effectiveThemeId; }
+            TP.applyTheme(prefs.effectiveThemeId);
+            paint();
+            TP.toast('Your palette was not saved. ' + err.message, { error: true, actionLabel: err.retryable ? 'Retry' : null, onAction: function () { save(themeId); } });
+          });
+      }
+      function pick(id) { if (id !== prefs.effectiveThemeId || !prefs.themeId) save(id); }
+
+      resetBtn.addEventListener('click', function () { save(null); });
+      paint();
+      main.appendChild(grid);
+      main.appendChild(TP.el('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px' }, [resetBtn, status]));
+      main.appendChild(TP.el('h2', { className: 'tp-section', text: 'Status colours stay the same in every palette' }));
+      var pills = TP.el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' });
+      [['st-completed', '✓', 'Completed'], ['st-progress', '◐', 'In Progress'], ['st-pending', '○', 'Not Started'], ['st-hold', '❚❚', 'On Hold'], ['st-cancelled', '✕', 'Cancelled'], ['st-overdue', '!', 'Overdue']]
+        .forEach(function (s) { pills.appendChild(TP.el('span', { className: 'tp-pill ' + s[0], 'data-icon': s[1], text: s[2] })); });
+      main.appendChild(pills);
+    }
+  });
+})();
+</script>

@@ -4,6 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="">
 <title><?= appName ?></title>
 <style>
 /* TeamPlanner OS 2027 — Tokens.html
@@ -80,129 +81,679 @@
 </style>
 
 <style>
-/* Sprint 0 design-token preview. Colours come only from Tokens.html. */
+/* TeamPlanner OS 2027 — Styles.html. Layout and components. Colours come ONLY from Tokens.html. */
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0}
-body{font-family:var(--tp-font-ui);font-size:16px;line-height:1.5;color:var(--tp-ink);background:var(--tp-page-bg)}
+body{font-family:var(--tp-font-ui);font-size:16px;line-height:1.5;color:var(--tp-ink);background:var(--tp-page-bg);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--tp-link)}
+:focus-visible{outline:3px solid var(--tp-focus);outline-offset:2px}
+.tp-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tp-skip{position:absolute;left:8px;top:-60px;z-index:100;background:var(--tp-card);padding:8px 12px;border-radius:var(--tp-radius-ctl)}
+.tp-skip:focus{top:8px}
+.tp-icon{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- shell ---------- */
 .tp-shell{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
-@media (min-width:1024px){.tp-shell{grid-template-columns:264px minmax(0,1fr)}}
-.tp-sidebar{background:var(--tp-sidebar-bg);color:var(--tp-sidebar-fg);padding:20px 12px}
-.tp-brand{font-family:var(--tp-font-display);font-weight:600;font-size:1.375rem;margin:0 8px 16px}
+.tp-sidebar{display:none}
+.tp-topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;background:var(--tp-header-bg);border-bottom:1px solid var(--tp-border)}
+.tp-topbar-title{flex:1 1 auto;min-width:0;margin:0;font-family:var(--tp-font-display);font-weight:600;font-size:1.25rem;color:var(--tp-primary-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-main{padding:20px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
+.tp-bottombar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--tp-card);border-top:1px solid var(--tp-border);padding-bottom:env(safe-area-inset-bottom)}
+.tp-bottombar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;border:0;background:none;color:var(--tp-ink-muted);font-size:.75rem;font-weight:600;cursor:pointer;padding:4px 2px}
+.tp-bottombar button[aria-current="page"]{color:var(--tp-nav-active-fg)}
+.tp-bottombar button[aria-current="page"] .tp-icon{stroke-width:2.25}
+@media (min-width:1024px){
+  .tp-shell{grid-template-columns:264px minmax(0,1fr)}
+  .tp-sidebar{display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--tp-sidebar-bg);color:var(--tp-sidebar-fg);padding:20px 12px}
+  .tp-topbar .tp-menu-btn{display:none}
+  .tp-bottombar{display:none}
+  .tp-main{padding:32px 32px 48px}
+}
+.tp-brand{font-family:var(--tp-font-display);font-weight:600;font-size:1.375rem;line-height:1.2;margin:0 8px 20px}
 .tp-nav{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.tp-nav li{min-height:44px;display:flex;align-items:center;padding:0 12px;border-radius:var(--tp-radius-ctl);color:var(--tp-sidebar-fg-muted);border-left:4px solid transparent}
-.tp-nav li.is-current{background:var(--tp-sidebar-active-bg);color:var(--tp-sidebar-fg);font-weight:700;border-left-color:var(--tp-sidebar-active-bar)}
-.tp-nav li.tp-sub{padding-left:28px;font-size:.875rem;min-height:36px}
-.tp-main{padding:20px 16px 40px;min-width:0}
-@media (min-width:768px){.tp-main{padding:32px}}
-h1{font-family:var(--tp-font-display);font-weight:600;font-size:1.75rem;line-height:1.2;margin:0 0 8px;color:var(--tp-primary-dark)}
-h2{font-size:1.125rem;margin:28px 0 12px;color:var(--tp-primary-dark)}
+.tp-nav-group{margin-top:16px;padding:0 12px 4px;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tp-sidebar-fg-muted)}
+.tp-nav a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:var(--tp-radius-ctl);color:var(--tp-sidebar-fg-muted);text-decoration:none;border-left:4px solid transparent}
+.tp-nav a:hover{color:var(--tp-sidebar-fg)}
+.tp-nav a[aria-current="page"]{background:var(--tp-sidebar-active-bg);color:var(--tp-sidebar-fg);font-weight:700;border-left-color:var(--tp-sidebar-active-bar)}
+.tp-nav a.tp-sub{padding-left:44px;min-height:40px;font-size:.9375rem}
+.tp-sidebar .tp-me{margin-top:auto;padding:16px 8px 0;display:flex;align-items:center;gap:10px;font-size:.875rem}
+
+/* ---------- drawer (More menu and forms) ---------- */
+.tp-backdrop{position:fixed;inset:0;z-index:40;background:var(--tp-backdrop)}
+.tp-drawer{position:fixed;z-index:50;background:var(--tp-modal-bg);display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(31,26,28,.12);
+  left:0;right:0;bottom:0;max-height:92vh;border-radius:var(--tp-radius-sheet) var(--tp-radius-sheet) 0 0}
+@media (min-width:768px){.tp-drawer{left:auto;top:0;bottom:0;width:480px;max-height:none;border-radius:var(--tp-radius-sheet) 0 0 var(--tp-radius-sheet)}}
+.tp-drawer-head{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 20px;border-bottom:1px solid var(--tp-border)}
+.tp-drawer-head h2{flex:1 1 auto;margin:0;font-size:1.125rem;color:var(--tp-primary-dark)}
+.tp-drawer-body{flex:1 1 auto;overflow-y:auto;padding:16px 20px}
+.tp-drawer-foot{padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--tp-border);display:flex;gap:8px;justify-content:flex-end}
+.tp-drawer.tp-nav-drawer{background:var(--tp-sidebar-bg);color:var(--tp-sidebar-fg)}
+.tp-drawer.tp-nav-drawer .tp-drawer-head{border-color:rgba(255,255,255,.18)}
+.tp-drawer.tp-nav-drawer .tp-drawer-head h2{color:var(--tp-sidebar-fg)}
+
+/* ---------- typography & cards ---------- */
+.tp-page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:0 0 20px}
+.tp-page-head h1{flex:1 1 auto;margin:0;font-family:var(--tp-font-display);font-weight:600;font-size:1.75rem;line-height:1.2;color:var(--tp-primary-dark)}
+h2.tp-section{font-size:1.125rem;margin:28px 0 12px;color:var(--tp-primary-dark)}
+.tp-lead{margin:-12px 0 20px;color:var(--tp-ink-muted)}
+.tp-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.tp-card{background:var(--tp-card);border:1px solid var(--tp-border);border-radius:var(--tp-radius-card);padding:16px 20px;box-shadow:0 1px 2px rgba(31,26,28,.06),0 4px 16px rgba(31,26,28,.06);min-width:0}
 .tp-note{background:var(--tp-surface-soft);border-radius:var(--tp-radius-card);padding:12px 16px;margin:0 0 16px}
-.tp-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
-.tp-card{background:var(--tp-card);border:1px solid var(--tp-border);border-radius:var(--tp-radius-card);padding:16px;box-shadow:0 1px 2px rgba(31,26,28,.06),0 4px 16px rgba(31,26,28,.06);min-width:0}
-.tp-card.is-selected{border:2px solid var(--tp-selected-border);background:var(--tp-selected-bg)}
-.tp-card h3{margin:0 0 8px;font-size:1rem;color:var(--tp-primary-dark)}
-.tp-mini{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;border-radius:var(--tp-radius-ctl);overflow:hidden;background:var(--tp-page-bg);border:1px solid var(--tp-border);min-height:84px}
-.tp-mini-side{background:var(--tp-sidebar-bg)}
-.tp-mini-body{padding:8px;display:grid;gap:6px;align-content:start}
-.tp-mini-bar{height:10px;border-radius:999px;background:var(--tp-chart-3)}
-.tp-mini-chip{height:10px;width:60%;border-radius:999px;background:var(--tp-surface-soft)}
-.tp-btn{min-height:44px;padding:0 16px;border-radius:var(--tp-radius-ctl);font:inherit;font-weight:600;cursor:pointer;border:1px solid transparent}
+.tp-muted{color:var(--tp-ink-muted)}
+.tp-empty{text-align:center;padding:32px 16px}
+.tp-empty .tp-icon{width:40px;height:40px;color:var(--tp-icon-accent)}
+
+/* ---------- buttons & forms ---------- */
+.tp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--tp-radius-ctl);font-weight:600;cursor:pointer;border:1px solid transparent;text-decoration:none}
 .tp-btn-primary{background:var(--tp-btn-primary-bg);color:var(--tp-btn-primary-fg)}
 .tp-btn-secondary{background:var(--tp-btn-secondary-bg);color:var(--tp-btn-secondary-fg);border-color:var(--tp-border)}
-.tp-btn:focus-visible{outline:3px solid var(--tp-focus);outline-offset:2px}
-.tp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.tp-link{color:var(--tp-link);font-weight:600}
-.tp-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;font-size:.875rem;font-weight:600}
+.tp-btn-ghost{background:transparent;color:var(--tp-link)}
+.tp-btn-danger{background:var(--tp-card);color:var(--tp-danger);border-color:var(--tp-danger)}
+.tp-btn[disabled]{opacity:.6;cursor:progress}
+.tp-iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--tp-radius-ctl);background:transparent;color:inherit;cursor:pointer}
+.tp-field{display:grid;gap:6px;margin:0 0 16px}
+.tp-field label{font-weight:600}
+.tp-input,.tp-select{width:100%;min-height:44px;font-size:16px;padding:0 12px;border:1.5px solid var(--tp-border);border-radius:var(--tp-radius-ctl);background:var(--tp-card)}
+.tp-field-error{color:var(--tp-danger);font-size:.875rem;margin:0}
+.tp-input[aria-invalid="true"],.tp-select[aria-invalid="true"]{border-color:var(--tp-danger)}
+
+/* ---------- pills, avatars, lists ---------- */
+.tp-pill{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border-radius:999px;font-size:.8125rem;font-weight:600;white-space:nowrap}
 .tp-pill::before{content:attr(data-icon);font-weight:700}
-.st-completed{color:var(--tp-st-completed);background:var(--tp-st-completed-bg)}
+.st-completed,.st-active{color:var(--tp-st-completed);background:var(--tp-st-completed-bg)}
 .st-overdue{color:var(--tp-st-overdue);background:var(--tp-st-overdue-bg)}
 .st-progress{color:var(--tp-st-progress);background:var(--tp-st-progress-bg)}
 .st-pending{color:var(--tp-st-pending);background:var(--tp-st-pending-bg)}
 .st-hold{color:var(--tp-st-hold);background:var(--tp-st-hold-bg)}
-.st-cancelled{color:var(--tp-st-cancelled);background:var(--tp-st-cancelled-bg)}
-.tp-muted{color:var(--tp-ink-muted)}
-.tp-input{width:100%;min-height:44px;font:inherit;font-size:16px;padding:0 12px;border:1.5px solid var(--tp-border);border-radius:var(--tp-radius-ctl);background:var(--tp-card);color:var(--tp-ink)}
-.tp-input:focus-visible{outline:3px solid var(--tp-focus);outline-offset:2px}
+.st-cancelled,.st-inactive{color:var(--tp-st-cancelled);background:var(--tp-st-cancelled-bg)}
+.tp-role{color:var(--tp-btn-secondary-fg);background:var(--tp-surface-soft)}
+.tp-avatar{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;color:var(--tp-white);background:var(--tp-primary-dark);font-weight:700;font-size:.875rem;flex:0 0 auto}
+.tp-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.tp-member{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.tp-member-name{font-weight:700;margin:0}
+.tp-member-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.tp-member-email{color:var(--tp-ink-muted);font-size:.875rem;overflow-wrap:anywhere;margin:0}
+.tp-member-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px}
+@media (min-width:768px){.tp-member{grid-template-columns:auto minmax(0,1fr) auto}.tp-member-actions{grid-column:auto}}
+
+/* ---------- theme picker ---------- */
+.tp-theme-card{position:relative;text-align:left;cursor:pointer;width:100%;font:inherit}
+.tp-theme-card[aria-checked="true"]{border:2px solid var(--tp-selected-border);background:var(--tp-selected-bg)}
+.tp-theme-card h3{margin:0 0 10px;font-size:1rem;color:var(--tp-primary-dark);padding-right:28px}
+.tp-theme-check{position:absolute;top:14px;right:14px;width:24px;height:24px;border-radius:50%;display:none;align-items:center;justify-content:center;background:var(--tp-accent-strong);color:var(--tp-white);font-weight:700;font-size:.875rem}
+.tp-theme-card[aria-checked="true"] .tp-theme-check{display:flex}
+.tp-mini{display:grid;grid-template-columns:40px minmax(0,1fr);border-radius:var(--tp-radius-ctl);overflow:hidden;background:var(--tp-page-bg);border:1px solid var(--tp-border);min-height:96px}
+.tp-mini-side{background:var(--tp-sidebar-bg);display:grid;align-content:start;gap:6px;padding:10px 8px}
+.tp-mini-side i{display:block;height:6px;border-radius:3px;background:var(--tp-sidebar-fg-muted);opacity:.6}
+.tp-mini-side i:first-child{background:var(--tp-sidebar-active-bar);opacity:1}
+.tp-mini-body{padding:10px;display:grid;gap:8px;align-content:start}
+.tp-mini-card{background:var(--tp-card);border:1px solid var(--tp-border);border-radius:6px;padding:6px;display:grid;gap:5px}
+.tp-mini-bar{height:8px;border-radius:999px;background:var(--tp-chart-3)}
+.tp-mini-bar.b2{width:60%;background:var(--tp-chart-1)}
+.tp-mini-btn{justify-self:start;padding:2px 10px;border-radius:6px;background:var(--tp-btn-primary-bg);color:var(--tp-btn-primary-fg);font-size:.75rem;font-weight:700}
+.tp-swatches{display:flex;gap:6px;margin-top:10px}
+.tp-swatches i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(31,26,28,.35)}
+
+/* ---------- toast & loading ---------- */
+.tp-toast-wrap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:grid;gap:8px;width:min(92vw,480px)}
+@media (min-width:1024px){.tp-toast-wrap{bottom:24px}}
+.tp-toast{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--tp-radius-card);background:var(--tp-ink);color:var(--tp-white);box-shadow:0 8px 32px rgba(31,26,28,.2)}
+.tp-toast.is-error{background:var(--tp-danger)}
+.tp-toast span{flex:1 1 auto}
+.tp-toast button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:6px;min-height:36px;padding:0 10px;font-weight:600;cursor:pointer}
+.tp-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:70;background:var(--tp-accent);transform-origin:left;animation:tp-load 1.2s ease-in-out infinite}
+@keyframes tp-load{0%{transform:scaleX(0)}50%{transform:scaleX(.7)}100%{transform:scaleX(1);opacity:0}}
+.tp-skeleton{height:72px;border-radius:var(--tp-radius-card);background:var(--tp-surface-soft);opacity:.6}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+
 </head>
 <body>
+<a class="tp-skip" href="#tp-main">Skip to content</a>
+<div class="tp-progress" id="tp-progress" hidden></div>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+  <symbol id="i-checklist" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-meetings" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2.5 19c.6-3 3-5 5.5-5s4.9 2 5.5 5M10.5 19c.6-3 3-5 5.5-5s4.9 2 5.5 5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-quality" viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></symbol>
+  <symbol id="i-census" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-indicator" viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M14 7h6v6"/></symbol>
+  <symbol id="i-programme" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></symbol>
+  <symbol id="i-systems" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.9-.3-1 .4-2.1 1.5-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.4-6 6.5-6s5.8 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .8 3.2 2.8 3.5 5.5"/></symbol>
+  <symbol id="i-category" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+</svg>
+
 <div class="tp-shell">
-  <nav class="tp-sidebar" aria-label="Primary">
-    <p class="tp-brand"><?= appName ?></p>
-    <ul class="tp-nav" id="tp-nav"></ul>
-  </nav>
-  <main class="tp-main" id="tp-main">
-    <h1>Colours &amp; Theme</h1>
-    <p class="tp-note" id="tp-sprint-note">Sprint 0 design-token preview (version <?= appVersion ?>). It shows the five palettes and the fixed status colours only. Saving a theme and the rest of the app arrive in Sprint 1.</p>
-    <h2>Choose a palette</h2>
-    <div class="tp-grid" id="tp-themes" role="radiogroup" aria-label="Theme"></div>
-    <h2>Controls</h2>
-    <div class="tp-card">
-      <label for="tp-sample">Sample field</label>
-      <input id="tp-sample" class="tp-input" type="date">
-      <div class="tp-row">
-        <button type="button" class="tp-btn tp-btn-primary">Primary action</button>
-        <button type="button" class="tp-btn tp-btn-secondary">Secondary</button>
-        <a class="tp-link" href="#tp-main">Text link</a>
-      </div>
-    </div>
-    <h2>Status colours (identical in every theme)</h2>
-    <div class="tp-row" id="tp-status"></div>
-    <p class="tp-muted">Status is always shown with an icon and a text label, never colour alone.</p>
-  </main>
+  <nav class="tp-sidebar" id="tp-sidebar" aria-label="Primary"></nav>
+  <div style="min-width:0">
+    <header class="tp-topbar">
+      <p class="tp-topbar-title" id="tp-topbar-title"><?= appName ?></p>
+      <span id="tp-topbar-user" role="img" aria-label="Signed in"></span>
+    </header>
+    <main class="tp-main" id="tp-main" tabindex="-1">
+      <div class="tp-skeleton" aria-hidden="true"></div>
+      <p class="tp-muted" role="status">Loading TeamPlanner…</p>
+    </main>
+  </div>
 </div>
+<nav class="tp-bottombar" id="tp-bottombar" aria-label="Quick navigation"></nav>
+<div class="tp-toast-wrap" id="tp-toasts" aria-live="polite"></div>
 <script>
-/* TeamPlanner Sprint 0 preview script. Text is rendered with textContent only. */
+/* TeamPlanner OS 2027 — Client.html (core). window.TP namespace, modelled on WorkPlanner's LP contract.
+   Rules: text only via textContent (no HTML-string rendering, no dynamic code, no browser storage); every write carries a request ID
+   that stays the same on retry until the request settles. */
 (function () {
   'use strict';
-  var THEMES = [['A', 'Raspberry Executive'], ['B', 'Midnight & Coral'], ['C', 'Cherry & Champagne'], ['D', 'Cobalt & Hot Pink'], ['E', 'Espresso & Terracotta']];
-  var NAV = [['Quality Activities', true], ['Programmes', false, true], ['Checklist', false, true], ['Census & Returns'], ['Quality Indicators'],
-    ['Meetings'], ['Systems'], ['Dashboard'], ['Calendar'], ['Settings']];
-  var STATUS = [['st-completed', '✓', 'Completed'], ['st-progress', '◐', 'In Progress'], ['st-pending', '○', 'Not Started'],
-    ['st-hold', '❚❚', 'On Hold'], ['st-cancelled', '✕', 'Cancelled'], ['st-overdue', '!', 'Overdue']];
-  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  var TP = window.TP = { modules: {}, state: { boot: null, route: null } };
 
-  var nav = document.getElementById('tp-nav');
-  NAV.forEach(function (item) {
-    var li = el('li', item[2] ? 'tp-sub' : '', item[0]);
-    if (item[0] === 'Settings') { li.className = 'is-current'; li.setAttribute('aria-current', 'page'); }
-    nav.appendChild(li);
-  });
+  TP.$ = function (sel, root) { return (root || document).querySelector(sel); };
+  TP.clear = function (node) { while (node && node.firstChild) node.removeChild(node.firstChild); return node; };
+  TP.el = function (tag, attrs, children) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'text') n.textContent = v;
+      else if (k === 'className') n.className = v;
+      else if (k.indexOf('on') === 0 && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : String(v));
+    });
+    (children || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  };
+  TP.icon = function (name, cls) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'tp-icon' + (cls ? ' ' + cls : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  };
 
-  var grid = document.getElementById('tp-themes');
-  function select(id) {
+  /* ---------- request IDs (retry-safe) ---------- */
+  var pendingIds = {};
+  TP.uuid = function () { return window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); };
+  TP.requestIdFor = function (key) { if (!pendingIds[key]) pendingIds[key] = TP.uuid(); return pendingIds[key]; };
+  TP.settle = function (key) { delete pendingIds[key]; };
+
+  /* ---------- server calls ---------- */
+  var inflight = 0;
+  function progress(delta) {
+    inflight += delta;
+    var bar = TP.$('#tp-progress');
+    if (bar) bar.hidden = inflight <= 0;
+  }
+  /** Resolves with envelope.data; rejects with {code, message, retryable, details}. */
+  TP.api = function (name, payload) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      progress(1);
+      var timer = setTimeout(function () { if (done) return; done = true; progress(-1); reject({ code: 'TIMEOUT', message: 'The server took too long to answer. Check your connection and try again.', retryable: true }); }, 30000);
+      function finish(fn, v) { if (done) return; done = true; clearTimeout(timer); progress(-1); fn(v); }
+      try {
+        var runner = google.script.run
+          .withSuccessHandler(function (env) {
+            if (env && env.ok) finish(resolve, env.data);
+            else finish(reject, (env && env.error) || { code: 'INTERNAL', message: 'Unexpected answer from the server.', retryable: true });
+          })
+          .withFailureHandler(function () { finish(reject, { code: 'NETWORK', message: 'Could not reach TeamPlanner. Check your connection and try again.', retryable: true }); });
+        if (payload === undefined) runner[name](); else runner[name](payload);
+      } catch (e) {
+        finish(reject, { code: 'NETWORK', message: 'Could not reach TeamPlanner.', retryable: true });
+      }
+    });
+  };
+
+  /* ---------- toast ---------- */
+  TP.toast = function (message, opts) {
+    var o = opts || {};
+    var wrap = TP.$('#tp-toasts');
+    var t = TP.el('div', { className: 'tp-toast' + (o.error ? ' is-error' : ''), role: o.error ? 'alert' : 'status' }, [TP.el('span', { text: message })]);
+    if (o.actionLabel && o.onAction) t.appendChild(TP.el('button', { type: 'button', text: o.actionLabel, onclick: function () { t.remove(); o.onAction(); } }));
+    wrap.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, o.error ? 8000 : 4000);
+  };
+
+  /* ---------- drawer ---------- */
+  var openDrawer = null;
+  TP.drawer = function (title, opts) {
+    var o = opts || {};
+    var lastFocus = document.activeElement;
+    var backdrop = TP.el('div', { className: 'tp-backdrop' });
+    var titleId = 'd' + TP.uuid().slice(0, 8);
+    var body = TP.el('div', { className: 'tp-drawer-body' });
+    var foot = TP.el('div', { className: 'tp-drawer-foot' });
+    var closeBtn = TP.el('button', { type: 'button', className: 'tp-iconbtn', 'aria-label': 'Close' }, [TP.icon('close')]);
+    var root = TP.el('div', { className: 'tp-drawer' + (o.className ? ' ' + o.className : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
+      TP.el('div', { className: 'tp-drawer-head' }, [TP.el('h2', { id: titleId, text: title }), closeBtn]), body
+    ]);
+    if (o.footer !== false) root.appendChild(foot);
+    var api = {
+      root: root, body: body, foot: foot,
+      close: function () {
+        if (o.beforeClose && o.beforeClose() === false) return;
+        backdrop.remove(); root.remove(); document.removeEventListener('keydown', onKey);
+        openDrawer = null;
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+    };
+    function onKey(e) {
+      if (e.key === 'Escape') api.close();
+      if (e.key === 'Tab') {
+        var f = root.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    }
+    closeBtn.addEventListener('click', api.close);
+    backdrop.addEventListener('click', api.close);
+    if (openDrawer) openDrawer.close();
+    document.body.appendChild(backdrop);
+    document.body.appendChild(root);
+    document.addEventListener('keydown', onKey);
+    openDrawer = api;
+    setTimeout(function () { closeBtn.focus(); }, 0);
+    return api;
+  };
+
+  /** Accessible confirm dialog. Resolves true/false. */
+  TP.confirm = function (title, message, opts) {
+    var o = opts || {};
+    return new Promise(function (resolve) {
+      var answered = false;
+      var d = TP.drawer(title, { beforeClose: function () { if (!answered) { answered = true; resolve(false); } } });
+      d.body.appendChild(TP.el('p', { text: message }));
+      d.foot.appendChild(TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Cancel', onclick: function () { d.close(); } }));
+      d.foot.appendChild(TP.el('button', { type: 'button', className: 'tp-btn ' + (o.danger ? 'tp-btn-danger' : 'tp-btn-primary'), text: o.confirmLabel || 'Confirm',
+        onclick: function () { answered = true; resolve(true); d.close(); } }));
+    });
+  };
+
+  /** Field-level error display for forms built with TP.field. */
+  TP.field = function (id, label, input, hint) {
+    input.id = id;
+    input.setAttribute('aria-describedby', id + '-err');
+    return TP.el('div', { className: 'tp-field' }, [TP.el('label', { for: id, text: label }), input,
+      hint ? TP.el('p', { className: 'tp-muted', text: hint, style: 'margin:0;font-size:.875rem' }) : null,
+      TP.el('p', { className: 'tp-field-error', id: id + '-err', 'aria-live': 'polite' })]);
+  };
+  TP.showFieldErrors = function (root, fields, map) {
+    root.querySelectorAll('.tp-field-error').forEach(function (p) { p.textContent = ''; });
+    root.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+    Object.keys(fields || {}).forEach(function (k) {
+      var id = map[k]; if (!id) return;
+      var input = TP.$('#' + id, root); var err = TP.$('#' + id + '-err', root);
+      if (input) input.setAttribute('aria-invalid', 'true');
+      if (err) err.textContent = fields[k];
+    });
+  };
+
+  /* ---------- modules & routing ---------- */
+  TP.registerModule = function (name, mod) { TP.modules[name] = mod; };
+  TP.member = function (id) { return (TP.state.boot.members || []).filter(function (m) { return m.memberId === id; })[0] || null; };
+  TP.avatar = function (m) {
+    var a = TP.el('span', { className: 'tp-avatar', 'aria-hidden': 'true', text: (m && m.shortName) || '?' });
+    if (m && m.avatarColor && /^#[0-9A-Fa-f]{6}$/.test(m.avatarColor)) a.style.backgroundColor = m.avatarColor;
+    return a;
+  };
+  TP.applyTheme = function (id) {
     document.documentElement.setAttribute('data-theme', id);
-    Array.prototype.forEach.call(grid.children, function (card) {
-      var on = card.getAttribute('data-id') === id;
-      card.classList.toggle('is-selected', on);
-      card.setAttribute('aria-checked', on ? 'true' : 'false');
+    var meta = TP.$('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--tp-primary-dark').trim());
+  };
+})();
+</script>
+
+<script>
+/* TeamPlanner OS 2027 — Shell.html: navigation (sidebar ≥1024 px; top bar + bottom bar + More drawer below),
+   hash router, and honest "arrives in Sprint N" placeholders for modules not built yet (no fake features). */
+(function () {
+  'use strict';
+  var TP = window.TP;
+
+  var PRIMARY = [
+    { code: 'qa', label: 'Quality Activities', icon: 'quality', sub: true },
+    { code: 'cr', label: 'Census & Returns', icon: 'census', sub: true },
+    { code: 'qi', label: 'Quality Indicators', icon: 'indicator', sub: true },
+    { code: 'meetings', label: 'Meetings', icon: 'meetings' },
+    { code: 'systems', label: 'Systems', icon: 'systems' },
+    { code: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { code: 'calendar', label: 'Calendar', icon: 'calendar' }
+  ];
+  var SECONDARY = [
+    { route: 'settings/theme', label: 'Colours & Theme', icon: 'palette' },
+    { route: 'team', label: 'Team Management', icon: 'team' },
+    { route: 'categories', label: 'Category Manager', icon: 'category' },
+    { route: 'tags', label: 'Tag Manager', icon: 'tag' }
+  ];
+  var BOTTOM = [
+    { route: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { route: 'my-checklist', label: 'My Checklist', icon: 'checklist' },
+    { route: 'calendar', label: 'Calendar', icon: 'calendar' },
+    { route: 'meetings', label: 'Meetings', icon: 'meetings' }
+  ];
+  var PLANNED = {
+    programmes: { sprint: 2, text: 'Programmes with their tasks (title, category, responsible person, dates, milestone, priority, tags, links and files). Only the team leader creates programmes; the PIC and responsible person can edit.' },
+    checklist: { sprint: 2, text: 'One checklist entry for every task, with status updates (Not Started, In Progress, Completed, On Hold, Cancelled), automatic Overdue, search and filters.' },
+    'my-checklist': { sprint: 2, text: 'A shortcut to every task where you are the responsible person, across all three programme modules.' },
+    meetings: { sprint: 4, text: 'Meetings (Technical, Bureau, BSKB, Others) with status and separate Tasks to Do, each with links and files.' },
+    systems: { sprint: 4, text: 'A shared, searchable directory of system names, links and descriptions. Never passwords.' },
+    dashboard: { sprint: 5, text: 'Team KPIs and charts. Every number opens the matching records.' },
+    calendar: { sprint: 5, text: 'Monthly calendar of tasks, milestones, meetings and team events, with a day agenda on mobile.' },
+    categories: { sprint: 2, text: 'Add, rename, recolour, merge and archive task, meeting and event categories (team leader).' },
+    tags: { sprint: 2, text: 'The shared tag library: rename, merge, archive (team leader).' }
+  };
+
+  function routeLabel(route) {
+    var parts = route.split('/');
+    var mod = PRIMARY.filter(function (p) { return p.code === parts[0]; })[0];
+    if (mod && mod.sub) return mod.label + ' — ' + (parts[1] === 'checklist' ? 'Checklist' : 'Programmes');
+    if (mod) return mod.label;
+    var sec = SECONDARY.filter(function (s) { return s.route === route; })[0];
+    if (sec) return sec.label;
+    return route === 'my-checklist' ? 'My Checklist' : 'TeamPlanner';
+  }
+
+  function navLinks(onNavigate) {
+    var ul = TP.el('ul', { className: 'tp-nav' });
+    PRIMARY.forEach(function (p) {
+      var target = p.sub ? p.code + '/programmes' : p.code;
+      ul.appendChild(TP.el('li', {}, [TP.el('a', { href: '#/' + target, 'data-route': target, 'data-group': p.code, onclick: onNavigate }, [TP.icon(p.icon), TP.el('span', { text: p.label })])]));
+      if (p.sub) {
+        ['programmes', 'checklist'].forEach(function (s) {
+          ul.appendChild(TP.el('li', {}, [TP.el('a', { className: 'tp-sub', href: '#/' + p.code + '/' + s, 'data-route': p.code + '/' + s, onclick: onNavigate, text: s === 'programmes' ? 'Programmes' : 'Checklist' })]));
+        });
+      }
+    });
+    var group = TP.el('li', { className: 'tp-nav-group', text: 'Settings & team' });
+    ul.appendChild(group);
+    SECONDARY.forEach(function (s) {
+      ul.appendChild(TP.el('li', {}, [TP.el('a', { href: '#/' + s.route, 'data-route': s.route, onclick: onNavigate }, [TP.icon(s.icon), TP.el('span', { text: s.label })])]));
+    });
+    return ul;
+  }
+
+  function markCurrent(root, route) {
+    root.querySelectorAll('[data-route]').forEach(function (a) {
+      var on = a.getAttribute('data-route') === route;
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
   }
-  THEMES.forEach(function (t) {
-    var card = el('button', 'tp-card');
-    card.type = 'button';
-    card.setAttribute('role', 'radio');
-    card.setAttribute('data-id', t[0]);
-    card.setAttribute('data-theme', t[0]);
-    card.style.textAlign = 'left'; card.style.font = 'inherit'; card.style.cursor = 'pointer';
-    var mini = el('div', 'tp-mini');
-    mini.appendChild(el('div', 'tp-mini-side'));
-    var body = el('div', 'tp-mini-body');
-    body.appendChild(el('div', 'tp-mini-bar'));
-    body.appendChild(el('div', 'tp-mini-chip'));
-    var b = el('span', 'tp-btn tp-btn-primary', 'Save');
-    b.style.display = 'inline-flex'; b.style.alignItems = 'center'; b.style.minHeight = '28px'; b.style.width = 'max-content';
-    body.appendChild(b);
-    mini.appendChild(body);
-    card.appendChild(el('h3', '', t[0] + ' — ' + t[1]));
-    card.appendChild(mini);
-    card.addEventListener('click', function () { select(t[0]); });
-    grid.appendChild(card);
-  });
-  select(document.documentElement.getAttribute('data-theme') || 'C');
 
-  var st = document.getElementById('tp-status');
-  STATUS.forEach(function (s) { var p = el('span', 'tp-pill ' + s[0], s[2]); p.setAttribute('data-icon', s[1]); st.appendChild(p); });
+  function openMore() {
+    var d = TP.drawer('All sections', { className: 'tp-nav-drawer', footer: false });
+    d.body.appendChild(navLinks(function () { d.close(); }));
+    markCurrent(d.body, TP.state.route);
+  }
+
+  function placeholder(main, route) {
+    var key = route.split('/')[1] || route;
+    var plan = PLANNED[key] || PLANNED[route];
+    main.appendChild(TP.el('div', { className: 'tp-page-head' }, [TP.el('h1', { text: routeLabel(route) })]));
+    main.appendChild(TP.el('div', { className: 'tp-card tp-empty' }, [
+      TP.icon('programme'),
+      TP.el('h2', { className: 'tp-section', style: 'margin-top:8px', text: 'Arrives in Sprint ' + (plan ? plan.sprint : '—') }),
+      TP.el('p', { className: 'tp-muted', text: plan ? plan.text : 'This section is planned.' })
+    ]));
+  }
+
+  function render() {
+    var route = (location.hash || '').replace(/^#\/?/, '') || 'dashboard';
+    TP.state.route = route;
+    var main = TP.clear(TP.$('#tp-main'));
+    TP.$('#tp-topbar-title').textContent = routeLabel(route);
+    document.title = routeLabel(route) + ' · TeamPlanner';
+    markCurrent(TP.$('#tp-sidebar'), route);
+    markCurrent(TP.$('#tp-bottombar'), route === 'qa/checklist' ? 'my-checklist' : route);
+    var mod = TP.modules[route];
+    if (mod) mod.show(main); else placeholder(main, route);
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  TP.startShell = function () {
+    var boot = TP.state.boot;
+    var side = TP.clear(TP.$('#tp-sidebar'));
+    side.appendChild(TP.el('p', { className: 'tp-brand', text: 'TeamPlanner OS 2027' }));
+    side.appendChild(navLinks());
+    side.appendChild(TP.el('div', { className: 'tp-me' }, [TP.avatar(boot.me), TP.el('span', { text: boot.me.displayName })]));
+    var bar = TP.clear(TP.$('#tp-bottombar'));
+    BOTTOM.forEach(function (b) {
+      bar.appendChild(TP.el('button', { type: 'button', 'data-route': b.route, onclick: function () { location.hash = '#/' + b.route; } }, [TP.icon(b.icon), TP.el('span', { text: b.label })]));
+    });
+    bar.appendChild(TP.el('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: openMore }, [TP.icon('more'), TP.el('span', { text: 'More' })]));
+    var top = TP.$('#tp-topbar-user');
+    TP.clear(top).appendChild(TP.avatar(boot.me));
+    top.setAttribute('aria-label', 'Signed in as ' + boot.me.displayName);
+    window.addEventListener('hashchange', render);
+    render();
+  };
+})();
+</script>
+
+<script>
+/* TeamPlanner OS 2027 — ModTheme.html: Settings › Colours & Theme (THM-1…3).
+   Applies instantly, saves to the person's own server-side preference, reverts on failure, offers Reset.
+   Never uses browser storage; never changes anyone else's theme or any team record. */
+(function () {
+  'use strict';
+  var TP = window.TP;
+  var SWATCH_VARS = ['--tp-primary-dark', '--tp-accent', '--tp-secondary', '--tp-surface-soft', '--tp-bg'];
+
+  function card(theme, selected, onPick) {
+    var mini = TP.el('div', { className: 'tp-mini', 'aria-hidden': 'true' }, [
+      TP.el('div', { className: 'tp-mini-side' }, [TP.el('i'), TP.el('i'), TP.el('i')]),
+      TP.el('div', { className: 'tp-mini-body' }, [
+        TP.el('div', { className: 'tp-mini-card' }, [TP.el('div', { className: 'tp-mini-bar' }), TP.el('div', { className: 'tp-mini-bar b2' })]),
+        TP.el('span', { className: 'tp-mini-btn', text: 'Save' })
+      ])
+    ]);
+    var sw = TP.el('div', { className: 'tp-swatches', 'aria-hidden': 'true' }, SWATCH_VARS.map(function (v) {
+      var i = TP.el('i'); i.style.background = 'var(' + v + ')'; return i;
+    }));
+    return TP.el('button', { type: 'button', role: 'radio', className: 'tp-card tp-theme-card', 'data-theme': theme.id, 'data-id': theme.id,
+      'aria-checked': selected ? 'true' : 'false', onclick: function () { onPick(theme.id); } }, [
+      TP.el('span', { className: 'tp-theme-check', 'aria-hidden': 'true', text: '✓' }),
+      TP.el('h3', { text: theme.id + ' — ' + theme.name }), mini, sw
+    ]);
+  }
+
+  TP.registerModule('settings/theme', {
+    show: function (main) {
+      var boot = TP.state.boot;
+      var prefs = boot.prefs;
+      main.appendChild(TP.el('div', { className: 'tp-page-head' }, [TP.el('h1', { text: 'Colours & Theme' })]));
+      main.appendChild(TP.el('p', { className: 'tp-lead', text: 'Choose the palette you like. It changes TeamPlanner only for you, on every device you sign in with. Team records and other people\'s screens are not affected.' }));
+      var grid = TP.el('div', { className: 'tp-grid', role: 'radiogroup', 'aria-label': 'Colour palette' });
+      var status = TP.el('p', { className: 'tp-muted', 'aria-live': 'polite' });
+      var resetBtn = TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Reset to default (' + boot.settings.defaultTheme + ')' });
+
+      function paint() {
+        TP.clear(grid);
+        boot.themes.forEach(function (t) { grid.appendChild(card(t, t.id === prefs.effectiveThemeId, pick)); });
+        resetBtn.disabled = !prefs.themeId;
+        status.textContent = prefs.themeId ? 'Your palette: ' + nameOf(prefs.effectiveThemeId) + '.' : 'You are using the default palette: ' + nameOf(prefs.effectiveThemeId) + '.';
+      }
+      function nameOf(id) { return (boot.themes.filter(function (t) { return t.id === id; })[0] || {}).name || id; }
+
+      function save(themeId) {
+        var previous = { themeId: prefs.themeId, effectiveThemeId: prefs.effectiveThemeId };
+        var key = 'prefs-theme';
+        TP.applyTheme(themeId || boot.settings.defaultTheme);
+        prefs.effectiveThemeId = themeId || boot.settings.defaultTheme;
+        prefs.themeId = themeId;
+        paint();
+        status.textContent = 'Saving…';
+        TP.api('api_savePreferences', { requestId: TP.requestIdFor(key), themeId: themeId, expectedVersion: prefs.rowVersion })
+          .then(function (data) {
+            TP.settle(key);
+            boot.prefs = prefs = data.prefs;
+            paint();
+            TP.toast(themeId ? 'Palette saved: ' + nameOf(prefs.effectiveThemeId) + '.' : 'Palette reset to the default.');
+          })
+          .catch(function (err) {
+            if (!err.retryable) TP.settle(key);
+            if (err.code === 'CONFLICT' && err.details && err.details.current) boot.prefs = prefs = err.details.current;
+            else { prefs.themeId = previous.themeId; prefs.effectiveThemeId = previous.effectiveThemeId; }
+            TP.applyTheme(prefs.effectiveThemeId);
+            paint();
+            TP.toast('Your palette was not saved. ' + err.message, { error: true, actionLabel: err.retryable ? 'Retry' : null, onAction: function () { save(themeId); } });
+          });
+      }
+      function pick(id) { if (id !== prefs.effectiveThemeId || !prefs.themeId) save(id); }
+
+      resetBtn.addEventListener('click', function () { save(null); });
+      paint();
+      main.appendChild(grid);
+      main.appendChild(TP.el('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px' }, [resetBtn, status]));
+      main.appendChild(TP.el('h2', { className: 'tp-section', text: 'Status colours stay the same in every palette' }));
+      var pills = TP.el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' });
+      [['st-completed', '✓', 'Completed'], ['st-progress', '◐', 'In Progress'], ['st-pending', '○', 'Not Started'], ['st-hold', '❚❚', 'On Hold'], ['st-cancelled', '✕', 'Cancelled'], ['st-overdue', '!', 'Overdue']]
+        .forEach(function (s) { pills.appendChild(TP.el('span', { className: 'tp-pill ' + s[0], 'data-icon': s[1], text: s[2] })); });
+      main.appendChild(pills);
+    }
+  });
+})();
+</script>
+
+<script>
+/* TeamPlanner OS 2027 — ModTeam.html: Team Management.
+   The owner (Admin) adds, edits, deactivates and reactivates members; everyone else sees names and roles only.
+   The server enforces every rule (roster, gov.my domain, last active Admin). */
+(function () {
+  'use strict';
+  var TP = window.TP;
+  var ROLE_LABEL = { ADMIN: 'Admin (team leader)', MEMBER: 'Member', VIEWER: 'Viewer (read-only)', TEAM_LEADER: 'Team leader' };
+
+  function memberForm(existing, onSaved) {
+    var d = TP.drawer(existing ? 'Edit team member' : 'Add team member');
+    var key = existing ? 'member-' + existing.memberId : 'member-new';
+    var email = TP.el('input', { className: 'tp-input', type: 'email', autocomplete: 'off', inputmode: 'email', maxlength: '120', value: existing ? existing.email : '' });
+    var name = TP.el('input', { className: 'tp-input', type: 'text', maxlength: '80', value: existing ? existing.displayName : '' });
+    var unit = TP.el('input', { className: 'tp-input', type: 'text', maxlength: '80', value: existing ? existing.unit : '' });
+    var role = TP.el('select', { className: 'tp-select' }, ['MEMBER', 'VIEWER', 'ADMIN'].map(function (r) {
+      return TP.el('option', { value: r, text: ROLE_LABEL[r], selected: existing ? existing.role === r : r === 'MEMBER' });
+    }));
+    var form = TP.el('form', { novalidate: true }, [
+      TP.field('tm-email', 'Government email', email, 'Must be a gov.my address. Being on this list is what gives access.'),
+      TP.field('tm-name', 'Display name', name),
+      TP.field('tm-role', 'Role', role, 'Members edit only records where they are the PIC or the responsible person.'),
+      TP.field('tm-unit', 'Unit (optional)', unit)
+    ]);
+    d.body.appendChild(form);
+    var save = TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: existing ? 'Save changes' : 'Add member' });
+    d.foot.appendChild(TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Cancel', onclick: function () { d.close(); } }));
+    d.foot.appendChild(save);
+    function submit() {
+      save.disabled = true; save.textContent = 'Saving…';
+      TP.api('api_saveMember', { requestId: TP.requestIdFor(key), member: {
+        memberId: existing ? existing.memberId : undefined, expectedVersion: existing ? existing.rowVersion : undefined,
+        email: email.value, displayName: name.value, role: role.value, unit: unit.value } })
+        .then(function (data) { TP.settle(key); d.close(); onSaved(data.member, !existing); })
+        .catch(function (err) {
+          if (!err.retryable) TP.settle(key);
+          save.disabled = false; save.textContent = existing ? 'Save changes' : 'Add member';
+          TP.showFieldErrors(form, err.details && err.details.fields, { email: 'tm-email', displayName: 'tm-name', role: 'tm-role' });
+          TP.toast(err.message, { error: true });
+        });
+    }
+    save.addEventListener('click', submit);
+    form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+  }
+
+  function row(m, isAdmin, refresh) {
+    var meta = TP.el('div', { className: 'tp-member-meta' }, [
+      TP.el('span', { className: 'tp-pill tp-role', text: ROLE_LABEL[m.role] || m.role }),
+      TP.el('span', { className: 'tp-pill ' + (m.status === 'ACTIVE' ? 'st-active' : 'st-inactive'), 'data-icon': m.status === 'ACTIVE' ? '✓' : '✕', text: m.status === 'ACTIVE' ? 'Active' : 'Inactive' })
+    ]);
+    var info = TP.el('div', {}, [TP.el('p', { className: 'tp-member-name', text: m.displayName }), m.email ? TP.el('p', { className: 'tp-member-email', text: m.email }) : null, m.unit ? TP.el('p', { className: 'tp-muted', style: 'margin:0;font-size:.875rem', text: m.unit }) : null, meta]);
+    var li = TP.el('li', { className: 'tp-card tp-member' }, [TP.avatar(m), info]);
+    if (isAdmin) {
+      var actions = TP.el('div', { className: 'tp-member-actions' }, [
+        TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Edit', 'aria-label': 'Edit ' + m.displayName, onclick: function () { memberForm(m, refresh); } }),
+        TP.el('button', { type: 'button', className: 'tp-btn ' + (m.status === 'ACTIVE' ? 'tp-btn-danger' : 'tp-btn-secondary'),
+          text: m.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate', 'aria-label': (m.status === 'ACTIVE' ? 'Deactivate ' : 'Reactivate ') + m.displayName,
+          onclick: function () { toggle(m, refresh); } })
+      ]);
+      li.appendChild(actions);
+    }
+    return li;
+  }
+
+  function toggle(m, refresh) {
+    var deactivate = m.status === 'ACTIVE';
+    TP.confirm(deactivate ? 'Deactivate ' + m.displayName + '?' : 'Reactivate ' + m.displayName + '?',
+      deactivate ? 'They lose access to TeamPlanner immediately. Their records stay. Remember to also remove their Viewer access to the team workbook and attachments folder in Google Drive.'
+        : 'They can sign in to TeamPlanner again.', { danger: deactivate, confirmLabel: deactivate ? 'Deactivate' : 'Reactivate' })
+      .then(function (yes) {
+        if (!yes) return;
+        var key = 'status-' + m.memberId;
+        TP.api('api_setMemberStatus', { requestId: TP.requestIdFor(key), memberId: m.memberId, expectedVersion: m.rowVersion, status: deactivate ? 'INACTIVE' : 'ACTIVE' })
+          .then(function (data) { TP.settle(key); refresh(data.member); TP.toast(data.member.displayName + (deactivate ? ' deactivated.' : ' reactivated.')); })
+          .catch(function (err) { if (!err.retryable) TP.settle(key); TP.toast(err.message, { error: true }); });
+      });
+  }
+
+  TP.registerModule('team', {
+    show: function (main) {
+      var boot = TP.state.boot;
+      var isAdmin = boot.can.admin;
+      var head = TP.el('div', { className: 'tp-page-head' }, [TP.el('h1', { text: 'Team Management' })]);
+      var list = TP.el('ul', { className: 'tp-list', 'aria-label': 'Team members' });
+      function refresh(member) {
+        if (member) {
+          var i = boot.members.map(function (x) { return x.memberId; }).indexOf(member.memberId);
+          if (i === -1) boot.members.push(member); else boot.members[i] = member;
+        }
+        TP.clear(list);
+        boot.members.slice().sort(function (a, b) { return (a.status === b.status ? 0 : a.status === 'ACTIVE' ? -1 : 1) || a.displayName.localeCompare(b.displayName); })
+          .forEach(function (m) { list.appendChild(row(m, isAdmin, refresh)); });
+      }
+      if (isAdmin) head.appendChild(TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', onclick: function () { memberForm(null, refresh); } }, [TP.icon('plus'), TP.el('span', { text: 'Add member' })]));
+      main.appendChild(head);
+      main.appendChild(TP.el('p', { className: 'tp-lead', text: isAdmin
+        ? 'Only people on this list can open TeamPlanner. A gov.my email alone is not enough.'
+        : 'The people on the TeamPlanner team. Only the team leader can change this list.' }));
+      main.appendChild(list);
+      refresh();
+    }
+  });
+})();
+</script>
+
+<script>
+/* TeamPlanner OS 2027 — boot. Version <?= appVersion ?>. */
+(function () {
+  'use strict';
+  var TP = window.TP;
+  function start() {
+    TP.api('api_bootstrap').then(function (boot) {
+      TP.state.boot = boot;
+      TP.applyTheme(boot.prefs.effectiveThemeId);
+      TP.startShell();
+    }).catch(function (err) {
+      var main = TP.clear(TP.$('#tp-main'));
+      main.appendChild(TP.el('div', { className: 'tp-card', role: 'alert' }, [
+        TP.el('h1', { className: 'tp-section', style: 'margin-top:0', text: 'TeamPlanner could not load' }),
+        TP.el('p', { text: err.message }),
+        TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: 'Try again', onclick: start })
+      ]));
+    });
+  }
+  start();
 })();
 </script>
 </body>

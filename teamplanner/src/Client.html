@@ -1,0 +1,168 @@
+<script>
+/* TeamPlanner OS 2027 — Client.html (core). window.TP namespace, modelled on WorkPlanner's LP contract.
+   Rules: text only via textContent (no HTML-string rendering, no dynamic code, no browser storage); every write carries a request ID
+   that stays the same on retry until the request settles. */
+(function () {
+  'use strict';
+  var TP = window.TP = { modules: {}, state: { boot: null, route: null } };
+
+  TP.$ = function (sel, root) { return (root || document).querySelector(sel); };
+  TP.clear = function (node) { while (node && node.firstChild) node.removeChild(node.firstChild); return node; };
+  TP.el = function (tag, attrs, children) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'text') n.textContent = v;
+      else if (k === 'className') n.className = v;
+      else if (k.indexOf('on') === 0 && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : String(v));
+    });
+    (children || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  };
+  TP.icon = function (name, cls) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'tp-icon' + (cls ? ' ' + cls : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  };
+
+  /* ---------- request IDs (retry-safe) ---------- */
+  var pendingIds = {};
+  TP.uuid = function () { return window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); };
+  TP.requestIdFor = function (key) { if (!pendingIds[key]) pendingIds[key] = TP.uuid(); return pendingIds[key]; };
+  TP.settle = function (key) { delete pendingIds[key]; };
+
+  /* ---------- server calls ---------- */
+  var inflight = 0;
+  function progress(delta) {
+    inflight += delta;
+    var bar = TP.$('#tp-progress');
+    if (bar) bar.hidden = inflight <= 0;
+  }
+  /** Resolves with envelope.data; rejects with {code, message, retryable, details}. */
+  TP.api = function (name, payload) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      progress(1);
+      var timer = setTimeout(function () { if (done) return; done = true; progress(-1); reject({ code: 'TIMEOUT', message: 'The server took too long to answer. Check your connection and try again.', retryable: true }); }, 30000);
+      function finish(fn, v) { if (done) return; done = true; clearTimeout(timer); progress(-1); fn(v); }
+      try {
+        var runner = google.script.run
+          .withSuccessHandler(function (env) {
+            if (env && env.ok) finish(resolve, env.data);
+            else finish(reject, (env && env.error) || { code: 'INTERNAL', message: 'Unexpected answer from the server.', retryable: true });
+          })
+          .withFailureHandler(function () { finish(reject, { code: 'NETWORK', message: 'Could not reach TeamPlanner. Check your connection and try again.', retryable: true }); });
+        if (payload === undefined) runner[name](); else runner[name](payload);
+      } catch (e) {
+        finish(reject, { code: 'NETWORK', message: 'Could not reach TeamPlanner.', retryable: true });
+      }
+    });
+  };
+
+  /* ---------- toast ---------- */
+  TP.toast = function (message, opts) {
+    var o = opts || {};
+    var wrap = TP.$('#tp-toasts');
+    var t = TP.el('div', { className: 'tp-toast' + (o.error ? ' is-error' : ''), role: o.error ? 'alert' : 'status' }, [TP.el('span', { text: message })]);
+    if (o.actionLabel && o.onAction) t.appendChild(TP.el('button', { type: 'button', text: o.actionLabel, onclick: function () { t.remove(); o.onAction(); } }));
+    wrap.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, o.error ? 8000 : 4000);
+  };
+
+  /* ---------- drawer ---------- */
+  var openDrawer = null;
+  TP.drawer = function (title, opts) {
+    var o = opts || {};
+    var lastFocus = document.activeElement;
+    var backdrop = TP.el('div', { className: 'tp-backdrop' });
+    var titleId = 'd' + TP.uuid().slice(0, 8);
+    var body = TP.el('div', { className: 'tp-drawer-body' });
+    var foot = TP.el('div', { className: 'tp-drawer-foot' });
+    var closeBtn = TP.el('button', { type: 'button', className: 'tp-iconbtn', 'aria-label': 'Close' }, [TP.icon('close')]);
+    var root = TP.el('div', { className: 'tp-drawer' + (o.className ? ' ' + o.className : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
+      TP.el('div', { className: 'tp-drawer-head' }, [TP.el('h2', { id: titleId, text: title }), closeBtn]), body
+    ]);
+    if (o.footer !== false) root.appendChild(foot);
+    var api = {
+      root: root, body: body, foot: foot,
+      close: function () {
+        if (o.beforeClose && o.beforeClose() === false) return;
+        backdrop.remove(); root.remove(); document.removeEventListener('keydown', onKey);
+        openDrawer = null;
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+    };
+    function onKey(e) {
+      if (e.key === 'Escape') api.close();
+      if (e.key === 'Tab') {
+        var f = root.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    }
+    closeBtn.addEventListener('click', api.close);
+    backdrop.addEventListener('click', api.close);
+    if (openDrawer) openDrawer.close();
+    document.body.appendChild(backdrop);
+    document.body.appendChild(root);
+    document.addEventListener('keydown', onKey);
+    openDrawer = api;
+    setTimeout(function () { closeBtn.focus(); }, 0);
+    return api;
+  };
+
+  /** Accessible confirm dialog. Resolves true/false. */
+  TP.confirm = function (title, message, opts) {
+    var o = opts || {};
+    return new Promise(function (resolve) {
+      var answered = false;
+      var d = TP.drawer(title, { beforeClose: function () { if (!answered) { answered = true; resolve(false); } } });
+      d.body.appendChild(TP.el('p', { text: message }));
+      d.foot.appendChild(TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Cancel', onclick: function () { d.close(); } }));
+      d.foot.appendChild(TP.el('button', { type: 'button', className: 'tp-btn ' + (o.danger ? 'tp-btn-danger' : 'tp-btn-primary'), text: o.confirmLabel || 'Confirm',
+        onclick: function () { answered = true; resolve(true); d.close(); } }));
+    });
+  };
+
+  /** Field-level error display for forms built with TP.field. */
+  TP.field = function (id, label, input, hint) {
+    input.id = id;
+    input.setAttribute('aria-describedby', id + '-err');
+    return TP.el('div', { className: 'tp-field' }, [TP.el('label', { for: id, text: label }), input,
+      hint ? TP.el('p', { className: 'tp-muted', text: hint, style: 'margin:0;font-size:.875rem' }) : null,
+      TP.el('p', { className: 'tp-field-error', id: id + '-err', 'aria-live': 'polite' })]);
+  };
+  TP.showFieldErrors = function (root, fields, map) {
+    root.querySelectorAll('.tp-field-error').forEach(function (p) { p.textContent = ''; });
+    root.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+    Object.keys(fields || {}).forEach(function (k) {
+      var id = map[k]; if (!id) return;
+      var input = TP.$('#' + id, root); var err = TP.$('#' + id + '-err', root);
+      if (input) input.setAttribute('aria-invalid', 'true');
+      if (err) err.textContent = fields[k];
+    });
+  };
+
+  /* ---------- modules & routing ---------- */
+  TP.registerModule = function (name, mod) { TP.modules[name] = mod; };
+  TP.member = function (id) { return (TP.state.boot.members || []).filter(function (m) { return m.memberId === id; })[0] || null; };
+  TP.avatar = function (m) {
+    var a = TP.el('span', { className: 'tp-avatar', 'aria-hidden': 'true', text: (m && m.shortName) || '?' });
+    if (m && m.avatarColor && /^#[0-9A-Fa-f]{6}$/.test(m.avatarColor)) a.style.backgroundColor = m.avatarColor;
+    return a;
+  };
+  TP.applyTheme = function (id) {
+    document.documentElement.setAttribute('data-theme', id);
+    var meta = TP.$('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--tp-primary-dark').trim());
+  };
+})();
+</script>

@@ -1,5 +1,8 @@
 # TeamPlanner Sprint 0 — Mode B spike (S0-3) and Drive check (S0-4)
 
+> **Beginner version:** the owner has a step-by-step Google Doc, "TP_ModeB_Test_Guide_v1.0", and a results sheet, "TP_ModeB_Test_Results_v1.0", in the private Drive folder "04 — Testing & Deployment". Use those. This file is the short technical version.
+> **Paste only three files**, from `spike/mode-b/paste/` (built by `npm run spike`): `appsscript.json`, `Code.gs` (all-in-one) and `Index.html`.
+
 **Purpose:** prove, with real accounts, that Mode B works before any app code depends on it. Mode B means the app runs as each person, they read with **Viewer** access, and writes go through an owner-run "Writer" that checks their Google token. Owner decision D-T01.
 
 **What you need:** about 30 minutes on your laptop. Two colleagues who agree to help:
@@ -21,10 +24,9 @@ Each tester uses an iPhone (Safari) or a laptop.
 ## 2. Create the Apps Script project
 1. Go to https://script.google.com → **New project** and rename it `TeamPlanner spike S0-3`.
 2. ⚙ **Project Settings** → tick **Show "appsscript.json" manifest file in editor**.
-3. Back in the **Editor**, paste in four files from this folder (`teamplanner/spike/mode-b/`) on GitHub. Use "Raw", then select all and copy:
+3. Back in the **Editor**, paste in the three files from `teamplanner/spike/mode-b/paste/` on GitHub. Use "Raw", then select all and copy:
    - `appsscript.json`: replace its contents.
-   - `Code.gs`: replace its contents.
-   - Choose **+** → Script, name it `Validation`, and paste `Validation.gs`.
+   - `Code.gs`: replace its contents. It already includes the validation rules.
    - Choose **+** → HTML, name it `Index`, and paste `Index.html`.
 4. Click **Save** (💾).
 
@@ -34,6 +36,7 @@ Each tester uses an iPhone (Safari) or a laptop.
 | `OWNER_EMAIL` | your MOH email |
 | `ALLOWED_DOMAINS` | `gov.my` |
 | `TESTER_EMAILS` | your email, Tester M's email, Tester H's email (comma separated) |
+| (note) | Hospital-domain testers may see "Google hasn't verified this app". They choose Advanced → Go to … (unsafe). If they see "Access blocked", record it: that is an ICT finding. |
 | `TEST_SHEET_ID` | the ID from step 1.4 |
 | `WRITER_URL` | leave empty for now (step 5) |
 

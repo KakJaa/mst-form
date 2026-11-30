@@ -1,12 +1,12 @@
 /**
  * TeamPlanner OS 2027 — Config.gs
- * Constants shared by every server file. Sprint 0: foundation only (no public endpoints yet).
+ * Constants shared by every server file.
  * Access mode B is the owner's decision (D-T01): Front executes as the user and reads with
  * Viewer access; every write is relayed to the Writer deployment, which executes as the owner.
  */
 var APP = {
   NAME: 'TeamPlanner OS 2027',
-  VERSION: '0.0.1-sprint0',
+  VERSION: '0.1.0-sprint1a',
   SCHEMA_VERSION: 1,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   ACCESS_MODE: 'B'

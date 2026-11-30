@@ -1,0 +1,104 @@
+<script>
+/* TeamPlanner OS 2027 — ModTeam.html: Team Management.
+   The owner (Admin) adds, edits, deactivates and reactivates members; everyone else sees names and roles only.
+   The server enforces every rule (roster, gov.my domain, last active Admin). */
+(function () {
+  'use strict';
+  var TP = window.TP;
+  var ROLE_LABEL = { ADMIN: 'Admin (team leader)', MEMBER: 'Member', VIEWER: 'Viewer (read-only)', TEAM_LEADER: 'Team leader' };
+
+  function memberForm(existing, onSaved) {
+    var d = TP.drawer(existing ? 'Edit team member' : 'Add team member');
+    var key = existing ? 'member-' + existing.memberId : 'member-new';
+    var email = TP.el('input', { className: 'tp-input', type: 'email', autocomplete: 'off', inputmode: 'email', maxlength: '120', value: existing ? existing.email : '' });
+    var name = TP.el('input', { className: 'tp-input', type: 'text', maxlength: '80', value: existing ? existing.displayName : '' });
+    var unit = TP.el('input', { className: 'tp-input', type: 'text', maxlength: '80', value: existing ? existing.unit : '' });
+    var role = TP.el('select', { className: 'tp-select' }, ['MEMBER', 'VIEWER', 'ADMIN'].map(function (r) {
+      return TP.el('option', { value: r, text: ROLE_LABEL[r], selected: existing ? existing.role === r : r === 'MEMBER' });
+    }));
+    var form = TP.el('form', { novalidate: true }, [
+      TP.field('tm-email', 'Government email', email, 'Must be a gov.my address. Being on this list is what gives access.'),
+      TP.field('tm-name', 'Display name', name),
+      TP.field('tm-role', 'Role', role, 'Members edit only records where they are the PIC or the responsible person.'),
+      TP.field('tm-unit', 'Unit (optional)', unit)
+    ]);
+    d.body.appendChild(form);
+    var save = TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: existing ? 'Save changes' : 'Add member' });
+    d.foot.appendChild(TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Cancel', onclick: function () { d.close(); } }));
+    d.foot.appendChild(save);
+    function submit() {
+      save.disabled = true; save.textContent = 'Saving…';
+      TP.api('api_saveMember', { requestId: TP.requestIdFor(key), member: {
+        memberId: existing ? existing.memberId : undefined, expectedVersion: existing ? existing.rowVersion : undefined,
+        email: email.value, displayName: name.value, role: role.value, unit: unit.value } })
+        .then(function (data) { TP.settle(key); d.close(); onSaved(data.member, !existing); })
+        .catch(function (err) {
+          if (!err.retryable) TP.settle(key);
+          save.disabled = false; save.textContent = existing ? 'Save changes' : 'Add member';
+          TP.showFieldErrors(form, err.details && err.details.fields, { email: 'tm-email', displayName: 'tm-name', role: 'tm-role' });
+          TP.toast(err.message, { error: true });
+        });
+    }
+    save.addEventListener('click', submit);
+    form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+  }
+
+  function row(m, isAdmin, refresh) {
+    var meta = TP.el('div', { className: 'tp-member-meta' }, [
+      TP.el('span', { className: 'tp-pill tp-role', text: ROLE_LABEL[m.role] || m.role }),
+      TP.el('span', { className: 'tp-pill ' + (m.status === 'ACTIVE' ? 'st-active' : 'st-inactive'), 'data-icon': m.status === 'ACTIVE' ? '✓' : '✕', text: m.status === 'ACTIVE' ? 'Active' : 'Inactive' })
+    ]);
+    var info = TP.el('div', {}, [TP.el('p', { className: 'tp-member-name', text: m.displayName }), m.email ? TP.el('p', { className: 'tp-member-email', text: m.email }) : null, m.unit ? TP.el('p', { className: 'tp-muted', style: 'margin:0;font-size:.875rem', text: m.unit }) : null, meta]);
+    var li = TP.el('li', { className: 'tp-card tp-member' }, [TP.avatar(m), info]);
+    if (isAdmin) {
+      var actions = TP.el('div', { className: 'tp-member-actions' }, [
+        TP.el('button', { type: 'button', className: 'tp-btn tp-btn-secondary', text: 'Edit', 'aria-label': 'Edit ' + m.displayName, onclick: function () { memberForm(m, refresh); } }),
+        TP.el('button', { type: 'button', className: 'tp-btn ' + (m.status === 'ACTIVE' ? 'tp-btn-danger' : 'tp-btn-secondary'),
+          text: m.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate', 'aria-label': (m.status === 'ACTIVE' ? 'Deactivate ' : 'Reactivate ') + m.displayName,
+          onclick: function () { toggle(m, refresh); } })
+      ]);
+      li.appendChild(actions);
+    }
+    return li;
+  }
+
+  function toggle(m, refresh) {
+    var deactivate = m.status === 'ACTIVE';
+    TP.confirm(deactivate ? 'Deactivate ' + m.displayName + '?' : 'Reactivate ' + m.displayName + '?',
+      deactivate ? 'They lose access to TeamPlanner immediately. Their records stay. Remember to also remove their Viewer access to the team workbook and attachments folder in Google Drive.'
+        : 'They can sign in to TeamPlanner again.', { danger: deactivate, confirmLabel: deactivate ? 'Deactivate' : 'Reactivate' })
+      .then(function (yes) {
+        if (!yes) return;
+        var key = 'status-' + m.memberId;
+        TP.api('api_setMemberStatus', { requestId: TP.requestIdFor(key), memberId: m.memberId, expectedVersion: m.rowVersion, status: deactivate ? 'INACTIVE' : 'ACTIVE' })
+          .then(function (data) { TP.settle(key); refresh(data.member); TP.toast(data.member.displayName + (deactivate ? ' deactivated.' : ' reactivated.')); })
+          .catch(function (err) { if (!err.retryable) TP.settle(key); TP.toast(err.message, { error: true }); });
+      });
+  }
+
+  TP.registerModule('team', {
+    show: function (main) {
+      var boot = TP.state.boot;
+      var isAdmin = boot.can.admin;
+      var head = TP.el('div', { className: 'tp-page-head' }, [TP.el('h1', { text: 'Team Management' })]);
+      var list = TP.el('ul', { className: 'tp-list', 'aria-label': 'Team members' });
+      function refresh(member) {
+        if (member) {
+          var i = boot.members.map(function (x) { return x.memberId; }).indexOf(member.memberId);
+          if (i === -1) boot.members.push(member); else boot.members[i] = member;
+        }
+        TP.clear(list);
+        boot.members.slice().sort(function (a, b) { return (a.status === b.status ? 0 : a.status === 'ACTIVE' ? -1 : 1) || a.displayName.localeCompare(b.displayName); })
+          .forEach(function (m) { list.appendChild(row(m, isAdmin, refresh)); });
+      }
+      if (isAdmin) head.appendChild(TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', onclick: function () { memberForm(null, refresh); } }, [TP.icon('plus'), TP.el('span', { text: 'Add member' })]));
+      main.appendChild(head);
+      main.appendChild(TP.el('p', { className: 'tp-lead', text: isAdmin
+        ? 'Only people on this list can open TeamPlanner. A gov.my email alone is not enough.'
+        : 'The people on the TeamPlanner team. Only the team leader can change this list.' }));
+      main.appendChild(list);
+      refresh();
+    }
+  });
+})();
+</script>
