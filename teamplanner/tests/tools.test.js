@@ -33,3 +33,13 @@ test('preview: renders all scriptlets, injects the DEMO banner runtime, escapes 
 test('spike Validation.gs is an exact copy of src/Validation.gs (one rule, two places)', () => {
   assert.equal(fs.readFileSync(path.join(ROOT, 'spike', 'mode-b', 'Validation.gs'), 'utf8'), fs.readFileSync(path.join(ROOT, 'src', 'Validation.gs'), 'utf8'));
 });
+
+test('spike paste kit: exactly three files, all-in-one Code.gs parses and behaves like the multi-file kit', () => {
+  require('../tools/build-spike').build();
+  const dir = path.join(ROOT, 'spike', 'mode-b', 'paste');
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['Code.gs', 'Index.html', 'appsscript.json']);
+  const code = fs.readFileSync(path.join(dir, 'Code.gs'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(code));
+  for (const fn of ['function doPost(', 'function verifyUserToken_(', 'function emailDomainAllowed_(']) assert.ok(code.includes(fn), fn);
+  assert.equal(fs.readFileSync(path.join(dir, 'appsscript.json'), 'utf8'), fs.readFileSync(path.join(ROOT, 'spike', 'mode-b', 'appsscript.json'), 'utf8'));
+});
