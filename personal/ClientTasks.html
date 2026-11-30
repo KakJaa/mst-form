@@ -1,5 +1,5 @@
 <script>
-/* LifePlanner OS v2 — ClientTasks.html (module "tasks": My Tasks home page)
+/* WorkPlanner v2 — ClientTasks.html (module "tasks": My Tasks home page)
  * Sections: Overdue / Today / Upcoming / Unscheduled / Completed.
  * Progress = completed eligible tasks due today ÷ eligible tasks due today (server computed).
  * Project tasks assigned to me appear as linked records (kind 'project_task'). No export here. */
@@ -62,6 +62,14 @@
     var body = q('body');
     if (!S.data) { clear(body); body.appendChild(el('div', { className: 'skeleton-list', 'aria-label': 'Loading tasks' }, [el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' })])); }
     var f = S.filters;
+    var pre = LP.state.boot && LP.state.boot.myTasks;
+    if (pre && !S.data && !f.search && !activeFilterCount()) {
+      // First paint uses the list that came with the app (no extra server call).
+      LP.state.boot.myTasks = null;
+      S.data = pre;
+      render();
+      return Promise.resolve();
+    }
     var query = { search: f.search, categories: f.categories, tagIds: f.tagIds, tagMode: f.tagMode, priorities: f.priorities, statuses: f.statuses };
     return api('listMyTasks', query).then(function (data) {
       if (my !== S.seq) return;
@@ -157,20 +165,42 @@
     S.busy[key] = true;
     return LP.runAction(key, call).then(function (r) {
       if (okMsg) toast(okMsg);
-      return load().then(function () { return r; });
+      load(); // refresh in the background; the screen already shows the change
+      return r;
     }).catch(function (e) {
-      if (e.code === 'CONFLICT') { toast('This task was changed elsewhere. The list has been refreshed — please try again.', true); load(); }
+      if (e.code === 'CONFLICT') toast('This task was changed elsewhere. The list has been refreshed — please try again.', true);
       else toast(e.message || 'Could not save. Please retry.', true);
+      load(); // always show the true saved state after a failure
       return null;
     }).then(function (r) { delete S.busy[key]; return r; });
+  }
+  /* Instant feedback: tick the row and update today's progress locally, then confirm with the server.
+   * If the server refuses, the list is reloaded so the screen shows the true saved state. */
+  function optimisticToggle(t, to) {
+    var d = S.data; if (!d) return;
+    var td = today();
+    var wasDone = t.status === 'completed';
+    t.status = to;
+    if (t.kind !== 'project_task' && t.dueDate === td && d.progress) {
+      var p = d.progress;
+      p.completed = Math.max(0, Math.min(p.total, p.completed + (to === 'completed' ? 1 : wasDone ? -1 : 0)));
+      p.remaining = p.total - p.completed;
+      p.percent = p.total ? Math.round((p.completed / p.total) * 100) : null;
+    }
+    render();
   }
   function toggleDone(t, button) {
     var to = t.status === 'completed' ? (t.kind === 'project_task' ? 'in_progress' : 'pending') : 'completed';
     if (button) button.disabled = true;
+    if (LP.state.view === 'tasks') optimisticToggle(t, to);
     var p = t.kind === 'project_task'
       ? mutate('pt:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setProjectTaskStatus', t.id, to, t.version, rid); }, to === 'completed' ? 'Project task completed.' : 'Marked not done.')
       : mutate('task:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setTaskStatus', t.id, to, {}, t.version, rid); }, to === 'completed' ? 'Done! Nice work.' : 'Marked not done.');
-    return p.then(function (r) { if (button) button.disabled = false; return r; });
+    return p.then(function (r) {
+      if (r && r.task && r.task.version) t.version = r.task.version; // allow an immediate second tap
+      if (button) button.disabled = false;
+      return r;
+    });
   }
 
   /* ---------------- Filters ---------------- */

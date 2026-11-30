@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Activities.gs (Module 2: Activities, the work logbook)
+ * WorkPlanner v2 — Activities.gs (Module 2: Activities, the work logbook)
  * One row per activity (single- or multi-day). Attendance and completion are
  * separate. Future activities are never auto-classified as not attended.
  * filterActivities_ / validateActivityFilters_ / activityIndex_ are the SHARED

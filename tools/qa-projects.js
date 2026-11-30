@@ -22,7 +22,7 @@ function render(file, depth = 0) {
   if (!fs.existsSync(p)) { missing.push(file); return ''; }
   let html = fs.readFileSync(p, 'utf8');
   html = html.replace(/<\?!=\s*include_\('([A-Za-z]+)'\)\s*\?>/g, (_, n) => render(n + '.html', depth + 1));
-  return html.replace(/<\?=\s*appName\s*\?>/g, 'LifePlanner').replace(/<\?=\s*appVersion\s*\?>/g, 'qa');
+  return html.replace(/<\?=\s*appName\s*\?>/g, 'WorkPlanner').replace(/<\?=\s*appVersion\s*\?>/g, 'qa');
 }
 
 function runtime() {
@@ -72,7 +72,7 @@ ${code}
 function build() {
   fs.mkdirSync(OUT, { recursive: true });
   let index = render('Index.html');
-  const marker = '<script>\n/* LifePlanner OS v2 — Client.html';
+  const marker = '<script>\n/* WorkPlanner v2 — Client.html';
   if (!index.includes(marker)) throw new Error('Client script marker not found');
   index = index.replace(marker, () => '<script>\n' + runtime().replace(/<\/script/gi, '<\\/script') + '\n</script>\n' + marker);
   fs.writeFileSync(path.join(OUT, 'index.html'), index);

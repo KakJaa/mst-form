@@ -1,5 +1,5 @@
 <script>
-/* LifePlanner OS v2 — ClientShared.html
+/* WorkPlanner v2 — ClientShared.html
  * Shared form components (tag picker, category picker, reference URL editor),
  * record files + links (all record types), Category Manager, Tag Manager,
  * Archive & deleted, Migration review and Backups. Uses window.LP (Client.html).
@@ -563,16 +563,20 @@
     var cats = [];
     var showArchived = false;
     function load() {
-      clear(d.body);
-      d.body.appendChild(el('p', { className: 'muted', text: 'Loading categories…' }));
-      api('listCategories', { includeArchived: true, withUsage: true }).then(function (l) { cats = l; setBootCategories(l); render(); })
+      cats = catsLib().slice(); // show instantly; usage counts arrive a moment later
+      render();
+      api('listCategories', { includeArchived: true, withUsage: true }).then(function (l) { cats = l; setBootCategories(l); if (!d.root.hidden) render(); })
         .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not load categories.' })); });
     }
     function after(r, message) { cats = r.categories; setBootCategories(r.categories); render(); if (message) toast(message); refreshModule(); }
     function render() {
+      var prev = d.body.querySelector('.cat-create input[type=text]');
+      var keep = prev ? prev.value : '';
+      var hadFocus = prev && document.activeElement === prev;
       clear(d.body);
       // create form
-      var name = el('input', { type: 'text', maxlength: '40', placeholder: 'New category name' });
+      var name = el('input', { type: 'text', maxlength: '40', placeholder: 'New category name', value: keep });
+      if (hadFocus) setTimeout(function () { name.focus(); }, 0);
       var color = el('input', { type: 'color', value: '#597DBA', 'aria-label': 'Colour' });
       var add = el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, [icon('plus'), 'Add']);
       var err = errorBox();
@@ -593,34 +597,21 @@
       toggle.firstChild.checked = showArchived;
       toggle.firstChild.addEventListener('change', function () { showArchived = toggle.firstChild.checked; render(); });
       d.body.appendChild(toggle);
-      var active = cats.filter(function (c) { return !c.archived; });
       var list = el('div', { className: 'manager-list' });
       cats.filter(function (c) { return showArchived || !c.archived; }).forEach(function (c) {
-        var idx = active.indexOf(c);
         var dot = el('span', { className: 'cat-dot' }); dot.style.background = c.color;
         var u = typeof c.usage === 'number' ? c.usage : 0;
-        var up = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Move ' + c.name + ' up', disabled: c.archived || idx <= 0 }, [icon('arrow', 'rot-up')]);
-        var down = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Move ' + c.name + ' down', disabled: c.archived || idx === -1 || idx >= active.length - 1 }, [icon('arrow', 'rot-down')]);
-        up.addEventListener('click', function () { move(idx, -1); });
-        down.addEventListener('click', function () { move(idx, 1); });
-        var edit = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Edit']);
+        var edit = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-label': 'Edit ' + c.name }, ['Edit']);
         edit.addEventListener('click', function () { editCategory(c); });
         list.appendChild(el('div', { className: 'manager-row' + (c.archived ? ' is-archived' : '') }, [
           dot, icon(c.icon || 'tag'),
           el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: c.name + (c.archived ? ' (archived)' : '') }),
-            el('div', { className: 'muted small', text: typeof c.usage === 'number' ? plural(u, 'record') : '' })]),
-          el('div', { className: 'doc-actions' }, [up, down, edit])
+            el('div', { className: 'muted small', text: typeof c.usage === 'number' ? (u ? plural(u, 'record') : 'Not used — can be deleted') : '' })]),
+          el('div', { className: 'doc-actions' }, [edit])
         ]));
       });
       d.body.appendChild(list);
-      d.body.appendChild(el('p', { className: 'hint', text: 'Renaming or recolouring updates every record because records store the category ID. Archiving hides a category from new entries but keeps history. Merging moves all records to another category.' }));
-    }
-    function move(idx, delta) {
-      var active = cats.filter(function (c) { return !c.archived; }).map(function (c) { return c.id; });
-      var j = idx + delta; if (j < 0 || j >= active.length) return;
-      var t = active[idx]; active[idx] = active[j]; active[j] = t;
-      runAction('cat:order:' + active.join(','), function (rid) { return api('reorderCategories', active, rid); })
-        .then(function (r) { after(r); }).catch(function (e) { toast(e.message || 'Could not reorder.', true); });
+      d.body.appendChild(el('p', { className: 'hint', text: 'Categories are listed A–Z. Renaming or recolouring updates every record. Delete removes a category nobody uses (e.g. added by mistake). For a category in use, Merge moves its records to another category, or Archive hides it from new entries.' }));
     }
     function editCategory(c) {
       var e = LP.drawer('cat-edit-drawer', 'Edit category');
@@ -641,7 +632,7 @@
           .then(function () { save.disabled = false; });
       });
       e.body.appendChild(form);
-      var lifecycle = el('section', { className: 'card drawer-section' }, [el('h3', { text: c.archived ? 'Reactivate' : 'Archive or merge' })]);
+      var lifecycle = el('section', { className: 'card drawer-section' }, [el('h3', { text: c.archived ? 'Reactivate or delete' : 'Archive, delete or merge' })]);
       var arch = btn(c.archived ? 'Reactivate category' : 'Archive category', 'btn-secondary', 'archive');
       arch.addEventListener('click', function () {
         var go = c.archived ? Promise.resolve(true) : LP.confirm('Archive "' + c.name + '"? Existing records keep it; it is hidden from new entries.', { okText: 'Archive' });
@@ -653,6 +644,21 @@
         });
       });
       lifecycle.appendChild(arch);
+      var del = btn('Delete permanently', 'btn-danger', 'trash');
+      del.addEventListener('click', function () {
+        LP.confirm('Delete "' + c.name + '" permanently? This only works if no task, activity or project uses it. It cannot be undone.', { okText: 'Delete', danger: true }).then(function (ok) {
+          if (!ok) return;
+          del.disabled = true;
+          runAction('cat:delete:' + c.id + ':' + c.version, function (rid4) { return api('deleteCategory', c.id, c.version, rid4); })
+            .then(function (r) { e.close(); after(r, 'Category deleted.'); })
+            .catch(function (x) { del.disabled = false; showErr(err, x.message || 'Could not delete.'); });
+        });
+      });
+      if (typeof c.usage === 'number' && c.usage > 0) {
+        lifecycle.appendChild(el('p', { className: 'hint', text: 'Used by ' + plural(c.usage, 'record') + '. To remove it, merge it into another category below (or archive it).' }));
+      } else {
+        lifecycle.appendChild(del);
+      }
       if (!c.archived) {
         var target = select([['', 'Merge into…']].concat(cats.filter(function (o) { return !o.archived && o.id !== c.id; }).map(function (o) { return [o.id, o.name]; })), '');
         var merge = btn('Merge', 'btn-danger btn-sm');

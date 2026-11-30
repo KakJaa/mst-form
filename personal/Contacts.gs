@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Contacts.gs (Module 4: Contacts used by the Project Planner)
+ * WorkPlanner v2 — Contacts.gs (Module 4: Contacts used by the Project Planner)
  * A private address book inside the caller's own workbook. A contact is only a
  * name/email label for assignments and project emails: assigning a contact
  * NEVER grants anyone access to the workspace, the workbook or Drive files.

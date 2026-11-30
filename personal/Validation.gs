@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Validation.gs
+ * WorkPlanner — Validation.gs
  * Pure, deterministic helpers (no Google services). Unit-tested locally.
  * All helpers end with "_" so google.script.run cannot call them.
  */

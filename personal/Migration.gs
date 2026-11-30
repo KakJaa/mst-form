@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Migration.gs  (schema v2 -> v3, Work Management Edition)
+ * WorkPlanner v2 — Migration.gs  (schema v2 -> v3, Work Management Edition)
  * Step 1 (automatic, non-destructive): backup copy, add tabs/columns, seed the
  * 14 official categories, archive UNREFERENCED v1 lifestyle categories.
  * Step 2 (user-approved): classify each legacy Tasks row as My Task or Activity.
@@ -11,7 +11,7 @@
 function backupCopy_(ss, label) {
   var folder = backupsFolderId_(ss);
   var now = localNow_();
-  var name = 'LifePlanner backup ' + now.date + ' ' + now.time.replace(':', '') + (label ? ' (' + label + ')' : '');
+  var name = 'WorkPlanner backup ' + now.date + ' ' + now.time.replace(':', '') + (label ? ' (' + label + ')' : '');
   var copy = Drive.Files.copy({ name: name, parents: [folder] }, userProps_().getProperty(USER_PROP.SPREADSHEET_ID));
   writeSettings_(ss, { last_backup_at: nowIso_() });
   return { id: copy.id, name: name };

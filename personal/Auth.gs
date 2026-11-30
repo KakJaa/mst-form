@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Auth.gs
+ * WorkPlanner — Auth.gs
  * Identity + invite allowlist. Google handles sign-in; this app never sees
  * passwords or OAuth tokens. Fails closed whenever identity is unavailable.
  */
@@ -63,6 +63,6 @@ function emailInDomains_(email, domains) {
 
 function checkAllowlist_(email) {
   if (!isAllowed_(email, getAccessConfig_())) {
-    fail_(ERR.ACCESS_DENIED, 'This Google account has not been invited to this LifePlanner app.');
+    fail_(ERR.ACCESS_DENIED, 'This Google account has not been invited to this WorkPlanner app.');
   }
 }

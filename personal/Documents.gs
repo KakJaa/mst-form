@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Documents.gs (Sprint 4)
+ * WorkPlanner — Documents.gs (Sprint 4)
  * Private Drive attachments + web links + receipt metadata.
  *  - One file per call (base64 from the browser; see DECISIONS D-014).
  *  - Validated by extension, MIME and file signature ("magic bytes"); size cap.
@@ -169,7 +169,7 @@ function monthFolderId_(ss) {
     } catch (e) { /* recreate below */ }
   }
   var docsRoot = userProps_().getProperty(USER_PROP.DOCUMENTS_FOLDER_ID);
-  if (!docsRoot) fail_(ERR.STORAGE_ERROR, 'Your Documents folder is missing. Reopen LifePlanner to repair setup.');
+  if (!docsRoot) fail_(ERR.STORAGE_ERROR, 'Your Documents folder is missing. Reopen WorkPlanner to repair setup.');
   var id = driveCreate_(month, MIME_FOLDER, docsRoot);
   var v = {}; v[key] = id;
   writeSettings_(ss, v);

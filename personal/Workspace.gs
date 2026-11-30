@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Workspace.gs
+ * WorkPlanner — Workspace.gs
  * Per-user private workspace: one workbook + one Drive folder tree owned by
  * the signed-in account. IDs are stored ONLY in that account's User Properties
  * and resolved server-side on every call. Provisioning is idempotent,
@@ -13,8 +13,9 @@ function userProps_() {
 function withUserLock_(fn) {
   var lock = LockService.getUserLock();
   if (!lock.tryLock(APP.LOCK_TIMEOUT_MS)) {
-    fail_(ERR.BUSY, 'Another LifePlanner action is still running. Please try again.', true);
+    fail_(ERR.BUSY, 'Another WorkPlanner action is still running. Please try again.', true);
   }
+  resetExecCache_(); // never decide a write from data read before the lock
   try {
     return fn();
   } finally {
@@ -61,13 +62,36 @@ function openOwnedFile_(id, identity, kind) {
     fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' is not the expected type.');
   }
   if (meta.trashed) {
-    fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' is in the Drive trash. Restore it from Drive, then reopen LifePlanner.');
+    fail_(ERR.STORAGE_ERROR, 'Your private workspace ' + kind + ' is in the Drive trash. Restore it from Drive, then reopen WorkPlanner.');
   }
   var owners = (meta.owners || []).map(function (o) { return normalizeEmail_(o.emailAddress); });
   if (owners.indexOf(identity.email) === -1) {
-    fail_(ERR.STORAGE_ERROR, 'Workspace ownership check failed. LifePlanner only uses storage owned by your account.');
+    fail_(ERR.STORAGE_ERROR, 'Workspace ownership check failed. WorkPlanner only uses storage owned by your account.');
   }
   return meta;
+}
+
+/**
+ * The ownership/trash check costs a Drive API call. Remember a successful check
+ * for 10 minutes in this user's private script cache (CacheService user cache is
+ * per user and per script). A failed check is never cached.
+ */
+var OWNERSHIP_CACHE_SECONDS = 600;
+function verifyOwnedWorkbookCached_(ssId, identity) {
+  var cache = null, key = 'own:' + ssId + ':' + identity.email;
+  try { cache = CacheService.getUserCache(); } catch (e) { cache = null; }
+  if (cache && cache.get(key) === '1') return;
+  openOwnedFile_(ssId, identity, 'workbook');
+  if (cache) { try { cache.put(key, '1', OWNERSHIP_CACHE_SECONDS); } catch (e) { /* cache is optional */ } }
+}
+
+/** Opening the app always re-checks ownership/trash (and refreshes the cache). */
+function forgetOwnershipCheck_() {
+  try {
+    var ssId = userProps_().getProperty(USER_PROP.SPREADSHEET_ID);
+    var email = requireIdentity_().email;
+    if (ssId) CacheService.getUserCache().remove('own:' + ssId + ':' + email);
+  } catch (e) { /* cache is optional */ }
 }
 
 /** Report (not change) sharing: 'private' if only individual people have access, else 'link_shared'. */
@@ -96,7 +120,7 @@ function requireWorkspace_() {
   }
   var ssId = props.getProperty(USER_PROP.SPREADSHEET_ID);
   if (!ssId) fail_(ERR.NOT_PROVISIONED, 'Your private workspace is not set up yet.');
-  openOwnedFile_(ssId, identity, 'workbook');
+  verifyOwnedWorkbookCached_(ssId, identity);
   var ss;
   try {
     ss = SpreadsheetApp.openById(ssId);
@@ -150,7 +174,7 @@ function provisionWorkspace_(identity, input) {
   } catch (err) {
     if (err instanceof AppError_) throw err;
     var detail = safeErrorDetail_(err);
-    try { console.error('LifePlanner setup failed at step ' + step + ': ' + detail); } catch (e) { /* ignore */ }
+    try { console.error('WorkPlanner setup failed at step ' + step + ': ' + detail); } catch (e) { /* ignore */ }
     throw new AppError_(ERR.STORAGE_ERROR,
       'Setup could not finish (step: ' + step + '). Google said: ' + detail, true);
   }

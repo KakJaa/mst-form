@@ -40,15 +40,15 @@ function build() {
     .replace('/*__PUBLIC_FNS__*/', () => [...code.matchAll(/^function ([A-Za-z][A-Za-z0-9]*[A-Za-z0-9])\(/gm)]
       .map((m) => m[1]).filter((n) => !n.endsWith('_') && n !== 'doGet').map((n) => n + ': ' + n).join(', '))
     .replace(/<\/script/gi, '<\\/script');
-  let index = render('Index.html', { appName: 'LifePlanner', appVersion: 'preview' });
-  const marker = '<script>\n/* LifePlanner OS v2 — Client.html';
+  let index = render('Index.html', { appName: 'WorkPlanner', appVersion: 'preview' });
+  const marker = '<script>\n/* WorkPlanner v2 — Client.html';
   if (!index.includes(marker)) throw new Error('Client script marker not found');
   index = index.replace(marker, () => '<script>\n' + runtime + '\n</script>\n' + marker);
   fs.writeFileSync(path.join(OUT, 'index.html'), index);
 
   const login = render('Login.html', {
-    appName: 'LifePlanner', denialCode: 'ACCESS_DENIED',
-    denialMessage: 'This Google account has not been invited to this LifePlanner app.'
+    appName: 'WorkPlanner', denialCode: 'ACCESS_DENIED',
+    denialMessage: 'This Google account has not been invited to this WorkPlanner app.'
   });
   fs.writeFileSync(path.join(OUT, 'denied.html'), login);
   console.log('Preview written to ' + path.relative(ROOT, OUT) + '/ (index.html, denied.html)');

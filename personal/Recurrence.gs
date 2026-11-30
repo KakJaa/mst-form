@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Recurrence.gs (Sprint 3)
+ * WorkPlanner — Recurrence.gs (Sprint 3)
  * Horizon and recurrence are independent. A series (Recurrence tab) holds the
  * rule + task template; occurrences are ordinary Tasks rows with series_id and
  * an immutable original_slot_key = seriesId|YYYY-MM-DD (original local date).

@@ -1,10 +1,10 @@
 /**
- * LifePlanner OS v2 — Export.gs (shared export engine)
+ * WorkPlanner v2 — Export.gs (shared export engine)
  * exportData(kind, filters, format, requestId)
  *   kind:   activities | calendar | dashboard | projects
  *   format: csv | xlsx | sheets
  * Tables are built first (pure), then written to ONE new private file in the
- * user's "LifePlanner OS (private)/Exports" folder. Sharing is never changed;
+ * user's "WorkPlanner (private)/Exports" folder. Sharing is never changed;
  * URLs inside an export are plain text and grant no access.
  * Journaled by requestId: a retry returns the first result, never a 2nd file.
  * XLSX is a genuine Excel file produced by Google's own Sheets export endpoint
@@ -127,7 +127,7 @@ function exportsFolderId_(ss) {
     } catch (e) { /* recreate */ }
   }
   var root = userProps_().getProperty(USER_PROP.ROOT_FOLDER_ID);
-  if (!root) fail_(ERR.STORAGE_ERROR, 'Your private LifePlanner folder is missing. Reopen LifePlanner to repair setup.');
+  if (!root) fail_(ERR.STORAGE_ERROR, 'Your private WorkPlanner folder is missing. Reopen WorkPlanner to repair setup.');
   var id = driveCreate_('Exports', MIME_FOLDER, root);
   writeSettings_(ss, { exports_folder: id });
   return id;
@@ -245,7 +245,7 @@ function exportData_(ctx, kind, filters, format, requestId) {
   var built = buildExportTables_(ctx, kind, filters || {});
   var now = localNow_();
   var label = { activities: 'Activities', calendar: 'Calendar', dashboard: 'Dashboard', projects: 'Projects' }[kind];
-  var name = 'LifePlanner ' + label + ' export ' + now.date + ' ' + now.time.replace(':', '');
+  var name = 'WorkPlanner ' + label + ' export ' + now.date + ' ' + now.time.replace(':', '');
   return withUserLock_(function () {
     return runJournaled_(ctx.ss, requestId, 'exportData', { kind: kind, filters: filters || {}, format: format }, function () {
       var folder = exportsFolderId_(ctx.ss);

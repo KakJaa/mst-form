@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Code.gs
+ * WorkPlanner — Code.gs
  * Web app entry point and the ONLY public (google.script.run-callable)
  * functions. Every public function authenticates first. Private helpers in
  * all files end with "_" so they cannot be invoked from the browser.
@@ -38,6 +38,7 @@ function include_(name) {
 /** Wrap an endpoint: consistent response shape, no stack traces or secrets. */
 function respond_(requestId, fn) {
   var rid = typeof requestId === 'string' ? requestId.slice(0, LIMITS.REQUEST_ID) : null;
+  resetExecCache_();
   try {
     return { ok: true, data: fn(), requestId: rid };
   } catch (err) {
@@ -45,7 +46,7 @@ function respond_(requestId, fn) {
       return { ok: false, error: { code: err.code, message: err.message, retryable: !!err.retryable }, requestId: rid };
     }
     // Unknown/Google service errors: log only the error type, never personal data or payloads.
-    try { console.error('LifePlanner internal error: ' + (err && err.name ? err.name : 'Error')); } catch (e) { /* ignore */ }
+    try { console.error('WorkPlanner internal error: ' + (err && err.name ? err.name : 'Error')); } catch (e) { /* ignore */ }
     var quota = err && /quota|limit exceeded|too many/i.test(String(err.message || ''));
     return {
       ok: false,
@@ -64,6 +65,7 @@ function getBootstrap() {
   return respond_(null, function () {
     var identity = requireIdentity_();
     if (provisionState_() !== PROVISION_STATES.READY) return bootstrapOnboarding_(identity);
+    forgetOwnershipCheck_();
     return bootstrapReady_(requireWorkspace_());
   });
 }

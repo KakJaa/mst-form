@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Projects.gs (Module 4: Project Planner)
+ * WorkPlanner v2 — Projects.gs (Module 4: Project Planner)
  * Projects (Projects tab) and their tasks (ProjectTasks tab). Each record can
  * hold multiple attachments (Documents + DocumentLinks, types 'project' /
  * 'project_task') and multiple reference URLs (ReferenceLinks).

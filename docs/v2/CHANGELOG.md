@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0 — WorkPlanner (30 Nov 2026)
+
+### Changed
+- **Renamed to WorkPlanner** everywhere in the app (title, onboarding, messages, backup and export file names).
+  - New workspaces are created as "WorkPlanner (private)".
+  - Existing workspaces keep their Drive folder name. The app finds folders by ID, so renaming them in Drive is safe.
+- **Categories are always listed A–Z.** The manual up/down ordering was removed.
+- **Faster:**
+  - Each Sheet tab is read in **one** Google call (headers + rows), and the result is reused within the same request.
+  - Edits write a whole changed row in one call instead of one call per column.
+  - Measured with the test fakes: opening the app went from 2 server round trips, 76 Sheets calls and 4 Drive calls to 1 round trip, 12 Sheets calls and 1 Drive call. A task save went from 46 to 17 Sheets calls; ticking a task from 34 to 15.
+  - The Drive ownership check runs once when the app opens and is then reused for 10 minutes. A failed check is never reused.
+  - The sharing check moved from startup to Settings, where it shows as a "Privacy check".
+  - Opening the app loads My Tasks in the same round trip.
+  - Ticking a task shows instantly, then confirms with the server. If the server refuses, the list reloads to the saved state.
+  - Category Manager opens instantly.
+  - The cache is cleared whenever the user lock is taken, so a write never relies on data read before the lock.
+
+### Added
+- **Delete category permanently**, only when no task, activity or project uses it, including archived or deleted records. A category in use must be merged (or archived) instead.
+
+
 ## 2.0.0 — Work Management Edition (29 Nov 2026)
 
 ### Added

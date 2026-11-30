@@ -86,7 +86,7 @@
         setTimeout(function () {
           if (failNext === name || (failNext === 'provision' && name === 'provisionWorkspace')) {
             failNext = '';
-            if (success) success({ ok: false, error: { code: 'BUSY', message: 'Another LifePlanner action is still running. Please try again.', retryable: true } });
+            if (success) success({ ok: false, error: { code: 'BUSY', message: 'Another WorkPlanner action is still running. Please try again.', retryable: true } });
             return;
           }
           var res;

@@ -1,11 +1,11 @@
 <script>
-/* LifePlanner OS v2 — Client.html (core)
+/* WorkPlanner v2 — Client.html (core)
  * Helpers + module registry + navigation + theme + onboarding + settings.
  * Rules: textContent only; success shown only after the server confirms; the
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.0.0';
+  var CLIENT_VERSION = '2.1.0';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -77,8 +77,8 @@
     var region = $('#toasts');
     var t = el('div', { className: 'toast' + (isError ? ' toast-error' : ''), role: isError ? 'alert' : 'status' }, [icon(isError ? 'alert' : 'check'), el('span', { text: message })]);
     region.appendChild(t);
-    while (region.children.length > 3) region.removeChild(region.firstChild);
-    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 3200);
+    while (region.children.length > 2) region.removeChild(region.firstChild);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 2600);
   }
 
   /* ---------------- Dates (Asia/Kuala_Lumpur via server "today"; display DD/MM/YYYY) ---------------- */
@@ -197,7 +197,7 @@
       if (data.state === 'needs_onboarding') renderOnboarding(data); else renderShell(data);
     }).catch(function (err) {
       $('.spinner').hidden = true; setText('#boot-message', '');
-      setText('#boot-error-text', err.message || 'Could not open LifePlanner.'); $('#boot-error').hidden = false;
+      setText('#boot-error-text', err.message || 'Could not open WorkPlanner.'); $('#boot-error').hidden = false;
     });
   }
   function reloadBoot() {
@@ -267,7 +267,7 @@
     window.scrollTo(0, 0);
   }
   function showModuleError(sec, e) {
-    try { console.error('LifePlanner module error: ' + (e && e.name) + ' ' + (e && e.message)); } catch (x) { /* ignore */ }
+    try { console.error('WorkPlanner module error: ' + (e && e.name) + ' ' + (e && e.message)); } catch (x) { /* ignore */ }
     sec.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: 'Something went wrong showing this page. Reload to try again.' })]));
   }
 
@@ -288,6 +288,11 @@
     $('#settings-backdrop').hidden = false; $('#settings-drawer').hidden = false;
     $('#s-name').focus();
     if (LP.renderBackups) LP.renderBackups();
+    setText('[data-ws="privacy"]', 'Checking…');
+    api('getPrivacyStatus').then(function (r) {
+      var ok = r.workbookSharing === 'private' && r.documentsSharing === 'private';
+      setText('[data-ws="privacy"]', ok ? 'Private — only you have access' : 'Warning: your workbook or Documents folder is shared by link. Change it in Google Drive (Share → Restricted).');
+    }).catch(function () { setText('[data-ws="privacy"]', 'Could not check right now'); });
   }
   function closeSettings(revert) {
     if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);

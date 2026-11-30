@@ -1,10 +1,12 @@
-# LifePlanner OS — Work Management Edition (v2.0)
+# WorkPlanner — Work Management Edition (v2.1)
+
+*(Formerly LifePlanner OS. Existing workspaces keep working; your Drive folder may still be called "LifePlanner OS (private)" and can be renamed in Drive safely — the app finds it by ID, not by name.)*
 
 *Make time for what matters.*
 
-LifePlanner OS is a mobile-first **work management** app that runs as a **Google Apps Script web app**. Everyone who signs in gets their **own private Google Sheet and private Google Drive folder**, and nobody can see anyone else's data.
+WorkPlanner is a mobile-first **work management** app that runs as a **Google Apps Script web app**. Everyone who signs in gets their **own private Google Sheet and private Google Drive folder**, and nobody can see anyone else's data.
 
-**Version 2.0.0: built and tested locally.** It is not yet deployed to your account; deploy it only when you're ready, using the steps below. Your existing v1 data is upgraded **without deleting anything**, and moving old records needs your approval (see [`docs/v2/MIGRATION_GUIDE_v2.0.md`](docs/v2/MIGRATION_GUIDE_v2.0.md)).
+**Version 2.1.0: built and tested locally.** It is not yet deployed to your account; deploy it only when you're ready, using the steps below. Your existing v1 data is upgraded **without deleting anything**, and moving old records needs your approval (see [`docs/v2/MIGRATION_GUIDE_v2.0.md`](docs/v2/MIGRATION_GUIDE_v2.0.md)).
 **Patient data:** keep identifiable patient data **outside** this app. NutriFollow is not part of v2. The old synthetic demo stays in [`clinical-demo/`](clinical-demo/README.md) for history only.
 
 ## The five modules
@@ -19,7 +21,7 @@ LifePlanner OS is a mobile-first **work management** app that runs as a **Google
 
 **Manage** (sidebar on a computer; **⋯** on a phone):
 - Colours & theme
-- **Category Manager**: the 14 official work categories. You can rename, recolour, change the icon, reorder, archive, reactivate and merge.
+- **Category Manager**: the 14 official work categories, listed A–Z. You can rename, recolour, change the icon, archive, reactivate, merge, and **delete** a category that no record uses (e.g. added by mistake).
 - **Tag Manager**: your own reusable tags, empty at the start. Duplicates are prevented; you can rename, archive and merge; usage counts are shown.
 - Contact Manager
 - Archive & deleted: restore records, or delete them permanently.

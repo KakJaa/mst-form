@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Profile.gs
+ * WorkPlanner — Profile.gs
  * Bootstrap payload and profile/preferences. Display name is a preference,
  * never proof of identity. Storage IDs never leave the server.
  */
@@ -53,9 +53,11 @@ function bootstrapOnboarding_(identity) {
 
 function bootstrapReady_(ctx) {
   var now = localNow_();
-  var props = userProps_();
   var tasks = readAll_(openTable_(ctx.ss, 'Tasks'));
+  var myTasks = null;
+  try { myTasks = listMyTasks_(ctx, {}); } catch (e) { myTasks = null; } // home page data in the same round trip
   return {
+    myTasks: myTasks,
     state: 'ready',
     identity: { email: ctx.identity.email },
     profile: profileFromSettings_(ctx.settings, ctx.identity),
@@ -68,8 +70,6 @@ function bootstrapReady_(ctx) {
     workspace: {
       schemaVersion: parseInt(ctx.settings.schema_version, 10) || null,
       provisionedAt: ctx.settings.provisioned_at || null,
-      workbookSharing: sharingStatus_(props.getProperty(USER_PROP.SPREADSHEET_ID)),
-      documentsSharing: sharingStatus_(props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID)),
       taskCount: tasks.filter(isMyTaskRow_).length
     },
     accents: ACCENTS,
@@ -118,3 +118,13 @@ function saveSettings_(ctx, input, requestId, expectedVersion) {
     });
   });
 }
+
+/** Privacy check shown in Settings (reports sharing; never changes it). Kept off the startup path for speed. */
+function privacyStatus_() {
+  var props = userProps_();
+  return {
+    workbookSharing: sharingStatus_(props.getProperty(USER_PROP.SPREADSHEET_ID)),
+    documentsSharing: sharingStatus_(props.getProperty(USER_PROP.DOCUMENTS_FOLDER_ID))
+  };
+}
+function getPrivacyStatus() { return respond_(null, function () { requireWorkspace_(); return privacyStatus_(); }); }

@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Categories.gs
+ * WorkPlanner v2 — Categories.gs
  * Categories live in the Categories tab (never hard-coded in views). One main
  * category per activity/task/project. Manager: create, rename, colour, icon,
  * reorder, archive/reactivate, and SAFE merge (re-points every reference, keeps
@@ -26,7 +26,7 @@ function toClientCategory_(c, usage) {
 function listCategoriesAll_(ss, includeArchived) {
   return loadCategories_(ss).rows
     .filter(function (c) { return !c.merged_into_category_id && (includeArchived || (c.active && !c.archived_at)); })
-    .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0) || (a.name < b.name ? -1 : 1); });
+    .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }); });
 }
 
 function activeCategoryIds_(ss) {
@@ -136,20 +136,29 @@ function setCategoryArchived_(ctx, id, archived, expectedVersion, requestId) {
   return { categories: listCategories_(ctx, { includeArchived: true, withUsage: true }) };
 }
 
-/** Reorder: ids in the desired order (must be the caller's own categories). */
-function reorderCategories_(ctx, ids, requestId) {
-  if (!Array.isArray(ids) || !ids.length || ids.length > 200) fail_(ERR.VALIDATION, 'Order list is not valid.');
+/**
+ * Permanently delete a category that NO record uses (tasks, activities, projects —
+ * including archived and deleted ones). Meant for categories added by mistake.
+ * A category in use must be merged into another first.
+ */
+function deleteCategory_(ctx, id, expectedVersion, requestId) {
   withUserLock_(function () {
-    return runJournaled_(ctx.ss, requestId, 'reorderCategories', { ids: ids }, function () {
+    return runJournaled_(ctx.ss, requestId, 'deleteCategory', { id: id, ev: expectedVersion }, function () {
       var data = loadCategories_(ctx.ss);
-      var byId = {};
-      data.rows.forEach(function (c) { byId[c.category_id] = c; });
-      ids.forEach(function (id, i) {
-        var row = byId[id];
-        if (!row) fail_(ERR.NOT_FOUND, 'Category not found.');
-        if ((row.sort_order || 0) !== i + 1) updateRecordCells_(data.table, row._row, { sort_order: i + 1, updated_at: nowIso_() });
+      var row = findCategoryRow_(data.rows, id);
+      if (row.merged_into_category_id) fail_(ERR.NOT_FOUND, 'Category not found.');
+      if ((row.version || 1) !== intInRange_(expectedVersion, 1, 1e9, 'Version')) fail_(ERR.CONFLICT, 'This category was changed in another window. Reload it.');
+      var used = 0;
+      CATEGORY_REF_TABLES.forEach(function (pair) {
+        readAll_(openTable_(ctx.ss, pair[0])).forEach(function (r) { if (r[pair[1]] === id) used += 1; });
       });
-      return { entityId: 'categories', result: { ok: true } };
+      if (used) {
+        fail_(ERR.VALIDATION, 'This category is used by ' + used + ' record' + (used === 1 ? '' : 's') +
+          ' (including archived or deleted ones). Merge it into another category instead, or archive it.');
+      }
+      deleteRecordRow_(data.table, row._row);
+      auditLog_(ctx.ss, 'category', id, 'delete', { name: row.name, color: row.color }, null, requestId);
+      return { entityId: id, result: { ok: true } };
     });
   });
   return { categories: listCategories_(ctx, { includeArchived: true, withUsage: true }) };
@@ -215,5 +224,5 @@ function createCategory(payload, requestId) { return respond_(requestId, functio
 function updateCategory(id, payload, expectedVersion, requestId) { return respond_(requestId, function () { return updateCategory_(requireWorkspace_(), id, payload, expectedVersion, requestId); }); }
 function archiveCategory(id, expectedVersion, requestId) { return respond_(requestId, function () { return setCategoryArchived_(requireWorkspace_(), id, true, expectedVersion, requestId); }); }
 function reactivateCategory(id, expectedVersion, requestId) { return respond_(requestId, function () { return setCategoryArchived_(requireWorkspace_(), id, false, expectedVersion, requestId); }); }
-function reorderCategories(ids, requestId) { return respond_(requestId, function () { return reorderCategories_(requireWorkspace_(), ids, requestId); }); }
+function deleteCategory(id, expectedVersion, requestId) { return respond_(requestId, function () { return deleteCategory_(requireWorkspace_(), id, expectedVersion, requestId); }); }
 function mergeCategories(sourceId, targetId, requestId) { return respond_(requestId, function () { return mergeCategories_(requireWorkspace_(), sourceId, targetId, requestId); }); }

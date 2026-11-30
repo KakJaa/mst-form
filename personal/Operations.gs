@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Operations.gs
+ * WorkPlanner — Operations.gs
  * Idempotency journal (Operations tab). A retried request with the same
  * request ID and identical payload returns the original result instead of
  * writing twice. Apps Script + Sheets is NOT transactional; the journal makes
@@ -126,6 +126,6 @@ function auditLog_(ss, entityType, entityId, action, oldV, newV, requestId) {
       entity_type: entityType, entity_id: entityId || ''
     }]);
   } catch (e) {
-    try { console.error('LifePlanner audit log write failed: ' + (e && e.name)); } catch (x) { /* ignore */ }
+    try { console.error('WorkPlanner audit log write failed: ' + (e && e.name)); } catch (x) { /* ignore */ }
   }
 }

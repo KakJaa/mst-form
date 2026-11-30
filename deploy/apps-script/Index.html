@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title><?= appName ?></title>
   <style>
-/* LifePlanner OS — Styles.html
+/* WorkPlanner — Styles.html
    Design tokens (04_UI_UX_Design_Spec): forest #456B55, sage #A8BBA5, cream #F5F1E8,
    lavender #D9CBE7, charcoal #293A35. Contrast pairs are verified by tests/contrast.test.js.
    TOKENS-LIGHT and TOKENS-DARK markers are parsed by the tests — keep them. */
@@ -625,7 +625,7 @@ a.chip { text-decoration: none; }
 
 </head>
 <body data-app-version="<?= appVersion ?>">
-  <!-- LifePlanner OS — Icons.html: local SVG sprite (no external icon CDN). Original simple line icons. -->
+  <!-- WorkPlanner — Icons.html: local SVG sprite (no external icon CDN). Original simple line icons. -->
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8.5 6-14 15-14 0 9-5.5 15-14 15z"/><path d="M5 19l8.5-8.5"/></symbol>
   <symbol id="i-planner" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></symbol>
@@ -712,12 +712,12 @@ a.chip { text-decoration: none; }
     </div>
   </div>
 
-  <!-- LifePlanner OS — Onboarding.html (first run, after verified Google sign-in) -->
+  <!-- WorkPlanner — Onboarding.html (first run, after verified Google sign-in) -->
 <section id="view-onboarding" class="onboarding" hidden aria-labelledby="ob-title">
   <form id="onboarding-form" class="onboarding-card" novalidate>
     <div class="onboarding-hero">
       <div class="brand-mark"><svg class="icon"><use href="#i-leaf"/></svg></div>
-      <h1 id="ob-title">Welcome to LifePlanner</h1>
+      <h1 id="ob-title">Welcome to WorkPlanner</h1>
       <p class="muted">Your private work management workspace. Let's set it up.</p>
     </div>
 
@@ -725,7 +725,7 @@ a.chip { text-decoration: none; }
       <svg class="icon"><use href="#i-lock"/></svg>
       <div>
         <p>Signed in with Google as <strong id="ob-email"></strong>.</p>
-        <p class="small">LifePlanner will create <strong>one private Google Sheet</strong> and <strong>one private Drive folder</strong> in this account. Nothing is shared with anyone, including the app owner.</p>
+        <p class="small">WorkPlanner will create <strong>one private Google Sheet</strong> and <strong>one private Drive folder</strong> in this account. Nothing is shared with anyone, including the app owner.</p>
       </div>
     </div>
 
@@ -836,7 +836,7 @@ a.chip { text-decoration: none; }
     </nav>
   </div>
 
-  <!-- LifePlanner OS — Settings.html (profile & preferences drawer; not a main page) -->
+  <!-- WorkPlanner — Settings.html (profile & preferences drawer; not a main page) -->
 <div id="settings-backdrop" class="drawer-backdrop" hidden></div>
 <aside id="settings-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="settings-h" hidden>
   <div class="drawer-head">
@@ -891,15 +891,16 @@ a.chip { text-decoration: none; }
       <h3 id="s-acct-h">Account &amp; workspace</h3>
       <dl class="kv">
         <dt>Storage</dt><dd>Your own Google Drive (private)</dd>
+        <dt>Privacy check</dt><dd data-ws="privacy">–</dd>
         <dt>Schema</dt><dd data-ws="schema">–</dd>
         <dt>Set up</dt><dd data-ws="provisioned">–</dd>
         <dt>App version</dt><dd data-ws="version">–</dd>
       </dl>
       <div class="drawer-section" id="s-backup">
         <div class="section-row"><span class="field-label">Backups</span><button type="button" class="btn btn-secondary btn-sm" id="s-backup-now">Back up now</button></div>
-        <div id="s-backup-list" class="hint">Saves a dated copy of your workbook in "LifePlanner OS (private) → Backups". Files stay in your Documents folder.</div>
+        <div id="s-backup-list" class="hint">Saves a dated copy of your workbook in your private app folder → Backups (named "WorkPlanner (private)", or "LifePlanner OS (private)" if you set up before the rename). Files stay in your Documents folder.</div>
       </div>
-      <p class="hint">To use a different Google account, switch accounts from your Google account menu (or open the link in another browser profile). LifePlanner has no separate login or logout — Google manages your sign-in.</p>
+      <p class="hint">To use a different Google account, switch accounts from your Google account menu (or open the link in another browser profile). WorkPlanner has no separate login or logout — Google manages your sign-in.</p>
     </section>
 
     <div id="settings-error" class="banner banner-danger" role="alert" hidden>
@@ -957,13 +958,13 @@ a.chip { text-decoration: none; }
   <div id="toasts" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <script>
-/* LifePlanner OS v2 — Client.html (core)
+/* WorkPlanner v2 — Client.html (core)
  * Helpers + module registry + navigation + theme + onboarding + settings.
  * Rules: textContent only; success shown only after the server confirms; the
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.0.0';
+  var CLIENT_VERSION = '2.1.0';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -1035,8 +1036,8 @@ a.chip { text-decoration: none; }
     var region = $('#toasts');
     var t = el('div', { className: 'toast' + (isError ? ' toast-error' : ''), role: isError ? 'alert' : 'status' }, [icon(isError ? 'alert' : 'check'), el('span', { text: message })]);
     region.appendChild(t);
-    while (region.children.length > 3) region.removeChild(region.firstChild);
-    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 3200);
+    while (region.children.length > 2) region.removeChild(region.firstChild);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, isError ? 7000 : 2600);
   }
 
   /* ---------------- Dates (Asia/Kuala_Lumpur via server "today"; display DD/MM/YYYY) ---------------- */
@@ -1155,7 +1156,7 @@ a.chip { text-decoration: none; }
       if (data.state === 'needs_onboarding') renderOnboarding(data); else renderShell(data);
     }).catch(function (err) {
       $('.spinner').hidden = true; setText('#boot-message', '');
-      setText('#boot-error-text', err.message || 'Could not open LifePlanner.'); $('#boot-error').hidden = false;
+      setText('#boot-error-text', err.message || 'Could not open WorkPlanner.'); $('#boot-error').hidden = false;
     });
   }
   function reloadBoot() {
@@ -1225,7 +1226,7 @@ a.chip { text-decoration: none; }
     window.scrollTo(0, 0);
   }
   function showModuleError(sec, e) {
-    try { console.error('LifePlanner module error: ' + (e && e.name) + ' ' + (e && e.message)); } catch (x) { /* ignore */ }
+    try { console.error('WorkPlanner module error: ' + (e && e.name) + ' ' + (e && e.message)); } catch (x) { /* ignore */ }
     sec.appendChild(el('div', { className: 'banner banner-danger', role: 'alert' }, [icon('alert'), el('p', { text: 'Something went wrong showing this page. Reload to try again.' })]));
   }
 
@@ -1246,6 +1247,11 @@ a.chip { text-decoration: none; }
     $('#settings-backdrop').hidden = false; $('#settings-drawer').hidden = false;
     $('#s-name').focus();
     if (LP.renderBackups) LP.renderBackups();
+    setText('[data-ws="privacy"]', 'Checking…');
+    api('getPrivacyStatus').then(function (r) {
+      var ok = r.workbookSharing === 'private' && r.documentsSharing === 'private';
+      setText('[data-ws="privacy"]', ok ? 'Private — only you have access' : 'Warning: your workbook or Documents folder is shared by link. Change it in Google Drive (Share → Restricted).');
+    }).catch(function () { setText('[data-ws="privacy"]', 'Could not check right now'); });
   }
   function closeSettings(revert) {
     if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
@@ -1384,7 +1390,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <script>
-/* LifePlanner OS v2 — ClientShared.html
+/* WorkPlanner v2 — ClientShared.html
  * Shared form components (tag picker, category picker, reference URL editor),
  * record files + links (all record types), Category Manager, Tag Manager,
  * Archive & deleted, Migration review and Backups. Uses window.LP (Client.html).
@@ -1948,16 +1954,20 @@ a.chip { text-decoration: none; }
     var cats = [];
     var showArchived = false;
     function load() {
-      clear(d.body);
-      d.body.appendChild(el('p', { className: 'muted', text: 'Loading categories…' }));
-      api('listCategories', { includeArchived: true, withUsage: true }).then(function (l) { cats = l; setBootCategories(l); render(); })
+      cats = catsLib().slice(); // show instantly; usage counts arrive a moment later
+      render();
+      api('listCategories', { includeArchived: true, withUsage: true }).then(function (l) { cats = l; setBootCategories(l); if (!d.root.hidden) render(); })
         .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not load categories.' })); });
     }
     function after(r, message) { cats = r.categories; setBootCategories(r.categories); render(); if (message) toast(message); refreshModule(); }
     function render() {
+      var prev = d.body.querySelector('.cat-create input[type=text]');
+      var keep = prev ? prev.value : '';
+      var hadFocus = prev && document.activeElement === prev;
       clear(d.body);
       // create form
-      var name = el('input', { type: 'text', maxlength: '40', placeholder: 'New category name' });
+      var name = el('input', { type: 'text', maxlength: '40', placeholder: 'New category name', value: keep });
+      if (hadFocus) setTimeout(function () { name.focus(); }, 0);
       var color = el('input', { type: 'color', value: '#597DBA', 'aria-label': 'Colour' });
       var add = el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, [icon('plus'), 'Add']);
       var err = errorBox();
@@ -1978,34 +1988,21 @@ a.chip { text-decoration: none; }
       toggle.firstChild.checked = showArchived;
       toggle.firstChild.addEventListener('change', function () { showArchived = toggle.firstChild.checked; render(); });
       d.body.appendChild(toggle);
-      var active = cats.filter(function (c) { return !c.archived; });
       var list = el('div', { className: 'manager-list' });
       cats.filter(function (c) { return showArchived || !c.archived; }).forEach(function (c) {
-        var idx = active.indexOf(c);
         var dot = el('span', { className: 'cat-dot' }); dot.style.background = c.color;
         var u = typeof c.usage === 'number' ? c.usage : 0;
-        var up = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Move ' + c.name + ' up', disabled: c.archived || idx <= 0 }, [icon('arrow', 'rot-up')]);
-        var down = el('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Move ' + c.name + ' down', disabled: c.archived || idx === -1 || idx >= active.length - 1 }, [icon('arrow', 'rot-down')]);
-        up.addEventListener('click', function () { move(idx, -1); });
-        down.addEventListener('click', function () { move(idx, 1); });
-        var edit = el('button', { type: 'button', className: 'btn btn-ghost btn-sm' }, ['Edit']);
+        var edit = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-label': 'Edit ' + c.name }, ['Edit']);
         edit.addEventListener('click', function () { editCategory(c); });
         list.appendChild(el('div', { className: 'manager-row' + (c.archived ? ' is-archived' : '') }, [
           dot, icon(c.icon || 'tag'),
           el('div', { className: 'doc-main' }, [el('div', { className: 'agenda-title', text: c.name + (c.archived ? ' (archived)' : '') }),
-            el('div', { className: 'muted small', text: typeof c.usage === 'number' ? plural(u, 'record') : '' })]),
-          el('div', { className: 'doc-actions' }, [up, down, edit])
+            el('div', { className: 'muted small', text: typeof c.usage === 'number' ? (u ? plural(u, 'record') : 'Not used — can be deleted') : '' })]),
+          el('div', { className: 'doc-actions' }, [edit])
         ]));
       });
       d.body.appendChild(list);
-      d.body.appendChild(el('p', { className: 'hint', text: 'Renaming or recolouring updates every record because records store the category ID. Archiving hides a category from new entries but keeps history. Merging moves all records to another category.' }));
-    }
-    function move(idx, delta) {
-      var active = cats.filter(function (c) { return !c.archived; }).map(function (c) { return c.id; });
-      var j = idx + delta; if (j < 0 || j >= active.length) return;
-      var t = active[idx]; active[idx] = active[j]; active[j] = t;
-      runAction('cat:order:' + active.join(','), function (rid) { return api('reorderCategories', active, rid); })
-        .then(function (r) { after(r); }).catch(function (e) { toast(e.message || 'Could not reorder.', true); });
+      d.body.appendChild(el('p', { className: 'hint', text: 'Categories are listed A–Z. Renaming or recolouring updates every record. Delete removes a category nobody uses (e.g. added by mistake). For a category in use, Merge moves its records to another category, or Archive hides it from new entries.' }));
     }
     function editCategory(c) {
       var e = LP.drawer('cat-edit-drawer', 'Edit category');
@@ -2026,7 +2023,7 @@ a.chip { text-decoration: none; }
           .then(function () { save.disabled = false; });
       });
       e.body.appendChild(form);
-      var lifecycle = el('section', { className: 'card drawer-section' }, [el('h3', { text: c.archived ? 'Reactivate' : 'Archive or merge' })]);
+      var lifecycle = el('section', { className: 'card drawer-section' }, [el('h3', { text: c.archived ? 'Reactivate or delete' : 'Archive, delete or merge' })]);
       var arch = btn(c.archived ? 'Reactivate category' : 'Archive category', 'btn-secondary', 'archive');
       arch.addEventListener('click', function () {
         var go = c.archived ? Promise.resolve(true) : LP.confirm('Archive "' + c.name + '"? Existing records keep it; it is hidden from new entries.', { okText: 'Archive' });
@@ -2038,6 +2035,21 @@ a.chip { text-decoration: none; }
         });
       });
       lifecycle.appendChild(arch);
+      var del = btn('Delete permanently', 'btn-danger', 'trash');
+      del.addEventListener('click', function () {
+        LP.confirm('Delete "' + c.name + '" permanently? This only works if no task, activity or project uses it. It cannot be undone.', { okText: 'Delete', danger: true }).then(function (ok) {
+          if (!ok) return;
+          del.disabled = true;
+          runAction('cat:delete:' + c.id + ':' + c.version, function (rid4) { return api('deleteCategory', c.id, c.version, rid4); })
+            .then(function (r) { e.close(); after(r, 'Category deleted.'); })
+            .catch(function (x) { del.disabled = false; showErr(err, x.message || 'Could not delete.'); });
+        });
+      });
+      if (typeof c.usage === 'number' && c.usage > 0) {
+        lifecycle.appendChild(el('p', { className: 'hint', text: 'Used by ' + plural(c.usage, 'record') + '. To remove it, merge it into another category below (or archive it).' }));
+      } else {
+        lifecycle.appendChild(del);
+      }
       if (!c.archived) {
         var target = select([['', 'Merge into…']].concat(cats.filter(function (o) { return !o.archived && o.id !== c.id; }).map(function (o) { return [o.id, o.name]; })), '');
         var merge = btn('Merge', 'btn-danger btn-sm');
@@ -2332,7 +2344,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <style>
-/* LifePlanner OS v2 — export menu */
+/* WorkPlanner v2 — export menu */
 .export-menu { position: relative; display: inline-block; }
 .export-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; gap: 4px;
   padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
@@ -2341,9 +2353,9 @@ a.chip { text-decoration: none; }
 .export-pop .export-status a { color: var(--accent-text); font-weight: 600; }
 </style>
 <script>
-/* LifePlanner OS v2 — ClientExport.html
+/* WorkPlanner v2 — ClientExport.html
  * LP.exportMenu(kind, getFilters) -> element: a button with CSV / Excel (.xlsx) / Google Sheets.
- * Files are created privately in "LifePlanner OS (private)/Exports" by the server (exportData).
+ * Files are created privately in "WorkPlanner (private)/Exports" by the server (exportData).
  * Popup-safe: a blank tab is opened synchronously in the click, then pointed at the file. */
 (function () {
   'use strict';
@@ -2428,7 +2440,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <script>
-/* LifePlanner OS v2 — ClientTasks.html (module "tasks": My Tasks home page)
+/* WorkPlanner v2 — ClientTasks.html (module "tasks": My Tasks home page)
  * Sections: Overdue / Today / Upcoming / Unscheduled / Completed.
  * Progress = completed eligible tasks due today ÷ eligible tasks due today (server computed).
  * Project tasks assigned to me appear as linked records (kind 'project_task'). No export here. */
@@ -2491,6 +2503,14 @@ a.chip { text-decoration: none; }
     var body = q('body');
     if (!S.data) { clear(body); body.appendChild(el('div', { className: 'skeleton-list', 'aria-label': 'Loading tasks' }, [el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' })])); }
     var f = S.filters;
+    var pre = LP.state.boot && LP.state.boot.myTasks;
+    if (pre && !S.data && !f.search && !activeFilterCount()) {
+      // First paint uses the list that came with the app (no extra server call).
+      LP.state.boot.myTasks = null;
+      S.data = pre;
+      render();
+      return Promise.resolve();
+    }
     var query = { search: f.search, categories: f.categories, tagIds: f.tagIds, tagMode: f.tagMode, priorities: f.priorities, statuses: f.statuses };
     return api('listMyTasks', query).then(function (data) {
       if (my !== S.seq) return;
@@ -2586,20 +2606,42 @@ a.chip { text-decoration: none; }
     S.busy[key] = true;
     return LP.runAction(key, call).then(function (r) {
       if (okMsg) toast(okMsg);
-      return load().then(function () { return r; });
+      load(); // refresh in the background; the screen already shows the change
+      return r;
     }).catch(function (e) {
-      if (e.code === 'CONFLICT') { toast('This task was changed elsewhere. The list has been refreshed — please try again.', true); load(); }
+      if (e.code === 'CONFLICT') toast('This task was changed elsewhere. The list has been refreshed — please try again.', true);
       else toast(e.message || 'Could not save. Please retry.', true);
+      load(); // always show the true saved state after a failure
       return null;
     }).then(function (r) { delete S.busy[key]; return r; });
+  }
+  /* Instant feedback: tick the row and update today's progress locally, then confirm with the server.
+   * If the server refuses, the list is reloaded so the screen shows the true saved state. */
+  function optimisticToggle(t, to) {
+    var d = S.data; if (!d) return;
+    var td = today();
+    var wasDone = t.status === 'completed';
+    t.status = to;
+    if (t.kind !== 'project_task' && t.dueDate === td && d.progress) {
+      var p = d.progress;
+      p.completed = Math.max(0, Math.min(p.total, p.completed + (to === 'completed' ? 1 : wasDone ? -1 : 0)));
+      p.remaining = p.total - p.completed;
+      p.percent = p.total ? Math.round((p.completed / p.total) * 100) : null;
+    }
+    render();
   }
   function toggleDone(t, button) {
     var to = t.status === 'completed' ? (t.kind === 'project_task' ? 'in_progress' : 'pending') : 'completed';
     if (button) button.disabled = true;
+    if (LP.state.view === 'tasks') optimisticToggle(t, to);
     var p = t.kind === 'project_task'
       ? mutate('pt:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setProjectTaskStatus', t.id, to, t.version, rid); }, to === 'completed' ? 'Project task completed.' : 'Marked not done.')
       : mutate('task:status:' + t.id + ':' + t.version + ':' + to, function (rid) { return api('setTaskStatus', t.id, to, {}, t.version, rid); }, to === 'completed' ? 'Done! Nice work.' : 'Marked not done.');
-    return p.then(function (r) { if (button) button.disabled = false; return r; });
+    return p.then(function (r) {
+      if (r && r.task && r.task.version) t.version = r.task.version; // allow an immediate second tap
+      if (button) button.disabled = false;
+      return r;
+    });
   }
 
   /* ---------------- Filters ---------------- */
@@ -2885,7 +2927,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <script>
-/* LifePlanner OS v2 — ClientActivities.html (module "activities": activity logbook)
+/* WorkPlanner v2 — ClientActivities.html (module "activities": activity logbook)
  * Attendance status and completion status are separate. On Leave defaults to Not applicable.
  * Board (cards) or table view, search, combined filters, sorting, pagination, export.
  * Exposes LP.openActivityEditor(activityOrNull, presetDate) and LP.activityAction(action, activity). */
@@ -3361,7 +3403,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <style>
-/* LifePlanner OS v2 — Project Planner module (projects, project tasks, Gantt, contacts, project email) */
+/* WorkPlanner v2 — Project Planner module (projects, project tasks, Gantt, contacts, project email) */
 #view-projects { min-width: 0; }
 .pj-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .pj-head h1 { font-size: 24px; margin: 0; overflow-wrap: anywhere; }
@@ -3479,7 +3521,7 @@ a.chip { text-decoration: none; }
 }
 </style>
 <script>
-/* LifePlanner OS v2 — ClientProjects.html (module "projects")
+/* WorkPlanner v2 — ClientProjects.html (module "projects")
  * Project list, project detail (tasks table/cards, Gantt, emails, files & links),
  * project/task editors, contact manager (LP.openContactManager) and the
  * two-step project email composer (prepare -> preview -> confirmed Send).
@@ -4536,7 +4578,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <style>
-/* LifePlanner OS v2 — Calendar module */
+/* WorkPlanner v2 — Calendar module */
 .cal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .cal-head h1 { font-size: 24px; margin: 0; }
 .cal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -4590,7 +4632,7 @@ a.chip { text-decoration: none; }
 }
 </style>
 <script>
-/* LifePlanner OS v2 — ClientCalendar.html (module "calendar")
+/* WorkPlanner v2 — ClientCalendar.html (module "calendar")
  * Read-only month view over Activities (+ optional task/project deadlines and milestones).
  * Server: getCalendarMonth(month, filters, toggles). The Calendar never creates its own records:
  * "Add activity" and Edit/Archive/Delete go through the Activities module when it exposes
@@ -4942,7 +4984,7 @@ a.chip { text-decoration: none; }
 </script>
 
   <style>
-/* LifePlanner OS v2 — Dashboard module (activity-based) */
+/* WorkPlanner v2 — Dashboard module (activity-based) */
 .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .dash-head h1 { font-size: 24px; margin: 0; }
 .dash-filters { margin-bottom: 14px; }
@@ -4990,7 +5032,7 @@ button.hbar { width: 100%; border: 0; background: transparent; color: inherit; f
 @media (max-width: 767px) { .dash-table-wrap { display: none; } .dash-cards { display: flex; } }
 </style>
 <script>
-/* LifePlanner OS v2 — ClientDashboard.html (module "dashboard")
+/* WorkPlanner v2 — ClientDashboard.html (module "dashboard")
  * Activity-only KPIs/charts from getDashboard(filters, drill). Every chart is clickable (drills the
  * detail table, shows an active-filter chip) and has a "Show as table" alternative.
  * Counting rules are the server's (unique activity ids, start-month buckets, overlapping tag counts). */

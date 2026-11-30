@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Calendar.gs (Module 5: Calendar)
+ * WorkPlanner v2 — Calendar.gs (Module 5: Calendar)
  * READ-ONLY month view over Activities (shared cohort), plus optional overlays:
  * My Tasks due dates, project target dates and project-task milestones.
  * The Calendar never creates its own records.

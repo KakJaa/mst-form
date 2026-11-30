@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Schema.gs
+ * WorkPlanner — Schema.gs
  * Workbook schema v1 (03_Database_Schema + R3 Tags upgrade + Operations journal).
  * Column type codes: s=text, n=number, b=boolean, j=JSON text, d=ISO date,
  * t=HH:mm, ts=UTC ISO timestamp. Non-number/non-boolean columns are formatted
@@ -178,6 +178,7 @@ function planTabMigration_(tab, currentHeaders, hasData) {
  * @return {{created:string[], columnsAdded:Object, removedBlankDefaultSheet:boolean}}
  */
 function ensureSchema_(ss) {
+  resetExecCache_(); // headers may change below
   var report = { created: [], columnsAdded: {}, removedBlankDefaultSheet: false };
 
   // Fail closed BEFORE touching anything if any existing tab is malformed.
@@ -221,6 +222,7 @@ function ensureSchema_(ss) {
     ss.deleteSheet(blank);
     report.removedBlankDefaultSheet = true;
   }
+  resetExecCache_();
   return report;
 }
 

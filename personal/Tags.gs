@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS — Tags.gs (Sprint 4, server used from Sprint 3)
+ * WorkPlanner — Tags.gs (Sprint 4, server used from Sprint 3)
  * One personal tag library per workspace. Records reference immutable tag IDs.
  * Normalized-name uniqueness (see normalizeTagName_), aliases, rename (old name
  * kept as alias), archive/reactivate. Merge is NOT implemented (hidden in UI).

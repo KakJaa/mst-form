@@ -1,7 +1,7 @@
 /**
- * LifePlanner OS — Backup.gs (Sprint 6)
+ * WorkPlanner — Backup.gs (Sprint 6)
  * "Back up now": copies the user's own workbook (all tabs, incl. document
- * metadata) into a private Backups folder inside "LifePlanner OS (private)".
+ * metadata) into a private Backups folder inside "WorkPlanner (private)".
  * Attachment files already live in the private Documents folder; the copy keeps
  * their Drive file references so a restore can re-link them. Backups are never
  * deleted automatically and never shared. Restore is a documented manual step
@@ -25,7 +25,7 @@ function backupsFolderId_(ss) {
 function createBackup_(ctx, requestId) {
   validRequestId_(requestId);
   var now = localNow_();
-  var name = 'LifePlanner backup ' + now.date + ' ' + now.time.replace(':', '');
+  var name = 'WorkPlanner backup ' + now.date + ' ' + now.time.replace(':', '');
   var ref = withUserLock_(function () {
     return runJournaled_(ctx.ss, requestId, 'createBackup', { d: now.date, t: now.time }, function () {
       var folder = backupsFolderId_(ctx.ss);

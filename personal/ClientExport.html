@@ -1,5 +1,5 @@
 <style>
-/* LifePlanner OS v2 — export menu */
+/* WorkPlanner v2 — export menu */
 .export-menu { position: relative; display: inline-block; }
 .export-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; gap: 4px;
   padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
@@ -8,9 +8,9 @@
 .export-pop .export-status a { color: var(--accent-text); font-weight: 600; }
 </style>
 <script>
-/* LifePlanner OS v2 — ClientExport.html
+/* WorkPlanner v2 — ClientExport.html
  * LP.exportMenu(kind, getFilters) -> element: a button with CSV / Excel (.xlsx) / Google Sheets.
- * Files are created privately in "LifePlanner OS (private)/Exports" by the server (exportData).
+ * Files are created privately in "WorkPlanner (private)/Exports" by the server (exportData).
  * Popup-safe: a blank tab is opened synchronously in the click, then pointed at the file. */
 (function () {
   'use strict';

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * In-memory fakes of the Google Apps Script services used by LifePlanner.
+ * In-memory fakes of the Google Apps Script services used by WorkPlanner.
  * LOCAL TESTS ONLY — production always calls the real Google APIs.
  * The fakes model the behaviours our code relies on, including:
  *  - per-account User Properties and per-account Drive visibility (isolation)
@@ -123,6 +123,7 @@ function createGoogleFakes(opts = {}) {
         return { files: files.map((f) => ({ id: f.id, size: String(f.size || 0) })) };
       },
       get(id, opts) {
+        world.calls.driveGet = (world.calls.driveGet || 0) + 1;
         const it = world.files[id]; ensureAccess(it);
         return { id: it.id, mimeType: it.mimeType, trashed: it.trashed, owners: [{ emailAddress: it.owner }], webViewLink: 'https://drive.google.com/file/d/' + it.id + '/view' };
       }
@@ -179,15 +180,17 @@ function createGoogleFakes(opts = {}) {
   function wrapSheet(sheet) {
     const api = {
       getName: () => sheet.name,
-      getLastRow: () => sheet.lastRow(),
-      getLastColumn: () => sheet.lastCol(),
+      getLastRow: () => { world.calls.sheetOps = (world.calls.sheetOps || 0) + 1; return sheet.lastRow(); },
+      getLastColumn: () => { world.calls.sheetOps = (world.calls.sheetOps || 0) + 1; return sheet.lastCol(); },
       getMaxRows: () => Math.max(1000, sheet.cells.length),
       deleteRow: (r) => { if (r < 2) throw new Error('Refusing to delete header row in fake'); sheet.cells.splice(r - 1, 1); },
       setFrozenRows: (n) => { sheet.frozen = n; },
+      getDataRange() { return api.getRange(1, 1, Math.max(sheet.lastRow(), 1), Math.max(sheet.lastCol(), 1)); },
       getRange(row, col, numRows = 1, numCols = 1) {
         if (row < 1 || col < 1 || numRows < 1 || numCols < 1) throw new Error('Range out of bounds');
         return {
           getValues() {
+            world.calls.sheetOps = (world.calls.sheetOps || 0) + 1;
             const out = [];
             for (let r = 0; r < numRows; r++) {
               const line = [];
@@ -196,14 +199,28 @@ function createGoogleFakes(opts = {}) {
             }
             return out;
           },
+          getFormulas() {
+            world.calls.sheetOps = (world.calls.sheetOps || 0) + 1;
+            const out = [];
+            for (let r = 0; r < numRows; r++) {
+              const line = [];
+              for (let c = 0; c < numCols; c++) {
+                const raw = (sheet.cells[row + r - 1] || [])[col + c - 1];
+                line.push(raw && typeof raw === 'object' && raw.formula ? raw.formula : '');
+              }
+              out.push(line);
+            }
+            return out;
+          },
           setValues(values) {
+            world.calls.sheetOps = (world.calls.sheetOps || 0) + 1;
             if (values.length !== numRows || values.some((l) => l.length !== numCols)) {
               throw new Error('The number of rows or columns in the data does not match the range.');
             }
             values.forEach((line, r) => line.forEach((v, c) => sheet.set(row + r, col + c, v)));
             return this;
           },
-          setValue(v) { sheet.set(row, col, v); return this; },
+          setValue(v) { world.calls.sheetOps = (world.calls.sheetOps || 0) + 1; sheet.set(row, col, v); return this; },
           setNumberFormat(fmt) { for (let c = 0; c < numCols; c++) sheet.formats[col + c] = fmt; return this; }
         };
       }
@@ -338,12 +355,24 @@ function createGoogleFakes(opts = {}) {
     }
   };
   const ScriptApp = { getOAuthToken: () => 'fake-oauth-token-for-tests' };
+  /* CacheService user cache: per user; tests can expire everything with world.cache = {} */
+  world.cache = {};
+  const CacheService = {
+    getUserCache() {
+      const u = world.currentUser;
+      return {
+        get: (k) => (world.cache[u + '|' + k] === undefined ? null : world.cache[u + '|' + k]),
+        put: (k, v) => { world.cache[u + '|' + k] = String(v); },
+        remove: (k) => { delete world.cache[u + '|' + k]; }
+      };
+    }
+  };
 
   const consoleSink = { errors: [], error: (m) => consoleSink.errors.push(String(m)), log() {}, warn() {} };
 
   return {
     world,
-    globals: { MailApp, UrlFetchApp, ScriptApp, Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console: consoleSink }
+    globals: { CacheService, MailApp, UrlFetchApp, ScriptApp, Drive, DriveApp, SpreadsheetApp, PropertiesService, Session, LockService, Utilities, HtmlService, console: consoleSink }
   };
 }
 

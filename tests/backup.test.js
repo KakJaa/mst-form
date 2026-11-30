@@ -12,7 +12,7 @@ test('backup copies the workbook (with data) into a private Backups folder; retr
   const id = rid();
   const r = wire(app.createBackup(id));
   assert.equal(r.ok, true, JSON.stringify(r.error));
-  assert.match(r.data.name, /^LifePlanner backup \d{4}-\d{2}-\d{2} \d{4}$/);
+  assert.match(r.data.name, /^WorkPlanner backup \d{4}-\d{2}-\d{2} \d{4}$/);
   assert.equal(r.data.backups.length, 1);
   assert.equal(wire(app.createBackup(id)).data.backups.length, 1, 'same request ID does not copy twice');
   const props = world.userProps['alice@example.com'];

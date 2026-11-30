@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Tasks.gs (Module 1: My Tasks)
+ * WorkPlanner v2 — Tasks.gs (Module 1: My Tasks)
  * A fast daily work checklist. No planning horizon. Sections: Overdue, Today,
  * Upcoming, Unscheduled, Completed. Overdue is derived (never stored).
  * Today's progress = completed eligible tasks due today / eligible tasks due

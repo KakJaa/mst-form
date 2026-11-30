@@ -19,11 +19,12 @@ const ok = (res) => { const w = wire(res); assert.equal(w.ok, true, JSON.stringi
 const err = (res) => { const w = wire(res); assert.equal(w.ok, false, 'expected failure'); return w.error; };
 
 /* ---------------- Categories ---------------- */
-test('14 official categories in order with official colours; empty tag library', () => {
+test('14 official categories (alphabetical) with official colours; empty tag library', () => {
   const { boot } = ready();
   const expected = [['Meeting', '#597DBA'], ['Talk', '#9575CD'], ['Briefing', '#00897B'], ['Ward Round', '#E57373'], ['Workshop', '#D99342'],
     ['Online CME', '#5C6BC0'], ['Online Class', '#26A69A'], ['Conference', '#8E548D'], ['Food Tasting', '#E58B49'], ['Pantry Audit', '#78909C'],
     ['Enteral Nutrition Audit', '#558B2F'], ['Hospital Coverage', '#C75B7A'], ['On Leave', '#90A4AE'], ['Catering', '#A1887F']];
+  expected.sort((a, b) => a[0].localeCompare(b[0]));
   assert.deepEqual(boot.categories.map((c) => [c.name, c.color]), expected);
   assert.equal(boot.tags.length, 0);
   assert.equal(boot.app.edition, 'Work Management Edition');
@@ -41,10 +42,9 @@ test('category manager: create dedupes, rename/recolour keeps ID, reorder, archi
   assert.equal(r2.name, 'Research Work');
   assert.equal(r2.color, '#654321');
   assert.equal(err(app.updateCategory(id, wire({ name: 'X', color: '#654321', icon: 'book' }), r.version, rid())).code, 'CONFLICT');
-  // reorder: put Research first
-  const all = ok(app.listCategories(wire({ includeArchived: false }))).map((c) => c.id);
-  const order = [id].concat(all.filter((x) => x !== id));
-  assert.equal(ok(app.reorderCategories(order, rid())).categories[0].id, id);
+  // always alphabetical (no manual ordering)
+  const names = ok(app.listCategories(wire({}))).map((c) => c.name);
+  assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
   // merge Talk -> Meeting moves an activity
   const act = ok(app.saveActivity(wire({ title: 'Grand round talk', categoryId: cat('Talk').id, startDate: '2027-03-02' }), rid())).activity;
   const m = ok(app.mergeCategories(cat('Talk').id, cat('Meeting').id, rid()));
@@ -57,6 +57,24 @@ test('category manager: create dedupes, rename/recolour keeps ID, reorder, archi
   assert.equal(a.archived, true);
   assert.equal(err(app.saveActivity(wire({ title: 'x', categoryId: id, startDate: '2027-03-02' }), rid())).code, 'VALIDATION', 'archived category not selectable');
   assert.equal(ok(app.reactivateCategory(id, a.version, rid())).categories.find((c) => c.id === id).archived, false);
+});
+
+test('delete category: only when no record (incl. archived/deleted) uses it; otherwise merge first', () => {
+  const { app } = ready();
+  const c = ok(app.createCategory(wire({ name: 'Typo Categry', color: '#123456', icon: 'tag' }), rid()));
+  const cat = c.categories.find((x) => x.id === c.id);
+  // used by a deleted activity -> refused
+  const a = ok(app.saveActivity(wire({ title: 'x', categoryId: cat.id, startDate: '2027-01-05' }), rid())).activity;
+  ok(app.deleteActivity(a.id, a.version, rid()));
+  const e = err(app.deleteCategory(cat.id, cat.version, rid()));
+  assert.equal(e.code, 'VALIDATION');
+  assert.match(e.message, /used by 1 record/);
+  ok(app.deleteActivityPermanently(a.id, a.version + 1, rid()));
+  assert.equal(err(app.deleteCategory(cat.id, 99, rid())).code, 'CONFLICT');
+  const after = ok(app.deleteCategory(cat.id, cat.version, rid()));
+  assert.ok(!after.categories.some((x) => x.id === cat.id));
+  assert.equal(after.categories.length, 14);
+  assert.equal(err(app.deleteCategory(cat.id, cat.version, rid())).code, 'NOT_FOUND');
 });
 
 /* ---------------- My Tasks ---------------- */

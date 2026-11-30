@@ -1,14 +1,14 @@
 /**
- * LifePlanner OS — Config.gs
+ * WorkPlanner — Config.gs
  * App-wide, NON-SECRET constants. Never put personal storage IDs here.
  * Per-user storage IDs live only in PropertiesService.getUserProperties().
  * Invite allowlist lives only in Script Properties (see README).
  */
 
 var APP = Object.freeze({
-  NAME: 'LifePlanner',
+  NAME: 'WorkPlanner',
   TAGLINE: 'Make time for what matters.',
-  VERSION: '2.0.0',
+  VERSION: '2.1.0',
   SCHEMA_VERSION: 3,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   LOCALE: 'en-MY',
@@ -17,8 +17,8 @@ var APP = Object.freeze({
   MIN_YEAR: 2020,
   MAX_YEAR: 2100,
   LOCK_TIMEOUT_MS: 10000,
-  WORKBOOK_NAME: 'LifePlanner OS — Private Workspace',
-  ROOT_FOLDER_NAME: 'LifePlanner OS (private)',
+  WORKBOOK_NAME: 'WorkPlanner — Private Workspace',
+  ROOT_FOLDER_NAME: 'WorkPlanner (private)',
   DOCUMENTS_FOLDER_NAME: 'Documents'
 });
 

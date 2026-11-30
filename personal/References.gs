@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — References.gs
+ * WorkPlanner v2 — References.gs
  * Multiple labelled reference URLs per record (task, activity, project,
  * project_task). http(s) only; re-validated on read. Archive = soft remove.
  */

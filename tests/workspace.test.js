@@ -28,11 +28,11 @@ test('provisioning creates one private workbook + folders and seeds once', () =>
   assert.equal(res.data.profile.displayName, 'Aisyah');
   assert.equal(res.data.profile.selectedYear, 2027);
   assert.equal(res.data.categories.length, 14);
-  assert.equal(res.data.categories[0].name, 'Meeting');
-  assert.equal(res.data.categories[0].color, '#597DBA');
+  assert.equal(res.data.categories[0].name, 'Briefing', 'alphabetical');
+  assert.equal(res.data.categories.find((c) => c.name === 'Meeting').color, '#597DBA');
   assert.equal(res.data.tags.length, 0, 'new users start with an empty tag library');
   assert.equal(res.data.workspace.schemaVersion, 3);
-  assert.equal(res.data.workspace.workbookSharing, 'private');
+  assert.equal(wire(app.getPrivacyStatus()).data.workbookSharing, 'private');
   assert.equal(world.calls.createSpreadsheet, 1);
   assert.equal(world.calls.createFolder, 2);
   const props = world.userProps['alice@example.com'];
@@ -188,8 +188,8 @@ test('link-shared workbook is surfaced in the privacy check', () => {
   provision(app);
   const props = world.userProps['alice@example.com'];
   world.files[props.LP_SPREADSHEET_ID].sharing = 'ANYONE_WITH_LINK';
-  const res = wire(app.getBootstrap());
-  assert.equal(res.data.workspace.workbookSharing, 'link_shared');
+  const res = wire(app.getPrivacyStatus());
+  assert.equal(res.data.workbookSharing, 'link_shared');
 });
 
 test('revoked account loses access to its endpoints (data untouched)', () => {

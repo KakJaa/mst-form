@@ -1,21 +1,38 @@
 /**
- * LifePlanner OS — Repository.gs
+ * WorkPlanner — Repository.gs
  * Header-name-mapped access to the signed-in user's own workbook.
  * Never exposes raw ranges, row numbers or storage IDs to the client.
  */
 
+/* ---------- Per-execution read cache ----------
+ * Apps Script runs each google.script.run call as a fresh execution. Within one
+ * execution we cache tab headers and raw row values so repeated reads of the
+ * same tab cost no extra Sheets calls. Any write to a tab invalidates its values;
+ * acquiring the user lock (withUserLock_) and every public call (respond_) reset
+ * the whole cache so a write never relies on data read before the lock. */
+var EXEC_CACHE_ = { tables: {}, values: {} };
+function resetExecCache_() { EXEC_CACHE_ = { tables: {}, values: {} }; }
+function cacheKey_(ss, tab) { var id = ''; try { id = ss.getId(); } catch (e) { id = ''; } return id + '|' + tab; }
+function invalidateValues_(table) { delete EXEC_CACHE_.values[table.key]; }
+
 /** Open a tab and map its headers; fails closed if required headers are missing. */
 function openTable_(ss, tab) {
+  var key = cacheKey_(ss, tab);
+  if (EXEC_CACHE_.tables[key]) return EXEC_CACHE_.tables[key];
   var sheet = ss.getSheetByName(tab);
   if (!sheet) fail_(ERR.STORAGE_ERROR, 'Workspace is missing the ' + tab + ' tab. Run setup again.');
-  var lastCol = sheet.getLastColumn();
-  var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
+  // One Sheets call reads the header row AND all data rows.
+  var all = sheet.getDataRange().getValues();
+  var headers = (all[0] || []).map(function (h) { return String(h).trim(); });
   var index = {};
   headers.forEach(function (h, i) { if (h) index[h] = i; });
   schemaHeaders_(tab).forEach(function (h) {
     if (!(h in index)) fail_(ERR.STORAGE_ERROR, 'Workspace tab ' + tab + ' is missing column ' + h + '.');
   });
-  return { tab: tab, sheet: sheet, headers: headers, index: index, types: schemaTypes_(tab) };
+  var table = { tab: tab, sheet: sheet, headers: headers, index: index, types: schemaTypes_(tab), key: key };
+  EXEC_CACHE_.tables[key] = table;
+  EXEC_CACHE_.values[key] = all.slice(1);
+  return table;
 }
 
 /** Convert a sheet row array into a typed record object (schema columns only). */
@@ -44,11 +61,13 @@ function recordToRow_(table, rec) {
   return row;
 }
 
-/** Read all data rows (bounded by sheet size; later sprints add windowed reads). */
+/** Read all data rows (raw values cached per execution; fresh record objects every call). */
 function readAll_(table) {
-  var last = table.sheet.getLastRow();
-  if (last < 2) return [];
-  var values = table.sheet.getRange(2, 1, last - 1, table.headers.length).getValues();
+  var values = EXEC_CACHE_.values[table.key];
+  if (!values) {
+    values = table.sheet.getDataRange().getValues().slice(1);
+    EXEC_CACHE_.values[table.key] = values;
+  }
   var out = [];
   for (var i = 0; i < values.length; i++) {
     var r = rowToRecord_(table, values[i]);
@@ -61,21 +80,42 @@ function readAll_(table) {
 function appendRecords_(table, records) {
   if (!records.length) return;
   var rows = records.map(function (r) { return recordToRow_(table, r); });
-  var start = table.sheet.getLastRow() + 1;
+  var cached = EXEC_CACHE_.values[table.key];
+  var start = cached ? cached.length + 2 : table.sheet.getLastRow() + 1;
+  invalidateValues_(table);
   table.sheet.getRange(start, 1, rows.length, table.headers.length).setValues(rows);
 }
 
-/** Overwrite selected columns of one existing row (identified by internal _row from a fresh read). */
+/**
+ * Overwrite selected columns of one existing row (identified by internal _row from a fresh read).
+ * Batched: one read of the affected span (values + formulas, so untouched cells are kept exactly)
+ * and one write, instead of one Sheets call per column.
+ */
 function updateRecordCells_(table, rowNumber, changes) {
-  Object.keys(changes).forEach(function (k) {
+  var keys = Object.keys(changes);
+  if (!keys.length) return;
+  var cols = keys.map(function (k) {
     if (!(k in table.index)) fail_(ERR.STORAGE_ERROR, 'Unknown column ' + k + '.');
-    table.sheet.getRange(rowNumber, table.index[k] + 1).setValue(toSheetValue_(changes[k]));
+    return table.index[k];
   });
+  invalidateValues_(table);
+  if (keys.length === 1) {
+    table.sheet.getRange(rowNumber, cols[0] + 1).setValue(toSheetValue_(changes[keys[0]]));
+    return;
+  }
+  var lo = Math.min.apply(null, cols), hi = Math.max.apply(null, cols);
+  var range = table.sheet.getRange(rowNumber, lo + 1, 1, hi - lo + 1);
+  var vals = range.getValues()[0];
+  var forms = range.getFormulas()[0];
+  var row = vals.map(function (v, i) { return forms[i] ? forms[i] : v; });
+  keys.forEach(function (k, i) { row[cols[i] - lo] = toSheetValue_(changes[k]); });
+  range.setValues([row]);
 }
 
 /** Physically remove one data row (never the header). Use only for explicit, confirmed permanent deletes. */
 function deleteRecordRow_(table, rowNumber) {
   if (rowNumber < 2) fail_(ERR.STORAGE_ERROR, 'Refusing to delete the header row.');
+  invalidateValues_(table);
   table.sheet.deleteRow(rowNumber);
 }
 

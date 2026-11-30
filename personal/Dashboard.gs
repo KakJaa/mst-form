@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Dashboard.gs (Module 6: activity-based Dashboard)
+ * WorkPlanner v2 — Dashboard.gs (Module 6: activity-based Dashboard)
  * KPIs and charts are computed ONLY from Activities, through the shared cohort
  * (validateActivityFilters_ / filterActivities_), so Dashboard, Activities,
  * Calendar and Export always agree.

@@ -1,5 +1,5 @@
 /**
- * LifePlanner OS v2 — Email.gs (Module 4: project emails via MailApp)
+ * WorkPlanner v2 — Email.gs (Module 4: project emails via MailApp)
  * Two steps, never automatic:
  *   1. prepareProjectEmail(projectTaskId|null, projectId, purpose) -> editable draft
  *   2. sendProjectEmail(draft, requestId) with draft.confirm === true

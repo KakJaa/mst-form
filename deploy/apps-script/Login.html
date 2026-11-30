@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title><?= appName ?></title>
   <style>
-/* LifePlanner OS — Styles.html
+/* WorkPlanner — Styles.html
    Design tokens (04_UI_UX_Design_Spec): forest #456B55, sage #A8BBA5, cream #F5F1E8,
    lavender #D9CBE7, charcoal #293A35. Contrast pairs are verified by tests/contrast.test.js.
    TOKENS-LIGHT and TOKENS-DARK markers are parsed by the tests — keep them. */
@@ -625,7 +625,7 @@ a.chip { text-decoration: none; }
 
 </head>
 <body>
-  <!-- LifePlanner OS — Icons.html: local SVG sprite (no external icon CDN). Original simple line icons. -->
+  <!-- WorkPlanner — Icons.html: local SVG sprite (no external icon CDN). Original simple line icons. -->
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8.5 6-14 15-14 0 9-5.5 15-14 15z"/><path d="M5 19l8.5-8.5"/></symbol>
   <symbol id="i-planner" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></symbol>
@@ -694,13 +694,13 @@ a.chip { text-decoration: none; }
   <main class="denial">
     <div class="card" role="alert">
       <div class="brand-mark"><svg class="icon"><use href="#i-lock"/></svg></div>
-      <h1>LifePlanner is private</h1>
+      <h1>WorkPlanner is private</h1>
       <p><?= denialMessage ?></p>
       <p class="muted small">Reference: <?= denialCode ?></p>
       <div class="banner banner-info small">
         <svg class="icon"><use href="#i-info"/></svg>
         <div>
-          <p>LifePlanner uses your Google account — it never asks for your password.</p>
+          <p>WorkPlanner uses your Google account — it never asks for your password.</p>
           <p>If you were invited, make sure you are signed in to the invited Google account, then reload this page. If you use several Google accounts, try opening the link in a private window or another browser profile.</p>
         </div>
       </div>
