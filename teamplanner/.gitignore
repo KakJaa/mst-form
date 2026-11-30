@@ -1,0 +1,13 @@
+# Build output
+node_modules/
+dist/
+# Apps Script / clasp credentials — never commit
+.clasp.json
+.clasprc.json
+credentials.json
+*.env
+.env
+# Private package documents (contain private Google Drive links; the repository is public).
+# Kept locally for Claude Code; the source of truth is the owner's Google Drive. See docs/DECISIONS.md D-T05.
+docs/source/
+docs/package/

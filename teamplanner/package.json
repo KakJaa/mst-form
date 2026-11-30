@@ -1,0 +1,14 @@
+{
+  "name": "teamplanner-os-2027",
+  "version": "0.0.1-sprint0",
+  "private": true,
+  "description": "TeamPlanner OS 2027 — collaborative departmental work-management web app (Google Apps Script). Local test harness only; no runtime npm dependencies.",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "preview": "node tools/build-preview.js",
+    "bundle": "node tools/bundle.js",
+    "qa": "node tools/build-preview.js && node tools/qa-sprint0.js"
+  }
+}

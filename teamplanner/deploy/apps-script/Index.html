@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="<?= themeId ?>">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><?= appName ?></title>
+<style>
+/* TeamPlanner OS 2027 — Tokens.html
+   THE ONLY FILE THAT DEFINES COLOURS (TP_05 §7). Components use the semantic aliases only.
+   Five palettes from Theme Amendment v1.1; --tp-accent-strong values measured for WCAG AA
+   (TP_05 §7.2) and verified by tests/contrast.test.js. Default theme: C (Cherry & Champagne). */
+
+/* TP-BASE:start */
+:root{
+  --tp-ink:#1F1A1C; --tp-ink-muted:#5B5157; --tp-white:#FFFFFF;
+  --tp-card:#FFFFFF; --tp-border:#E4DCD8; --tp-danger:#B91C1C;
+  --tp-st-completed:#15803D; --tp-st-completed-bg:#DCFCE7;
+  --tp-st-overdue:#B91C1C;   --tp-st-overdue-bg:#FEE2E2;
+  --tp-st-progress:#0E7490;  --tp-st-progress-bg:#CFFAFE;
+  --tp-st-pending:#B45309;   --tp-st-pending-bg:#FEF3C7;
+  --tp-st-hold:#475569;      --tp-st-hold-bg:#E2E8F0;
+  --tp-st-cancelled:#636A75; --tp-st-cancelled-bg:#F3F4F6;
+  --tp-chart-grid:#EDE6E2;
+  --tp-font-ui:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --tp-font-display:"Fraunces",Georgia,"Times New Roman",serif;
+  --tp-radius-ctl:8px; --tp-radius-card:14px; --tp-radius-sheet:20px;
+}
+/* TP-BASE:end */
+
+/* TP-THEME-C:start */
+:root, [data-theme="C"]{
+  --tp-primary-dark:#701D32; --tp-accent:#B8334C; --tp-accent-strong:#AF3048;
+  --tp-secondary:#C9A46B; --tp-surface-soft:#EAD9C3; --tp-bg:#FFFAF1;
+}
+/* TP-THEME-C:end */
+/* TP-THEME-A:start */
+[data-theme="A"]{
+  --tp-primary-dark:#831843; --tp-accent:#BE185D; --tp-accent-strong:#BE185D;
+  --tp-secondary:#F47291; --tp-surface-soft:#FCE7EF; --tp-bg:#FFF8F5;
+}
+/* TP-THEME-A:end */
+/* TP-THEME-B:start */
+[data-theme="B"]{
+  --tp-primary-dark:#172B4D; --tp-accent:#F05D5E; --tp-accent-strong:#AD4344;
+  --tp-secondary:#FFAA91; --tp-surface-soft:#FBE0D5; --tp-bg:#FFFAF5;
+}
+/* TP-THEME-B:end */
+/* TP-THEME-D:start */
+[data-theme="D"]{
+  --tp-primary-dark:#173C99; --tp-accent:#E82A78; --tp-accent-strong:#C32365;
+  --tp-secondary:#FF90B9; --tp-surface-soft:#DFE8FF; --tp-bg:#FFFFFF;
+}
+/* TP-THEME-D:end */
+/* TP-THEME-E:start */
+[data-theme="E"]{
+  --tp-primary-dark:#422B2A; --tp-accent:#B94F3E; --tp-accent-strong:#9B4234;
+  --tp-secondary:#DA8A79; --tp-surface-soft:#EAD4C5; --tp-bg:#FFF8F1;
+}
+/* TP-THEME-E:end */
+
+/* Semantic aliases — components reference ONLY these. Declared on every theme scope so a
+   preview card with its own data-theme recomputes them. */
+:root, [data-theme]{
+  --tp-page-bg:var(--tp-bg);
+  --tp-sidebar-bg:var(--tp-primary-dark); --tp-sidebar-fg:var(--tp-white);
+  --tp-sidebar-fg-muted:rgba(255,255,255,.78); --tp-sidebar-active-bg:rgba(255,255,255,.14);
+  --tp-sidebar-active-bar:var(--tp-secondary);
+  --tp-nav-active-fg:var(--tp-accent-strong);
+  --tp-btn-primary-bg:var(--tp-accent-strong); --tp-btn-primary-fg:var(--tp-white);
+  --tp-btn-secondary-bg:var(--tp-surface-soft); --tp-btn-secondary-fg:var(--tp-primary-dark);
+  --tp-link:var(--tp-accent-strong);
+  --tp-selected-bg:var(--tp-surface-soft); --tp-selected-border:var(--tp-accent-strong);
+  --tp-focus:var(--tp-accent-strong);
+  --tp-icon:var(--tp-primary-dark); --tp-icon-accent:var(--tp-accent-strong);
+  --tp-header-bg:var(--tp-card); --tp-modal-bg:var(--tp-card); --tp-backdrop:rgba(31,26,28,.45);
+  --tp-chart-1:var(--tp-accent); --tp-chart-2:var(--tp-primary-dark); --tp-chart-3:var(--tp-secondary);
+  --tp-chart-4:var(--tp-surface-soft);
+}
+</style>
+
+<style>
+/* Sprint 0 design-token preview. Colours come only from Tokens.html. */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--tp-font-ui);font-size:16px;line-height:1.5;color:var(--tp-ink);background:var(--tp-page-bg)}
+.tp-shell{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+@media (min-width:1024px){.tp-shell{grid-template-columns:264px minmax(0,1fr)}}
+.tp-sidebar{background:var(--tp-sidebar-bg);color:var(--tp-sidebar-fg);padding:20px 12px}
+.tp-brand{font-family:var(--tp-font-display);font-weight:600;font-size:1.375rem;margin:0 8px 16px}
+.tp-nav{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.tp-nav li{min-height:44px;display:flex;align-items:center;padding:0 12px;border-radius:var(--tp-radius-ctl);color:var(--tp-sidebar-fg-muted);border-left:4px solid transparent}
+.tp-nav li.is-current{background:var(--tp-sidebar-active-bg);color:var(--tp-sidebar-fg);font-weight:700;border-left-color:var(--tp-sidebar-active-bar)}
+.tp-nav li.tp-sub{padding-left:28px;font-size:.875rem;min-height:36px}
+.tp-main{padding:20px 16px 40px;min-width:0}
+@media (min-width:768px){.tp-main{padding:32px}}
+h1{font-family:var(--tp-font-display);font-weight:600;font-size:1.75rem;line-height:1.2;margin:0 0 8px;color:var(--tp-primary-dark)}
+h2{font-size:1.125rem;margin:28px 0 12px;color:var(--tp-primary-dark)}
+.tp-note{background:var(--tp-surface-soft);border-radius:var(--tp-radius-card);padding:12px 16px;margin:0 0 16px}
+.tp-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.tp-card{background:var(--tp-card);border:1px solid var(--tp-border);border-radius:var(--tp-radius-card);padding:16px;box-shadow:0 1px 2px rgba(31,26,28,.06),0 4px 16px rgba(31,26,28,.06);min-width:0}
+.tp-card.is-selected{border:2px solid var(--tp-selected-border);background:var(--tp-selected-bg)}
+.tp-card h3{margin:0 0 8px;font-size:1rem;color:var(--tp-primary-dark)}
+.tp-mini{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;border-radius:var(--tp-radius-ctl);overflow:hidden;background:var(--tp-page-bg);border:1px solid var(--tp-border);min-height:84px}
+.tp-mini-side{background:var(--tp-sidebar-bg)}
+.tp-mini-body{padding:8px;display:grid;gap:6px;align-content:start}
+.tp-mini-bar{height:10px;border-radius:999px;background:var(--tp-chart-3)}
+.tp-mini-chip{height:10px;width:60%;border-radius:999px;background:var(--tp-surface-soft)}
+.tp-btn{min-height:44px;padding:0 16px;border-radius:var(--tp-radius-ctl);font:inherit;font-weight:600;cursor:pointer;border:1px solid transparent}
+.tp-btn-primary{background:var(--tp-btn-primary-bg);color:var(--tp-btn-primary-fg)}
+.tp-btn-secondary{background:var(--tp-btn-secondary-bg);color:var(--tp-btn-secondary-fg);border-color:var(--tp-border)}
+.tp-btn:focus-visible{outline:3px solid var(--tp-focus);outline-offset:2px}
+.tp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.tp-link{color:var(--tp-link);font-weight:600}
+.tp-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;font-size:.875rem;font-weight:600}
+.tp-pill::before{content:attr(data-icon);font-weight:700}
+.st-completed{color:var(--tp-st-completed);background:var(--tp-st-completed-bg)}
+.st-overdue{color:var(--tp-st-overdue);background:var(--tp-st-overdue-bg)}
+.st-progress{color:var(--tp-st-progress);background:var(--tp-st-progress-bg)}
+.st-pending{color:var(--tp-st-pending);background:var(--tp-st-pending-bg)}
+.st-hold{color:var(--tp-st-hold);background:var(--tp-st-hold-bg)}
+.st-cancelled{color:var(--tp-st-cancelled);background:var(--tp-st-cancelled-bg)}
+.tp-muted{color:var(--tp-ink-muted)}
+.tp-input{width:100%;min-height:44px;font:inherit;font-size:16px;padding:0 12px;border:1.5px solid var(--tp-border);border-radius:var(--tp-radius-ctl);background:var(--tp-card);color:var(--tp-ink)}
+.tp-input:focus-visible{outline:3px solid var(--tp-focus);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="tp-shell">
+  <nav class="tp-sidebar" aria-label="Primary">
+    <p class="tp-brand"><?= appName ?></p>
+    <ul class="tp-nav" id="tp-nav"></ul>
+  </nav>
+  <main class="tp-main" id="tp-main">
+    <h1>Colours &amp; Theme</h1>
+    <p class="tp-note" id="tp-sprint-note">Sprint 0 design-token preview (version <?= appVersion ?>). It shows the five palettes and the fixed status colours only. Saving a theme and the rest of the app arrive in Sprint 1.</p>
+    <h2>Choose a palette</h2>
+    <div class="tp-grid" id="tp-themes" role="radiogroup" aria-label="Theme"></div>
+    <h2>Controls</h2>
+    <div class="tp-card">
+      <label for="tp-sample">Sample field</label>
+      <input id="tp-sample" class="tp-input" type="date">
+      <div class="tp-row">
+        <button type="button" class="tp-btn tp-btn-primary">Primary action</button>
+        <button type="button" class="tp-btn tp-btn-secondary">Secondary</button>
+        <a class="tp-link" href="#tp-main">Text link</a>
+      </div>
+    </div>
+    <h2>Status colours (identical in every theme)</h2>
+    <div class="tp-row" id="tp-status"></div>
+    <p class="tp-muted">Status is always shown with an icon and a text label, never colour alone.</p>
+  </main>
+</div>
+<script>
+/* TeamPlanner Sprint 0 preview script. Text is rendered with textContent only. */
+(function () {
+  'use strict';
+  var THEMES = [['A', 'Raspberry Executive'], ['B', 'Midnight & Coral'], ['C', 'Cherry & Champagne'], ['D', 'Cobalt & Hot Pink'], ['E', 'Espresso & Terracotta']];
+  var NAV = [['Quality Activities', true], ['Programmes', false, true], ['Checklist', false, true], ['Census & Returns'], ['Quality Indicators'],
+    ['Meetings'], ['Systems'], ['Dashboard'], ['Calendar'], ['Settings']];
+  var STATUS = [['st-completed', '✓', 'Completed'], ['st-progress', '◐', 'In Progress'], ['st-pending', '○', 'Not Started'],
+    ['st-hold', '❚❚', 'On Hold'], ['st-cancelled', '✕', 'Cancelled'], ['st-overdue', '!', 'Overdue']];
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  var nav = document.getElementById('tp-nav');
+  NAV.forEach(function (item) {
+    var li = el('li', item[2] ? 'tp-sub' : '', item[0]);
+    if (item[0] === 'Settings') { li.className = 'is-current'; li.setAttribute('aria-current', 'page'); }
+    nav.appendChild(li);
+  });
+
+  var grid = document.getElementById('tp-themes');
+  function select(id) {
+    document.documentElement.setAttribute('data-theme', id);
+    Array.prototype.forEach.call(grid.children, function (card) {
+      var on = card.getAttribute('data-id') === id;
+      card.classList.toggle('is-selected', on);
+      card.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+  THEMES.forEach(function (t) {
+    var card = el('button', 'tp-card');
+    card.type = 'button';
+    card.setAttribute('role', 'radio');
+    card.setAttribute('data-id', t[0]);
+    card.setAttribute('data-theme', t[0]);
+    card.style.textAlign = 'left'; card.style.font = 'inherit'; card.style.cursor = 'pointer';
+    var mini = el('div', 'tp-mini');
+    mini.appendChild(el('div', 'tp-mini-side'));
+    var body = el('div', 'tp-mini-body');
+    body.appendChild(el('div', 'tp-mini-bar'));
+    body.appendChild(el('div', 'tp-mini-chip'));
+    var b = el('span', 'tp-btn tp-btn-primary', 'Save');
+    b.style.display = 'inline-flex'; b.style.alignItems = 'center'; b.style.minHeight = '28px'; b.style.width = 'max-content';
+    body.appendChild(b);
+    mini.appendChild(body);
+    card.appendChild(el('h3', '', t[0] + ' — ' + t[1]));
+    card.appendChild(mini);
+    card.addEventListener('click', function () { select(t[0]); });
+    grid.appendChild(card);
+  });
+  select(document.documentElement.getAttribute('data-theme') || 'C');
+
+  var st = document.getElementById('tp-status');
+  STATUS.forEach(function (s) { var p = el('span', 'tp-pill ' + s[0], s[2]); p.setAttribute('data-icon', s[1]); st.appendChild(p); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "_note": "Synthetic, fictional people only (TP_08 §2). Never replace with real colleagues.",
+  "members": [
+    { "displayName": "Aina Rahman",      "email": "aina.rahman@example.test",           "role": "ADMIN",  "status": "ACTIVE",   "note": "stands in for the owner" },
+    { "displayName": "Daniel Lim",       "email": "daniel.lim@example.test",            "role": "MEMBER", "status": "ACTIVE",   "note": "PIC of one programme" },
+    { "displayName": "Siti Aminah Test", "email": "siti.aminah@hospital.example.test",  "role": "MEMBER", "status": "ACTIVE",   "note": "responsible for several tasks; other domain" },
+    { "displayName": "Kumar Raj",        "email": "kumar.raj@hospital.example.test",    "role": "MEMBER", "status": "ACTIVE",   "note": "neither PIC nor responsible" },
+    { "displayName": "Mei Ling Tan",     "email": "mei.ling@example.test",              "role": "MEMBER", "status": "INACTIVE", "note": "offboarded" },
+    { "displayName": "Farah Viewer",     "email": "farah.viewer@example.test",          "role": "VIEWER", "status": "ACTIVE",   "note": "read-only" }
+  ]
+}

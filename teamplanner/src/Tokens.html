@@ -1,0 +1,73 @@
+<style>
+/* TeamPlanner OS 2027 — Tokens.html
+   THE ONLY FILE THAT DEFINES COLOURS (TP_05 §7). Components use the semantic aliases only.
+   Five palettes from Theme Amendment v1.1; --tp-accent-strong values measured for WCAG AA
+   (TP_05 §7.2) and verified by tests/contrast.test.js. Default theme: C (Cherry & Champagne). */
+
+/* TP-BASE:start */
+:root{
+  --tp-ink:#1F1A1C; --tp-ink-muted:#5B5157; --tp-white:#FFFFFF;
+  --tp-card:#FFFFFF; --tp-border:#E4DCD8; --tp-danger:#B91C1C;
+  --tp-st-completed:#15803D; --tp-st-completed-bg:#DCFCE7;
+  --tp-st-overdue:#B91C1C;   --tp-st-overdue-bg:#FEE2E2;
+  --tp-st-progress:#0E7490;  --tp-st-progress-bg:#CFFAFE;
+  --tp-st-pending:#B45309;   --tp-st-pending-bg:#FEF3C7;
+  --tp-st-hold:#475569;      --tp-st-hold-bg:#E2E8F0;
+  --tp-st-cancelled:#636A75; --tp-st-cancelled-bg:#F3F4F6;
+  --tp-chart-grid:#EDE6E2;
+  --tp-font-ui:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --tp-font-display:"Fraunces",Georgia,"Times New Roman",serif;
+  --tp-radius-ctl:8px; --tp-radius-card:14px; --tp-radius-sheet:20px;
+}
+/* TP-BASE:end */
+
+/* TP-THEME-C:start */
+:root, [data-theme="C"]{
+  --tp-primary-dark:#701D32; --tp-accent:#B8334C; --tp-accent-strong:#AF3048;
+  --tp-secondary:#C9A46B; --tp-surface-soft:#EAD9C3; --tp-bg:#FFFAF1;
+}
+/* TP-THEME-C:end */
+/* TP-THEME-A:start */
+[data-theme="A"]{
+  --tp-primary-dark:#831843; --tp-accent:#BE185D; --tp-accent-strong:#BE185D;
+  --tp-secondary:#F47291; --tp-surface-soft:#FCE7EF; --tp-bg:#FFF8F5;
+}
+/* TP-THEME-A:end */
+/* TP-THEME-B:start */
+[data-theme="B"]{
+  --tp-primary-dark:#172B4D; --tp-accent:#F05D5E; --tp-accent-strong:#AD4344;
+  --tp-secondary:#FFAA91; --tp-surface-soft:#FBE0D5; --tp-bg:#FFFAF5;
+}
+/* TP-THEME-B:end */
+/* TP-THEME-D:start */
+[data-theme="D"]{
+  --tp-primary-dark:#173C99; --tp-accent:#E82A78; --tp-accent-strong:#C32365;
+  --tp-secondary:#FF90B9; --tp-surface-soft:#DFE8FF; --tp-bg:#FFFFFF;
+}
+/* TP-THEME-D:end */
+/* TP-THEME-E:start */
+[data-theme="E"]{
+  --tp-primary-dark:#422B2A; --tp-accent:#B94F3E; --tp-accent-strong:#9B4234;
+  --tp-secondary:#DA8A79; --tp-surface-soft:#EAD4C5; --tp-bg:#FFF8F1;
+}
+/* TP-THEME-E:end */
+
+/* Semantic aliases — components reference ONLY these. Declared on every theme scope so a
+   preview card with its own data-theme recomputes them. */
+:root, [data-theme]{
+  --tp-page-bg:var(--tp-bg);
+  --tp-sidebar-bg:var(--tp-primary-dark); --tp-sidebar-fg:var(--tp-white);
+  --tp-sidebar-fg-muted:rgba(255,255,255,.78); --tp-sidebar-active-bg:rgba(255,255,255,.14);
+  --tp-sidebar-active-bar:var(--tp-secondary);
+  --tp-nav-active-fg:var(--tp-accent-strong);
+  --tp-btn-primary-bg:var(--tp-accent-strong); --tp-btn-primary-fg:var(--tp-white);
+  --tp-btn-secondary-bg:var(--tp-surface-soft); --tp-btn-secondary-fg:var(--tp-primary-dark);
+  --tp-link:var(--tp-accent-strong);
+  --tp-selected-bg:var(--tp-surface-soft); --tp-selected-border:var(--tp-accent-strong);
+  --tp-focus:var(--tp-accent-strong);
+  --tp-icon:var(--tp-primary-dark); --tp-icon-accent:var(--tp-accent-strong);
+  --tp-header-bg:var(--tp-card); --tp-modal-bg:var(--tp-card); --tp-backdrop:rgba(31,26,28,.45);
+  --tp-chart-1:var(--tp-accent); --tp-chart-2:var(--tp-primary-dark); --tp-chart-3:var(--tp-secondary);
+  --tp-chart-4:var(--tp-surface-soft);
+}
+</style>

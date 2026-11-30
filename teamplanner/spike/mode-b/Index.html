@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>TeamPlanner spike S0-3</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;margin:0;padding:16px;background:#FFFAF1;color:#1F1A1C}
+h1{font-size:1.375rem;margin:0 0 4px;color:#701D32}
+p{margin:0 0 12px}
+.box{background:#FFFFFF;border:1px solid #E4DCD8;border-radius:14px;padding:16px;margin:0 0 16px;max-width:640px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:0;background:#AF3048;color:#FFFFFF;font:inherit;font-weight:600;margin:4px 0;width:100%}
+input{width:100%;min-height:44px;font:inherit;font-size:16px;padding:0 12px;border:1.5px solid #E4DCD8;border-radius:8px;box-sizing:border-box}
+pre{white-space:pre-wrap;word-break:break-word;background:#F3F4F6;border-radius:8px;padding:12px;margin:8px 0 0;font-size:.875rem}
+.warn{background:#FEF3C7;color:#7C2D12;border-radius:8px;padding:8px 12px}
+</style>
+</head>
+<body>
+<h1>TeamPlanner — Mode B test (S0-3)</h1>
+<p class="warn">Throwaway test kit (<?= spikeVersion ?>). Type only made-up text — never real work details.</p>
+<div class="box">
+  <button type="button" id="b1">1. Who am I?</button>
+  <button type="button" id="b2">2. Read the test sheet (as me)</button>
+  <button type="button" id="b3">3. Try to write directly (should be refused)</button>
+  <label for="txt">Test text</label>
+  <input id="txt" type="text" maxlength="200" value="hello from the spike">
+  <button type="button" id="b4">4. Write through the Writer (as owner)</button>
+  <pre id="out" aria-live="polite">Results appear here. Copy them into the spike results table.</pre>
+</div>
+<script>
+(function () {
+  'use strict';
+  var out = document.getElementById('out');
+  function show(label, v) { out.textContent = label + '\n' + JSON.stringify(v, null, 2) + '\n\nTime: ' + new Date().toString(); }
+  function call(label, fn, arg) {
+    out.textContent = label + ' … working';
+    var r = google.script.run.withSuccessHandler(function (v) { show(label, v); })
+      .withFailureHandler(function (e) { show(label + ' (failed to call server)', { message: String(e && e.message || e) }); });
+    if (arg === undefined) r[fn](); else r[fn](arg);
+  }
+  document.getElementById('b1').addEventListener('click', function () { call('1. Who am I?', 'spike_whoami'); });
+  document.getElementById('b2').addEventListener('click', function () { call('2. Read the test sheet', 'spike_readSheet'); });
+  document.getElementById('b3').addEventListener('click', function () { call('3. Direct write', 'spike_tryDirectWrite'); });
+  document.getElementById('b4').addEventListener('click', function () { call('4. Write via Writer', 'spike_writeViaWriter', document.getElementById('txt').value); });
+})();
+</script>
+</body>
+</html>
