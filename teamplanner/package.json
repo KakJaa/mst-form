@@ -1,6 +1,6 @@
 {
   "name": "teamplanner-os-2027",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "TeamPlanner OS 2027 — collaborative departmental work-management web app (Google Apps Script). Local test harness only; no runtime npm dependencies.",
   "license": "UNLICENSED",

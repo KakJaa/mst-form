@@ -71,7 +71,7 @@ var OP_SET_MEMBER_STATUS = {
   handler: function (ss, me, p, rid) {
     requireCan_(me, ACTIONS.ADMIN);
     var status = String(p.status || '');
-    if (['ACTIVE', 'INACTIVE'].indexOf(status) === -1) fail_(ERR.VALIDATION, 'Unknown status.');
+    if (['ACTIVE', 'INACTIVE', 'REJECTED'].indexOf(status) === -1) fail_(ERR.VALIDATION, 'Unknown status.');
     var m = findMemberOrFail_(ss, p.memberId);
     checkVersion_(m, p.expectedVersion, function (r) { return memberView_(r, true); });
     if (m.status === status) return { data: { member: memberView_(m, true) }, entityId: m.member_id };
@@ -79,13 +79,54 @@ var OP_SET_MEMBER_STATUS = {
       fail_(ERR.VALIDATION, 'You are the only active Admin. Add another Admin before deactivating this account.');
     }
     var now = nowIso_();
+    if (status === 'REJECTED' && m.status !== 'PENDING') fail_(ERR.VALIDATION, 'Only a waiting registration can be rejected. Use Deactivate instead.');
     m.status = status;
     m.deactivated_at = status === 'INACTIVE' ? now : '';
     m.deactivated_by = status === 'INACTIVE' ? me.member_id : '';
     m.updated_at = now; m.updated_by = me.member_id; m.row_version = Number(m.row_version || 0) + 1;
     updateRow_(ss, 'TeamMembers', m);
-    auditLog_(ss, me.member_id, status === 'INACTIVE' ? 'MEMBER_DEACTIVATED' : 'MEMBER_REACTIVATED', 'MEMBER', m.member_id,
-      (status === 'INACTIVE' ? 'Deactivated: ' : 'Reactivated: ') + m.display_name, null, rid);
+    var was = String(m.status);
+    var action = status === 'INACTIVE' ? 'MEMBER_DEACTIVATED' : status === 'REJECTED' ? 'REGISTRATION_REJECTED' : was === 'PENDING' ? 'REGISTRATION_APPROVED' : 'MEMBER_REACTIVATED';
+    auditLog_(ss, me.member_id, action, 'MEMBER', m.member_id, action.replace(/_/g, ' ').toLowerCase() + ': ' + m.display_name, { status: [was, status] }, rid);
     return { data: { member: memberView_(m, true) }, entityId: m.member_id };
   }
 };
+
+/**
+ * Self-registration (owner requirement 30 Nov 2026): a signed-in gov.my person who is not on the roster asks
+ * for access. A PENDING row is added; nothing is visible to them until the owner approves (status ACTIVE),
+ * either with Approve in Team Management or by choosing ACTIVE in the master sheet's status drop-down.
+ * Runs in the Writer (as the owner) with the token-verified email; never trusts an email from the client.
+ */
+function executeRegister_(email, p, requestId) {
+  var rid = requireRequestId_(requestId);
+  var e = normalizeEmail_(email);
+  var ss = openDb_();
+  return withLock_(function () {
+    var settings = settingsMap_(ss);
+    if (!emailDomainAllowed_(e, allowedDomainsFrom_(settings))) fail_(ERR.NOT_AUTHORISED, 'TeamPlanner is only for government (gov.my) Google accounts.', { registration: 'NOT_ELIGIBLE' });
+    var existing = rosterRowForEmail_(ss, e);
+    if (existing) {
+      var st = String(existing.status).toUpperCase().trim();
+      if (st === 'PENDING') return { registration: 'PENDING', email: e, displayName: existing.display_name };
+      if (st === 'ACTIVE') return { registration: 'ACTIVE', email: e, displayName: existing.display_name };
+      fail_(ERR.NOT_AUTHORISED, 'Please contact the team leader about your access.', { registration: st === 'REJECTED' ? 'REJECTED' : 'INACTIVE' });
+    }
+    if (String(settings.registration_open || 'TRUE').toUpperCase() !== 'TRUE') fail_(ERR.NOT_AUTHORISED, 'Registration is closed. Please contact the team leader.', { registration: 'CLOSED' });
+    var name = cleanText_(p.displayName, 80);
+    var unit = cleanText_(p.unit, 80);
+    if (name.length < 2) fail_(ERR.VALIDATION, 'Please enter your name.', { fields: { displayName: 'Please enter your name.' } });
+    var pending = loadTab_(ss, 'TeamMembers').rows.filter(function (r) { return String(r.status) === 'PENDING'; }).length;
+    if (pending >= MAX_PENDING_REGISTRATIONS) fail_(ERR.QUOTA, 'Too many registrations are waiting. Please try again later.');
+    var now = nowIso_();
+    var row = {
+      member_id: Utilities.getUuid(), email: e, display_name: name, short_name: initials_(name), role: 'MEMBER', unit: unit,
+      status: 'PENDING', avatar_color: AVATAR_COLORS[loadTab_(ss, 'TeamMembers').rows.length % AVATAR_COLORS.length],
+      created_at: now, created_by: '', updated_at: now, updated_by: '', row_version: 1
+    };
+    appendRows_(ss, 'TeamMembers', [row]);
+    auditLog_(ss, row.member_id, 'REGISTRATION_REQUESTED', 'MEMBER', row.member_id, 'Registration requested: ' + name, null, rid);
+    bumpDataVersion_(ss, '');
+    return { registration: 'PENDING', email: e, displayName: name };
+  });
+}

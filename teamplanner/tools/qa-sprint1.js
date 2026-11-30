@@ -112,8 +112,9 @@ const toHex = (rgb) => '#' + (rgb.match(/\d+/g) || []).slice(0, 3).map((n) => Nu
   {
     const { page, errors } = await open(1440);
     await ready(page); await go(page, 'team');
-    check((await page.locator('.tp-member').count()) === 6, 'six fictional members listed');
-    check((await page.locator('.tp-member-email').count()) === 6, 'admin sees emails');
+    check((await page.locator('.tp-member').count()) === 7, 'six fictional members + one waiting registration listed');
+    check((await page.locator('.tp-member-email').count()) === 7, 'admin sees emails');
+    check((await page.textContent('#tp-main')).includes('Waiting for approval (1)'), 'owner sees the waiting registration');
     await page.click('text=Add member');
     await page.click('.tp-drawer >> text=Add member');
     await page.waitForSelector('#tm-email-err:not(:empty)');
@@ -124,6 +125,11 @@ const toHex = (rgb) => '#' + (rgb.match(/\d+/g) || []).slice(0, 3).map((n) => Nu
     await page.waitForSelector('.tp-member:has-text("Nur QA Test")');
     check(true, 'new fictional member added and listed');
     await page.screenshot({ path: path.join(SHOTS, 'team-admin-1440.png'), fullPage: true });
+    await page.click('button[aria-label="Approve Hana Pending (fictional)"]');
+    const approved = await page.waitForSelector('.tp-toast:has-text("approved")', { timeout: 5000 }).catch(() => null);
+    check(!!approved, 'owner approves a registration in the app');
+    check((await page.locator('.tp-member:has-text("Hana Pending") .st-active').count()) === 1, 'approved person becomes Active');
+    await page.waitForSelector('.tp-toast', { state: 'detached', timeout: 10000 }).catch(() => null);
     await page.click('button[aria-label="Deactivate Aina Rahman"]');
     await page.click('.tp-drawer .tp-drawer-foot button:has-text("Deactivate")');
     const guard = await page.waitForSelector('.tp-toast.is-error:has-text("only active Admin")', { timeout: 5000 }).catch(() => null);
@@ -154,6 +160,27 @@ const toHex = (rgb) => '#' + (rgb.match(/\d+/g) || []).slice(0, 3).map((n) => Nu
     await page.click('.tp-theme-card[data-id="A"]');
     await page.waitForSelector('.tp-toast:has-text("Palette saved")');
     check(true, 'viewer can save their own theme');
+    await page.close();
+  }
+  // Newcomer registers and waits (no team data shown)
+  {
+    const { page, errors } = await open(390, '?as=newcomer');
+    await page.waitForSelector('h1:has-text("Request access")');
+    check((await page.inputValue('#rg-email')) === 'new.colleague@hospital.example.gov.my', 'email filled in from Google sign-in');
+    check(await page.evaluate(() => document.getElementById('rg-email').readOnly), 'email cannot be changed');
+    check((await page.locator('#tp-sidebar .tp-nav').count()) === 0, 'no navigation before approval');
+    await page.screenshot({ path: path.join(SHOTS, 'register-390.png') });
+    await page.click('button:has-text("Request access")');
+    await page.waitForSelector('#rg-name-err:not(:empty)');
+    check(true, 'name is required');
+    await page.fill('#rg-name', 'New Colleague');
+    await page.click('button:has-text("Request access")');
+    await page.waitForSelector('h1:has-text("Waiting for approval")');
+    check(true, 'request sent → waiting screen');
+    await page.screenshot({ path: path.join(SHOTS, 'waiting-390.png') });
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(o <= 0, 'registration screens have no sideways scroll');
+    check(errors.length === 0, 'registration page errors ' + errors.join('|'));
     await page.close();
   }
   // Inactive member is refused

@@ -1,6 +1,22 @@
 # Development progress log — TeamPlanner OS 2027
 Newest entry first. Only real evidence; never invented results.
 
+## 2026-11-30 — v0.3.0: self-registration with owner approval (D-T17)
+- **Server:**
+  - `api_register` → REGISTER operation in the Writer (gov.my check, idempotent, one row per email, pending cap 200, audit);
+  - registration-aware refusals (NONE / PENDING / REJECTED / INACTIVE / NOT_ELIGIBLE / CLOSED);
+  - approve and reject in SET_MEMBER_STATUS;
+  - status and role drop-downs on the master sheet (setup);
+  - members never see pending or rejected people;
+  - the request cache is cleared at the start of every request. A test caught that a hand edit in the master sheet was not seen within the same test world.
+- **Client:**
+  - `Register.html`: Request access form, then a Waiting for approval screen;
+  - Team Management: "Waiting for approval (N)" list with Approve and Reject;
+  - display-font card titles.
+- **Evidence:**
+  - `npm test` → **84 / 84 pass**, including 11 registration tests (approval in the app and **in the sheet**, reject, duplicates, Gmail refused, forged email ignored, closed registration, doGet routing).
+  - Browser QA → **1118 passed, 0 failed**, including the newcomer flow and the owner approving in the demo.
+
 ## 2026-11-30 — v0.2.0: simplified path (owner decisions D-T13…D-T16)
 - **The Mode B relay is built for every call** (`Relay.gs`: frontCall_, relay_, doPost, verifyUserToken_; `Gateway.gs`: executeOp_ with read and write operations). The Front never opens the workbook, and the workbook is shared with nobody. `doGet` makes one relay call and embeds the boot data (own theme, no flash, no second round trip).
 - The DEMO preview now runs the real relay over the fakes. The D-T11 Editor stand-in is removed.

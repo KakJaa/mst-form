@@ -48,8 +48,13 @@
     if (!r.ok) throw new Error('demo seed failed: ' + r.error.message);
     if (m.status === 'INACTIVE') server.api_setMemberStatus({ requestId: R(), memberId: r.data.member.memberId, expectedVersion: 1, status: 'INACTIVE' });
   });
+  /* One fictional registration waiting for approval, so the owner's Approve/Reject can be tried. */
+  fakes.world.currentUser = 'hana.pending@hospital.example.gov.my';
+  server.api_register({ requestId: R(), displayName: 'Hana Pending (fictional)', unit: 'Demo unit' });
+  fakes.world.currentUser = OWNER;
   var as = (params.get('as') || '').toLowerCase();
   var who = TEAM.filter(function (m) { return as && m.email.indexOf(as) === 0; })[0];
+  if (as === 'newcomer') who = { email: 'new.colleague@hospital.example.gov.my', displayName: 'a newcomer (not registered)' };
   if (who) fakes.world.currentUser = who.email;
   delete server.__setup; delete server.__doPost;
 

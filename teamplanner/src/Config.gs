@@ -6,7 +6,7 @@
  */
 var APP = {
   NAME: 'TeamPlanner OS 2027',
-  VERSION: '0.2.0',
+  VERSION: '0.3.0',
   SCHEMA_VERSION: 1,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   ACCESS_MODE: 'B'
@@ -37,6 +37,9 @@ var TASK_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'ON_HOLD', 'CANC
 var MEETING_STATUSES = ['PLANNED', 'COMPLETED', 'CANCELLED'];
 var PRIORITIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
 var ROLES = ['ADMIN', 'TEAM_LEADER', 'MEMBER', 'VIEWER'];
+/** Roster status. PENDING = registered, waiting for the owner's approval (in the app or the master sheet). */
+var MEMBER_STATUSES = ['PENDING', 'ACTIVE', 'INACTIVE', 'REJECTED'];
+var MAX_PENDING_REGISTRATIONS = 200;
 
 var DEFAULT_CATEGORIES = {
   TASK: ['Letter', 'Name List', 'Meeting', 'Workshop', 'Data'],

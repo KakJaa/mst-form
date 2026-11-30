@@ -1,0 +1,64 @@
+<script>
+/* TeamPlanner OS 2027 — Register.html: the "Request access" screen for signed-in gov.my people who are not on
+   the team list yet, and the "Waiting for approval" screen. The email comes from Google (shown read-only);
+   the person only types their name and unit. Nothing about the team is shown here. */
+(function () {
+  'use strict';
+  var TP = window.TP;
+
+  function waiting(main, d) {
+    TP.clear(main);
+    TP.clear(TP.$('#tp-toasts'));
+    main.appendChild(TP.el('div', { className: 'tp-card', style: 'max-width:560px;margin:0 auto' }, [
+      TP.el('h1', { className: 'tp-card-title', text: 'Waiting for approval' }),
+      TP.el('p', { text: 'Thank you' + (d.displayName ? ', ' + d.displayName : '') + '. Your request to use TeamPlanner has been sent to the team leader.' }),
+      TP.el('p', { className: 'tp-muted', text: 'Signed in as ' + (d.email || 'your Google account') + '. You can use TeamPlanner as soon as your request is approved.' }),
+      TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: 'Check again', onclick: function () { location.reload(); } })
+    ]));
+  }
+
+  function form(main, d) {
+    TP.clear(main);
+    var key = 'register';
+    var name = TP.el('input', { className: 'tp-input', type: 'text', maxlength: '80', autocomplete: 'name' });
+    var unit = TP.el('input', { className: 'tp-input', type: 'text', maxlength: '80', autocomplete: 'organization' });
+    var email = TP.el('input', { className: 'tp-input', type: 'email', value: d.email || '', readonly: true });
+    var btn = TP.el('button', { type: 'submit', className: 'tp-btn tp-btn-primary', text: 'Request access' });
+    var f = TP.el('form', { novalidate: true }, [
+      TP.field('rg-email', 'Your Google account', email, 'Filled in by Google. It cannot be changed here.'),
+      TP.field('rg-name', 'Your name', name),
+      TP.field('rg-unit', 'Unit (optional)', unit),
+      btn
+    ]);
+    main.appendChild(TP.el('div', { className: 'tp-card', style: 'max-width:560px;margin:0 auto' }, [
+      TP.el('h1', { className: 'tp-card-title', text: 'Request access to TeamPlanner' }),
+      TP.el('p', { className: 'tp-muted', text: 'Only approved team members can use TeamPlanner. Send your request and the team leader will approve it.' }),
+      f
+    ]));
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      btn.disabled = true; btn.textContent = 'Sending…';
+      TP.api('api_register', { requestId: TP.requestIdFor(key), displayName: name.value, unit: unit.value })
+        .then(function (res) {
+          TP.settle(key);
+          if (res.registration === 'ACTIVE') { location.reload(); return; }
+          waiting(main, res);
+        })
+        .catch(function (err) {
+          if (!err.retryable) TP.settle(key);
+          btn.disabled = false; btn.textContent = 'Request access';
+          TP.showFieldErrors(f, err.details && err.details.fields, { displayName: 'rg-name' });
+          TP.toast(err.message, { error: true });
+        });
+    });
+    setTimeout(function () { name.focus(); }, 0);
+  }
+
+  /** Called by the boot script when the server says NONE (not registered) or PENDING. */
+  TP.showRegistration = function (details) {
+    var main = TP.$('#tp-main');
+    TP.$('#tp-topbar-title').textContent = 'TeamPlanner OS 2027';
+    if (details.registration === 'PENDING') waiting(main, details); else form(main, details);
+  };
+})();
+</script>

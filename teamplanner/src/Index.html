@@ -33,6 +33,7 @@
 <?!= include_('Shell') ?>
 <?!= include_('ModTheme') ?>
 <?!= include_('ModTeam') ?>
+<?!= include_('Register') ?>
 <script>
 /* TeamPlanner OS 2027 — boot. Version <?= appVersion ?>. */
 (function () {
@@ -44,7 +45,11 @@
     var raw = node && node.getAttribute('data-boot');
     if (node) node.remove();
     if (!raw) return null;
-    try { var env = JSON.parse(raw); return env && env.ok ? Promise.resolve(env.data) : null; } catch (e) { return null; }
+    try {
+      var env = JSON.parse(raw);
+      if (!env) return null;
+      return env.ok ? Promise.resolve(env.data) : Promise.reject(env.error);
+    } catch (e) { return null; }
   }
   function start(first) {
     var p = (first && embedded()) || TP.api('api_bootstrap');
@@ -53,9 +58,11 @@
       TP.applyTheme(boot.prefs.effectiveThemeId);
       TP.startShell();
     }).catch(function (err) {
+      var reg = err && err.details && err.details.registration;
+      if (reg === 'NONE' || reg === 'PENDING') { TP.showRegistration(err.details); return; }
       var main = TP.clear(TP.$('#tp-main'));
       main.appendChild(TP.el('div', { className: 'tp-card', role: 'alert' }, [
-        TP.el('h1', { className: 'tp-section', style: 'margin-top:0', text: 'TeamPlanner could not load' }),
+        TP.el('h1', { className: 'tp-card-title', text: 'TeamPlanner could not load' }),
         TP.el('p', { text: err.message }),
         TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: 'Try again', onclick: function () { start(false); } })
       ]));

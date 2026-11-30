@@ -34,12 +34,21 @@ function allowedDomainsFrom_(settings) {
 function memberForEmail_(ss, email) {
   var e = normalizeEmail_(email);
   if (!e) fail_(ERR.AUTH_REQUIRED, 'Please sign in with your Google account.');
-  if (!emailDomainAllowed_(e, allowedDomainsFrom_(settingsMap_(ss)))) fail_(ERR.NOT_AUTHORISED, 'This Google account is not a government (gov.my) account approved for TeamPlanner.');
-  var m = loadTab_(ss, 'TeamMembers').rows.filter(function (r) { return normalizeEmail_(r.email) === e && !r.deleted_at; })[0];
-  if (!m) fail_(ERR.NOT_AUTHORISED, 'Your account is not on the TeamPlanner team list.');
-  if (String(m.status) !== 'ACTIVE') fail_(ERR.NOT_AUTHORISED, 'Your TeamPlanner access has been deactivated.');
+  if (!emailDomainAllowed_(e, allowedDomainsFrom_(settingsMap_(ss)))) {
+    fail_(ERR.NOT_AUTHORISED, 'TeamPlanner is only for government (gov.my) Google accounts.', { registration: 'NOT_ELIGIBLE' });
+  }
+  var m = rosterRowForEmail_(ss, e);
+  if (!m) fail_(ERR.NOT_AUTHORISED, 'You are not registered for TeamPlanner yet.', { registration: 'NONE', email: e });
+  var status = String(m.status).toUpperCase().trim();
+  if (status === 'PENDING') fail_(ERR.NOT_AUTHORISED, 'Your registration is waiting for the team leader\'s approval.', { registration: 'PENDING', email: e, displayName: m.display_name });
+  if (status === 'REJECTED') fail_(ERR.NOT_AUTHORISED, 'Your registration was not approved. Please contact the team leader.', { registration: 'REJECTED' });
+  if (status !== 'ACTIVE') fail_(ERR.NOT_AUTHORISED, 'Your TeamPlanner access has been deactivated.', { registration: 'INACTIVE' });
   if (ROLES.indexOf(String(m.role)) === -1) fail_(ERR.NOT_AUTHORISED, 'Your TeamPlanner role is not recognised.');
   return m;
+}
+
+function rosterRowForEmail_(ss, email) {
+  return loadTab_(ss, 'TeamMembers').rows.filter(function (r) { return normalizeEmail_(r.email) === email && !r.deleted_at; })[0] || null;
 }
 
 /** Public, client-safe view of a member. Emails only for the owner (Admin). */

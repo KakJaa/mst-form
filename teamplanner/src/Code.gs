@@ -7,7 +7,10 @@
 
 function doGet() {
   var env = frontCall_('BOOTSTRAP', {}, '');           // one relay call: identity + roster + theme + boot data
-  if (env.ok) {
+  var reg = !env.ok && env.error.details && env.error.details.registration;
+  if (env.ok || reg === 'NONE' || reg === 'PENDING') {
+    // Not yet registered / waiting for approval: the same page shows the registration screen (no team data is sent).
+    if (!env.ok) return page_('Index', { appName: APP.NAME, appVersion: APP.VERSION, themeId: DEFAULT_THEME, bootJson: JSON.stringify(env) });
     return page_('Index', { appName: APP.NAME, appVersion: APP.VERSION, themeId: env.data.prefs.effectiveThemeId, bootJson: JSON.stringify(env) });
   }
   var shown = '';

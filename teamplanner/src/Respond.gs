@@ -18,6 +18,7 @@ var RETRYABLE_ = { LOCK_TIMEOUT: true, QUOTA: true, INTERNAL: true };
  * (details go to the execution log with the request ID only — no record content).
  */
 function respond_(requestId, fn) {
+  clearRequestCache_();                       // every request reads the sheet fresh (owner edits in the master sheet count at once)
   var meta = { requestId: requestId || '', serverTime: nowIso_(), today: todayKl_() };
   try {
     var out = fn(meta);

@@ -169,6 +169,7 @@ function createGoogleFakes(opts = {}) {
       getLastRow: () => { op(); return sheet.lastRow(); },
       getLastColumn: () => { op(); return sheet.lastCol(); },
       setFrozenRows: (n) => { ensureAccess(ss.item, 'write'); sheet.frozen = n; },
+      getMaxRows: () => Math.max(1000, sheet.cells.length),
       appendRow(values) { ensureAccess(ss.item, 'write'); op(); const r = sheet.lastRow() + 1; values.forEach((v, c) => sheet.set(r, c + 1, v)); return api; },
       getDataRange() { return api.getRange(1, 1, Math.max(sheet.lastRow(), 1), Math.max(sheet.lastCol(), 1)); },
       getRange(row, col, numRows = 1, numCols = 1) {
@@ -192,7 +193,8 @@ function createGoogleFakes(opts = {}) {
             values.forEach((line, r) => line.forEach((v, c) => sheet.set(row + r, col + c, v)));
             return this;
           },
-          setNumberFormat(fmt) { ensureAccess(ss.item, 'write'); for (let c = 0; c < numCols; c++) sheet.formats[col + c] = fmt; return this; }
+          setNumberFormat(fmt) { ensureAccess(ss.item, 'write'); for (let c = 0; c < numCols; c++) sheet.formats[col + c] = fmt; return this; },
+          setDataValidation(rule) { ensureAccess(ss.item, 'write'); sheet.validation = sheet.validation || {}; for (let c = 0; c < numCols; c++) sheet.validation[col + c] = rule; return this; }
         };
       }
     };
@@ -223,6 +225,16 @@ function createGoogleFakes(opts = {}) {
     };
   }
   const SpreadsheetApp = {
+    newDataValidation() {
+      const rule = { list: null, allowInvalid: true, help: '' };
+      const b = {
+        requireValueInList(list, dropdown) { rule.list = list.slice(); rule.dropdown = !!dropdown; return b; },
+        setAllowInvalid(v) { rule.allowInvalid = !!v; return b; },
+        setHelpText(t) { rule.help = t; return b; },
+        build() { return Object.assign({}, rule); }
+      };
+      return b;
+    },
     create(name) {
       world.calls.createSpreadsheet++;
       return wrapSpreadsheet(new FakeSpreadsheet(name, actor()));

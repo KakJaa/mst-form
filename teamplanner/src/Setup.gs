@@ -56,12 +56,30 @@ function setup() {
       Object.keys(SETTINGS_DEFAULTS).forEach(function (k) { if (settings[k] === undefined) setSetting_(ss, k, SETTINGS_DEFAULTS[k], ''); });
       var seeded = seedCategories_(ss);
       var admin = ensureFirstAdmin_(ss, owner, props.getProperty('FIRST_ADMIN_NAME'));
+      applyRosterDropdowns_(ss);
       return { schema: schema, categoriesAdded: seeded, firstAdmin: admin };
     });
     return { created: created, schema: summary.schema, categoriesAdded: summary.categoriesAdded, firstAdmin: summary.firstAdmin };
   });
   console.log(JSON.stringify(r));
   return r;
+}
+
+/**
+ * Master-sheet convenience for the owner: drop-downs on TeamMembers.status and .role, so approving a
+ * registration is "change PENDING to ACTIVE". Invalid values are rejected by the sheet; the app also re-checks.
+ */
+function applyRosterDropdowns_(ss) {
+  var tab = loadTab_(ss, 'TeamMembers');
+  var rows = Math.max(tab.sheet.getMaxRows() - 1, 1);
+  [['status', MEMBER_STATUSES], ['role', ['ADMIN', 'MEMBER', 'VIEWER']]].forEach(function (d) {
+    var col = tab.header.indexOf(d[0]) + 1;
+    if (col < 1) return;
+    var rule = SpreadsheetApp.newDataValidation().requireValueInList(d[1], true).setAllowInvalid(false)
+      .setHelpText(d[0] === 'status' ? 'PENDING = waiting for approval. Choose ACTIVE to approve, REJECTED to refuse, INACTIVE to remove access.' : 'ADMIN = team leader, MEMBER, VIEWER (read-only).')
+      .build();
+    tab.sheet.getRange(2, col, rows, 1).setDataValidation(rule);
+  });
 }
 
 function assertDriveItem_(id, label) {

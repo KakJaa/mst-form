@@ -61,7 +61,7 @@ function publicFunctions(dir) {
 
 // Reviewed snapshots. Adding a public function must be a deliberate change to this list.
 const PUBLIC = {
-  src: ['api_bootstrap', 'api_listMembers', 'api_saveMember', 'api_savePreferences', 'api_setMemberStatus', 'doGet', 'doPost', 'setup'],
+  src: ['api_bootstrap', 'api_listMembers', 'api_register', 'api_saveMember', 'api_savePreferences', 'api_setMemberStatus', 'doGet', 'doPost', 'setup'],
   spike: ['doGet', 'doPost', 'spike_driveCheck', 'spike_readSheet', 'spike_tryDirectWrite', 'spike_whoami', 'spike_writeViaWriter']
 };
 

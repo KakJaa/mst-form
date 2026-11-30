@@ -36,6 +36,7 @@ var SETTINGS_DEFAULTS = {
   schema_version: '1', app_name: 'TeamPlanner OS 2027', access_mode: 'B', allowed_domains: '["gov.my"]',
   timezone: 'Asia/Kuala_Lumpur', due_soon_days: '7', default_theme: 'C', members_can_create: 'TRUE',
   max_upload_mb: '10', trash_retention_days: '90', admin_contact_text: 'Please contact the team leader to request access.',
+  registration_open: 'TRUE',
   data_version: '1'
 };
 
