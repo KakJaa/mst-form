@@ -61,8 +61,7 @@ function publicFunctions(dir) {
 
 // Reviewed snapshots. Adding a public function must be a deliberate change to this list.
 const PUBLIC = {
-  // Sprint 1 (independent part). doPost (Mode B Writer) is added only after the owner approves the S0-3 results.
-  src: ['api_bootstrap', 'api_listMembers', 'api_saveMember', 'api_savePreferences', 'api_setMemberStatus', 'doGet', 'setup'],
+  src: ['api_bootstrap', 'api_listMembers', 'api_saveMember', 'api_savePreferences', 'api_setMemberStatus', 'doGet', 'doPost', 'setup'],
   spike: ['doGet', 'doPost', 'spike_driveCheck', 'spike_readSheet', 'spike_tryDirectWrite', 'spike_whoami', 'spike_writeViaWriter']
 };
 
@@ -71,21 +70,19 @@ test('T-SEC-01 only the reviewed functions are publicly callable (no trailing un
   assert.deepEqual(publicFunctions(SPIKE_DIR).map((p) => p.name).sort(), PUBLIC.spike);
 });
 
-test('every src api_* endpoint uses respond_ and authenticates (frontIdentity_ or gatewayWrite_); setup requires the owner', () => {
+test('every src endpoint authenticates: api_*/doGet relay via frontCall_, doPost verifies the token first, setup requires the owner', () => {
   for (const fn of publicFunctions(SRC_DIR)) {
-    if (fn.name === 'doGet') { assert.ok(/frontIdentity_\(\)/.test(fn.body) && /memberForEmail_\(/.test(fn.body), 'doGet must authenticate'); continue; }
     if (fn.name === 'setup') { assert.ok(/requireOwner_\(\)/.test(fn.body), 'setup must require the owner'); continue; }
-    assert.ok(/^function api_/.test(fn.body), fn.name + ' must use the api_ prefix');
-    assert.ok(/respond_\(/.test(fn.body), fn.name + ' must use respond_');
-    assert.ok(/frontIdentity_\(\)|gatewayWrite_\(/.test(fn.body), fn.name + ' must authenticate');
+    if (fn.name === 'doPost') {
+      assert.ok(/respond_\(/.test(fn.body) && /verifyUserToken_\(/.test(fn.body), 'doPost must verify the token inside respond_');
+      assert.ok(fn.body.indexOf('verifyUserToken_(') < fn.body.indexOf('executeOp_('), 'token verified before any operation');
+      continue;
+    }
+    assert.ok(/frontCall_\(/.test(fn.body), fn.name + ' must go through frontCall_');
+    assert.ok(!/openDb_|SpreadsheetApp|appendRows_|updateRow_|setValues|executeOp_|executeWrite_/.test(fn.body), fn.name + ' must not touch the workbook on the Front');
   }
-});
-
-test('no src write endpoint writes directly: writes go through gatewayWrite_ only', () => {
-  for (const fn of publicFunctions(SRC_DIR).filter((f) => /^api_(save|set)/.test(f.name))) {
-    assert.ok(/gatewayWrite_\(/.test(fn.body), fn.name);
-    assert.ok(!/appendRows_|updateRow_|setValues/.test(fn.body), fn.name + ' writes directly');
-  }
+  const relay = read(SRC_DIR, 'Relay.gs');
+  assert.ok(/function frontCall_[\s\S]*?respond_\([\s\S]*?frontIdentity_\(\)/.test(relay), 'frontCall_ uses respond_ and frontIdentity_');
 });
 
 test('every spike endpoint authenticates (tester list / owner check / token verification)', () => {

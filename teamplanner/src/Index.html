@@ -28,6 +28,7 @@
 </div>
 <nav class="tp-bottombar" id="tp-bottombar" aria-label="Quick navigation"></nav>
 <div class="tp-toast-wrap" id="tp-toasts" aria-live="polite"></div>
+<div id="tp-boot" hidden data-boot="<?= bootJson ?>"></div>
 <?!= include_('Client') ?>
 <?!= include_('Shell') ?>
 <?!= include_('ModTheme') ?>
@@ -37,8 +38,17 @@
 (function () {
   'use strict';
   var TP = window.TP;
-  function start() {
-    TP.api('api_bootstrap').then(function (boot) {
+  /** First load uses the boot data embedded by doGet (no second round trip); "Try again" asks the server. */
+  function embedded() {
+    var node = document.getElementById('tp-boot');
+    var raw = node && node.getAttribute('data-boot');
+    if (node) node.remove();
+    if (!raw) return null;
+    try { var env = JSON.parse(raw); return env && env.ok ? Promise.resolve(env.data) : null; } catch (e) { return null; }
+  }
+  function start(first) {
+    var p = (first && embedded()) || TP.api('api_bootstrap');
+    p.then(function (boot) {
       TP.state.boot = boot;
       TP.applyTheme(boot.prefs.effectiveThemeId);
       TP.startShell();
@@ -47,11 +57,11 @@
       main.appendChild(TP.el('div', { className: 'tp-card', role: 'alert' }, [
         TP.el('h1', { className: 'tp-section', style: 'margin-top:0', text: 'TeamPlanner could not load' }),
         TP.el('p', { text: err.message }),
-        TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: 'Try again', onclick: start })
+        TP.el('button', { type: 'button', className: 'tp-btn tp-btn-primary', text: 'Try again', onclick: function () { start(false); } })
       ]));
     });
   }
-  start();
+  start(true);
 })();
 </script>
 </body>

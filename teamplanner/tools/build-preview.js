@@ -42,7 +42,7 @@ function build() {
     .replace('/*__PUBLIC_FNS__*/', () => publicFns.map((n) => n + ': ' + n).join(', '))
     .replace('/*__TEAM__*/', () => JSON.stringify(require('../tests/fixtures/team.json').members.map((m) => ({ email: m.email, displayName: m.displayName, role: m.role, status: m.status }))))
     .replace(/<\/script/gi, '<\\/script');
-  let index = render('Index.html', { appName: 'TeamPlanner OS 2027', appVersion: version + ' (demo preview)', themeId: 'C' });
+  let index = render('Index.html', { appName: 'TeamPlanner OS 2027', appVersion: version + ' (demo preview)', themeId: 'C', bootJson: '' });
   if (!index.includes('</head>')) throw new Error('No </head> in Index.html');
   index = index.replace('</head>', () => '<script>\n' + runtime + '\n</script>\n</head>');
   fs.writeFileSync(path.join(OUT, 'index.html'), index);

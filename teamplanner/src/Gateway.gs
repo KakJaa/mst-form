@@ -1,15 +1,29 @@
 /**
  * TeamPlanner OS 2027 — Gateway.gs
- * The WriteGateway adapter (TP_02 §4.0). Business handlers never know which access mode is active.
- *
- * executeWrite_(email, op, payload, requestId) is the Writer-side pipeline:
- *   roster check → lock → journal (exactly once) → handler (authorize, validate, version, write, audit) → data_version → journal.
- *
- * Sprint 1 status: only the in-process path exists (used by tests and the DEMO preview).
- * The Mode B relay (Front → Writer deployment with a verified Google token) is added ONLY after the
- * owner approves the S0-3 spike results. Until then, if WRITER_URL is configured the gateway refuses
- * to write rather than guessing (fail closed). No access-mode or permission change is made here.
+ * Writer-side operation table and pipelines. Runs inside the Writer deployment (as the owner) after
+ * Relay.gs has verified the person's Google token. Business handlers never know about the transport.
+ *   reads : roster check → handler
+ *   writes: roster check → lock → journal (exactly once) → handler (authorize, validate, version, write, audit) → data_version → journal
  */
+
+/** op -> function(ss, me, payload) -> data. Built at call time (Apps Script file order cannot matter). */
+function readOps_() {
+  return { BOOTSTRAP: bootstrapHandler_, LIST_MEMBERS: listMembersHandler_ };
+}
+
+function executeOp_(email, op, payload, requestId, meta) {
+  var reads = readOps_();
+  if (Object.prototype.hasOwnProperty.call(reads, op)) {
+    var ss = openDb_();
+    var me = memberForEmail_(ss, email);
+    var data = reads[op](ss, me, payload || {});
+    meta.dataVersion = dataVersion_(ss);
+    return data;
+  }
+  var out = executeWrite_(email, op, payload, requestId);
+  try { meta.dataVersion = dataVersion_(openDb_()); } catch (e) { /* informational only */ }
+  return out;
+}
 
 /**
  * op -> {handler: function(ss, me, payload, requestId) -> {data, entityId}, bumps: bool}.
@@ -21,19 +35,6 @@ function writeOps_() {
     SAVE_MEMBER: OP_SAVE_MEMBER,
     SET_MEMBER_STATUS: OP_SET_MEMBER_STATUS
   };
-}
-
-function writerRelayConfigured_() {
-  return !!PropertiesService.getScriptProperties().getProperty(SCRIPT_PROP.WRITER_URL);
-}
-
-/** Called by api_* write endpoints on the Front. */
-function gatewayWrite_(op, payload, requestId) {
-  var email = frontIdentity_();
-  if (writerRelayConfigured_()) {
-    fail_(ERR.INTERNAL, 'Saving is not switched on yet: the Mode B Writer connection is added after the owner approves the sign-in test.');
-  }
-  return executeWrite_(email, op, payload, requestId);
 }
 
 function executeWrite_(email, op, payload, requestId) {

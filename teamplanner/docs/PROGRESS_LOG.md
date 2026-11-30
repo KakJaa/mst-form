@@ -1,6 +1,15 @@
 # Development progress log — TeamPlanner OS 2027
 Newest entry first. Only real evidence; never invented results.
 
+## 2026-11-30 — v0.2.0: simplified path (owner decisions D-T13…D-T16)
+- **The Mode B relay is built for every call** (`Relay.gs`: frontCall_, relay_, doPost, verifyUserToken_; `Gateway.gs`: executeOp_ with read and write operations). The Front never opens the workbook, and the workbook is shared with nobody. `doGet` makes one relay call and embeds the boot data (own theme, no flash, no second round trip).
+- The DEMO preview now runs the real relay over the fakes. The D-T11 Editor stand-in is removed.
+- **Tests:** `npm test` → **73 / 73 pass** (run 3 times; serial runs fix a bundle read/write race between test files).
+  - New tests: workbook shared with nobody; fails closed without WRITER_URL or with a wrong ACCESS_MODE; Writer rejects bad tokens and non-owner execution; a forged email in the payload is ignored; a 401 HTML answer gives a clear message.
+- **Browser QA:** `npm run qa` → **1108 passed, 0 failed**.
+- **Fixed:** the preview runtime deleted its private Writer handle after seeding, so every later call failed ("could not reach its data service"). Caught by QA and fixed.
+- **Not tested:** real Google accounts, real iPhone/iPad. These are covered by the owner's single final check in the setup guide.
+
 ## 2026-11-30 — Sprint 1, part 1 (independent of the Mode B result), version 0.1.0-sprint1a
 **Owner decisions applied:**
 - **D-T05 = option (a):** private documents stay in Drive, and the repository blocks Drive links.

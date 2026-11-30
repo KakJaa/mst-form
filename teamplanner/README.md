@@ -2,7 +2,7 @@
 
 A shared departmental work-management web app for planning programmes, assigning and handing over tasks, tracking checklists, meetings, systems links, a dashboard and a calendar. It is built on Google Apps Script with one shared Google Sheet and one shared Drive folder. The interface is in English and designed mobile-first.
 
-> **Status: Sprint 1, part 1.** Navigation, Colours & Theme, Team Management, setup and sign-in checks are built and tested with fictional people. **Saving from the real app is switched on only after the owner's Mode B sign-in test** (the "Writer" connection). Programmes, Checklist, Meetings, Systems, Dashboard and Calendar follow in Sprints 2–5.
+> **Status: v0.2.0, ready for the owner to set up.** Navigation, Colours & Theme, Team Management, setup, sign-in checks and the secure Front → Writer connection are built and tested with fictional people. Programmes, Checklist, Meetings, Systems, Dashboard and Calendar follow in Sprints 2–5.
 
 ## What is in this folder
 | Folder | What it is |
@@ -16,8 +16,7 @@ A shared departmental work-management web app for planning programmes, assigning
 The design documents (PRD, architecture, schema and so on) live in the owner's **private Google Drive**. They are deliberately not stored in this public repository (decision D-T05).
 
 ## For the owner: what to do now
-1. Follow the beginner guide "TP_ModeB_Test_Guide_v1.0" in your Google Drive folder "04 — Testing & Deployment", with two colleagues: one `moh.gov.my`, one hospital gov.my.
-2. Record the results in "TP_ModeB_Test_Results_v1.0" in the same folder, then tell Claude Code.
+Follow the setup guide and paste the files from your Google Drive folder "03 — Claude Code". You do not need GitHub.
 
 ## For developers
 Requires Node 18 or later. There are no npm dependencies.

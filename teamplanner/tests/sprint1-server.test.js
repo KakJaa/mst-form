@@ -1,13 +1,14 @@
 'use strict';
 /**
- * Sprint 1 (independent part) — server tests with synthetic people only.
- * Writes are exercised through executeWrite_ running AS THE OWNER (what the Mode B Writer will do),
- * and reads through api_* running AS THE USER (Front). Requirement refs in each test name.
+ * Sprint 1 — server tests with synthetic people only, in the production Mode B shape:
+ * the workbook is shared with NOBODY; api_* run AS THE USER (Front) and relay every call to the Writer
+ * (mounted over the fakes, running AS THE OWNER, verifying the fake Google token). Requirement refs in test names.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
-const { loadProject, asUser, wire, SRC_DIR } = require('./harness/load');
+const { loadProject, asUser, mountWriter, wire, SRC_DIR } = require('./harness/load');
+const WRITER_URL = 'https://script.google.com/macros/s/TEST-WRITER/exec';
 const team = require('./fixtures/team.json').members;
 
 const OWNER = team[0].email;            // Aina Rahman, ADMIN (stands in for the owner)
@@ -24,6 +25,8 @@ function freshWorld({ seedTeam = true } = {}) {
   const setup = asUser(world, OWNER, () => wire(app.setup()));
   assert.equal(setup.ok, true, JSON.stringify(setup));
   const dbId = world.scriptProps.DB_ID;
+  world.scriptProps.WRITER_URL = WRITER_URL;
+  mountWriter(world, app, WRITER_URL, OWNER);
   const ids = {};
   const writer = (email, op, payload, requestId) => asUser(world, email, () => wire(app.respond_(requestId || '', () => app.executeWrite_(email, op, payload, requestId || rid()))), { asOwner: OWNER });
   const front = (email, fn) => asUser(world, email, () => wire(fn()));
@@ -32,7 +35,6 @@ function freshWorld({ seedTeam = true } = {}) {
       const r = writer(OWNER, 'SAVE_MEMBER', { member: { email: m.email, displayName: m.displayName, role: m.role } });
       assert.equal(r.ok, true, JSON.stringify(r));
       ids[m.email] = r.data.member.memberId;
-      world.share(dbId, m.email, 'viewer');      // D-T03: members are Viewers
     }
     const inactive = writer(OWNER, 'SET_MEMBER_STATUS', { memberId: ids[INACTIVE], expectedVersion: 1, status: 'INACTIVE' });
     assert.equal(inactive.ok, true);
@@ -95,7 +97,7 @@ test('setup without FIRST_ADMIN_NAME explains what to do and adds nobody', () =>
 
 /* ---------------- authentication (AUTH-1…6, T-AUTH-01…05) ---------------- */
 
-test('T-AUTH-01 an ACTIVE roster member on an allowed gov.my domain gets the bootstrap (Viewer access is enough)', () => {
+test('T-AUTH-01 an ACTIVE roster member on an allowed gov.my domain gets the bootstrap (no workbook access needed)', () => {
   const w = freshWorld();
   const b = w.front(RESP, () => w.app.api_bootstrap());
   assert.equal(b.ok, true, JSON.stringify(b));
@@ -112,10 +114,8 @@ test('T-AUTH-01 an ACTIVE roster member on an allowed gov.my domain gets the boo
 
 test('T-AUTH-03/04/05 suffix alone, inactive, non-gov and blank identities are refused', () => {
   const w = freshWorld();
-  w.world.share(w.dbId, 'not.listed@example.gov.my', 'viewer');
   const cases = [['not.listed@example.gov.my', 'NOT_AUTHORISED'], [INACTIVE, 'NOT_AUTHORISED'], ['someone@gmail.com', 'NOT_AUTHORISED'], ['', 'AUTH_REQUIRED']];
   for (const [email, code] of cases) {
-    w.world.share(w.dbId, email, 'viewer');
     const r = w.front(email, () => w.app.api_bootstrap());
     assert.equal(r.ok, false, email);
     assert.equal(r.error.code, code, email);
@@ -139,29 +139,79 @@ test('AUTH-6 deactivating a member blocks them on their next request', () => {
   assert.equal(w.writer(OTHER, 'SAVE_PREFERENCES', { themeId: 'A', expectedVersion: 0 }).error.code, 'NOT_AUTHORISED');
 });
 
-test('a person not in the workbook sharing gets a clear message, not data', () => {
+test('a gov.my person who is not on the roster gets a clear message, not data', () => {
   const w = freshWorld();
   const r = w.front('stranger@example.gov.my', () => w.app.api_bootstrap());
   assert.equal(r.ok, false);
   assert.equal(r.error.code, 'NOT_AUTHORISED');
 });
 
-test('Front writes as a Viewer fail closed until the Mode B relay exists (nothing is written)', () => {
+test('owner decision: the workbook is shared with nobody; members save through the Writer, which writes as the owner', () => {
   const w = freshWorld();
-  const before = w.tab('UserPreferences').length;
+  const f = w.world.files[w.dbId];
+  assert.deepEqual([f.viewers.length, f.editors.length], [0, 0]);
+  assert.throws(() => asUser(w.world, RESP, () => w.app.SpreadsheetApp.openById(w.dbId)), /No item with the given ID/);
+  const calls = w.world.calls.writer;
   const r = w.front(RESP, () => w.app.api_savePreferences({ requestId: rid(), themeId: 'A', expectedVersion: 0 }));
-  assert.equal(r.ok, false);
-  assert.equal(r.error.code, 'INTERNAL');
-  assert.equal(w.tab('UserPreferences').length, before);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(w.world.calls.writer > calls, 'went through the Writer');
+  assert.equal(w.tab('UserPreferences')[0].member_id, w.ids[RESP]);
+  assert.equal(typeof r.meta.dataVersion, 'number');
 });
 
-test('gateway refuses to write when WRITER_URL is configured (relay not built until the owner approves S0-3)', () => {
+test('fails closed when WRITER_URL is missing or ACCESS_MODE is not B', () => {
   const w = freshWorld();
-  w.world.scriptProps.WRITER_URL = 'https://script.google.com/macros/s/WRITER/exec';
-  const r = w.front(OWNER, () => w.app.api_savePreferences({ requestId: rid(), themeId: 'A', expectedVersion: 0 }));
+  delete w.world.scriptProps.WRITER_URL;
+  const a = w.front(RESP, () => w.app.api_bootstrap());
+  assert.equal(a.ok, false);
+  assert.match(a.error.message, /WRITER_URL/);
+  w.world.scriptProps.WRITER_URL = WRITER_URL;
+  w.world.scriptProps.ACCESS_MODE = 'C';
+  const b = w.front(RESP, () => w.app.api_bootstrap());
+  assert.equal(b.ok, false);
+  assert.match(b.error.message, /ACCESS_MODE/);
+});
+
+test('Writer refuses missing, unknown, expired, unverified and foreign-app tokens, and non-owner execution', () => {
+  const w = freshWorld();
+  const post = (body, asOwner = OWNER) => asUser(w.world, RESP, () => JSON.parse(w.app.doPost({ postData: { contents: JSON.stringify(body) } }).getContent()), { asOwner });
+  const bad = [
+    [{ op: 'BOOTSTRAP' }, /sign in again/],
+    [{ op: 'BOOTSTRAP', userToken: 'made-up' }, /could not be verified/],
+    [{ op: 'BOOTSTRAP', userToken: w.world.issueToken(RESP, { expires_in: '0' }) }, /could not be verified|expired/],
+    [{ op: 'BOOTSTRAP', userToken: w.world.issueToken(RESP, { email_verified: 'false' }) }, /not verified/],
+    [{ op: 'BOOTSTRAP', userToken: w.world.issueToken(RESP, { azp: 'other', aud: 'other' }) }, /different app/]
+  ];
+  for (const [body, msg] of bad) {
+    const out = post(body);
+    assert.equal(out.ok, false);
+    assert.equal(out.error.code, 'AUTH_REQUIRED');
+    assert.match(out.error.message, msg);
+  }
+  const good = w.world.issueToken(RESP);
+  assert.equal(post({ op: 'BOOTSTRAP', userToken: good }).ok, true);
+  assert.equal(post({ op: 'DROP_EVERYTHING', userToken: good }).error.code, 'FORBIDDEN');
+  assert.match(post({ op: 'BOOTSTRAP', userToken: good }, null).error.message, /not running as the owner/);
+  assert.equal(post({ op: 'BOOTSTRAP', userToken: w.world.issueToken('x@gmail.com') }).error.code, 'NOT_AUTHORISED');
+  assert.equal(JSON.parse(w.app.doPost({ postData: { contents: 'not json' } }).getContent()).ok, false);
+});
+
+test('a forged email inside the relayed payload is ignored: identity comes only from the verified token', () => {
+  const w = freshWorld();
+  const token = w.world.issueToken(OTHER);
+  const out = asUser(w.world, OTHER, () => JSON.parse(w.app.doPost({ postData: { contents: JSON.stringify({ op: 'SAVE_MEMBER', requestId: rid(), userToken: token, email: OWNER,
+    payload: { member: { email: 'new@example.gov.my', displayName: 'New', role: 'ADMIN' } } }) } }).getContent()), { asOwner: OWNER });
+  assert.equal(out.ok, false);
+  assert.equal(out.error.code, 'FORBIDDEN');
+});
+
+test('Writer reached with an HTML sign-in page (no token accepted by Google) gives a clear, retry-safe message', () => {
+  const w = freshWorld();
+  w.world.routes[WRITER_URL] = () => ({ code: 401, body: '<html>Sign in</html>' });
+  const r = w.front(RESP, () => w.app.api_bootstrap());
   assert.equal(r.ok, false);
-  assert.match(r.error.message, /after the owner approves/);
-  assert.equal(w.world.calls.writer, 0);
+  assert.match(r.error.message, /HTTP 401/);
+  assert.equal(r.error.details.httpStatus, 401);
 });
 
 /* ---------------- permission table (D-T04, T-AUTH-06a–e) ---------------- */
@@ -233,12 +283,13 @@ test('T-THM-01 two members keep independent themes; team data_version and AuditL
   assert.deepEqual(rows.map((r) => r.member_id).sort(), [w.ids[RESP], w.ids[OTHER]].sort());
 });
 
-test('T-THM-01 doGet paints the page in the signed-in member\'s own theme (no flash)', () => {
+test('T-THM-01 doGet paints the page in the signed-in member\'s own theme (no flash) and embeds the boot data', () => {
   const w = freshWorld();
   w.writer(RESP, 'SAVE_PREFERENCES', { themeId: 'D', expectedVersion: 0 });
   const page = asUser(w.world, RESP, () => w.app.doGet());
   assert.equal(page._file, 'Index');
   assert.equal(page._template.themeId, 'D');
+  assert.equal(JSON.parse(page._template.bootJson).data.me.displayName, 'Siti Aminah Test');
   assert.equal(asUser(w.world, PIC, () => w.app.doGet())._template.themeId, 'C');
 });
 
