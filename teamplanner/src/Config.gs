@@ -6,7 +6,7 @@
  */
 var APP = {
   NAME: 'TeamPlanner OS 2027',
-  VERSION: '0.3.0',
+  VERSION: '0.3.1',
   SCHEMA_VERSION: 1,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   ACCESS_MODE: 'B'

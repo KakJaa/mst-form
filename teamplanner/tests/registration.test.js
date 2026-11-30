@@ -165,3 +165,44 @@ test('doGet: not registered or waiting → the app page with the registration sc
   assert.equal(JSON.parse(waiting._template.bootJson).data, undefined);
   assert.equal(asUser(w.world, 'someone@gmail.com', () => w.app.doGet())._file, 'NotAuthorised');
 });
+
+test('owner types a person straight into the master sheet (email, name, role, ACTIVE): they can use TeamPlanner at once', () => {
+  const w = world();
+  const sh = w.sheet();
+  const header = sh.cells[0];
+  const line = header.map(() => '');
+  line[header.indexOf('email')] = '  Typed.Person@Hospital.Example.gov.my ';
+  line[header.indexOf('display_name')] = 'Typed Person';
+  line[header.indexOf('role')] = 'MEMBER';
+  line[header.indexOf('status')] = 'ACTIVE';
+  sh.cells.push(line);
+  const boot = w.as('typed.person@hospital.example.gov.my', () => w.app.api_bootstrap());
+  assert.equal(boot.ok, true, JSON.stringify(boot));
+  assert.equal(boot.data.me.displayName, 'Typed Person');
+  const row = w.rows().find((r) => r.display_name === 'Typed Person');
+  assert.match(row.member_id, /^[0-9a-f-]{36}$/, 'missing ID filled in');
+  assert.equal(row.email, 'typed.person@hospital.example.gov.my');
+  assert.equal(row.row_version, 1);
+  const save = w.as('typed.person@hospital.example.gov.my', () => w.app.api_savePreferences({ requestId: rid(), themeId: 'E', expectedVersion: 0 }));
+  assert.equal(save.ok, true, 'can save immediately');
+});
+
+test('a typed row with only email + status works; a typed row without ACTIVE stays locked; two typed rows get different IDs', () => {
+  const w = world();
+  const sh = w.sheet();
+  const header = sh.cells[0];
+  const add = (email, status) => { const l = header.map(() => ''); l[header.indexOf('email')] = email; l[header.indexOf('status')] = status; sh.cells.push(l); };
+  add('only.email@example.gov.my', 'ACTIVE');
+  add('second.typed@example.gov.my', 'ACTIVE');
+  add('not.active@example.gov.my', '');
+  const b = w.as('only.email@example.gov.my', () => w.app.api_bootstrap());
+  assert.equal(b.ok, true);
+  assert.equal(b.data.me.role, 'MEMBER');
+  assert.equal(b.data.me.displayName, 'only email');
+  assert.equal(w.as('second.typed@example.gov.my', () => w.app.api_bootstrap()).ok, true);
+  const ids = w.rows().filter((r) => /typed|only/.test(r.email)).map((r) => r.member_id);
+  assert.equal(new Set(ids).size, 2);
+  const locked = w.as('not.active@example.gov.my', () => w.app.api_bootstrap());
+  assert.equal(locked.ok, false);
+  assert.equal(locked.error.details.registration, 'PENDING');
+});

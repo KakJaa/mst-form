@@ -130,3 +130,41 @@ function executeRegister_(email, p, requestId) {
     return { registration: 'PENDING', email: e, displayName: name };
   });
 }
+
+/**
+ * The owner may add people by typing a row straight into the master sheet's TeamMembers tab
+ * (email, display_name, role, status). Such rows have no member_id, row_version or avatar colour.
+ * Before any operation, the Writer (as the owner) fills in what is missing. It never changes a status or role
+ * the owner typed, except to default a blank role to MEMBER. Cheap when nothing is missing (one cached read).
+ */
+function repairRosterRows_(ss) {
+  var needs = function (r) {
+    return r.email && (!r.member_id || !r.display_name || !r.role || r.row_version === '' || !r.short_name || !r.avatar_color || normalizeEmail_(r.email) !== r.email);
+  };
+  if (!loadTab_(ss, 'TeamMembers').rows.some(needs)) return 0;
+  return withLock_(function () {
+    var tab = loadTab_(ss, 'TeamMembers');
+    var fixed = 0;
+    var now = nowIso_();
+    tab.rows.forEach(function (r, i) {
+      if (!needs(r)) return;
+      var email = normalizeEmail_(r.email);
+      r.email = email;
+      if (!r.member_id) r.member_id = Utilities.getUuid();
+      if (!r.display_name) r.display_name = cleanText_(email.split('@')[0].replace(/[._-]+/g, ' '), 80);
+      if (!r.role) r.role = 'MEMBER';
+      r.role = String(r.role).toUpperCase().trim();
+      r.status = String(r.status || 'PENDING').toUpperCase().trim();
+      if (!r.short_name) r.short_name = initials_(r.display_name);
+      if (!r.avatar_color) r.avatar_color = AVATAR_COLORS[i % AVATAR_COLORS.length];
+      if (r.row_version === '' || r.row_version === undefined) r.row_version = 1;
+      if (!r.created_at) r.created_at = now;
+      r.updated_at = now;
+      updateRow_(ss, 'TeamMembers', r);
+      tab.byId[r.member_id] = r;
+      auditLog_(ss, '', 'MEMBER_ROW_COMPLETED', 'MEMBER', r.member_id, 'Row added in the master sheet completed for ' + r.display_name, null, '');
+      fixed++;
+    });
+    return fixed;
+  });
+}

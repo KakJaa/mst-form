@@ -12,6 +12,7 @@ function readOps_() {
 }
 
 function executeOp_(email, op, payload, requestId, meta) {
+  repairRosterRows_(openDb_());                         // rows typed by hand in the master sheet get their missing IDs
   if (op === 'REGISTER') return executeRegister_(email, payload || {}, requestId);   // the only operation for people not yet ACTIVE
   var reads = readOps_();
   if (Object.prototype.hasOwnProperty.call(reads, op)) {
