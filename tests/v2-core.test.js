@@ -376,3 +376,14 @@ test('dashboard includes tasks with the same category/tag filters; attendance st
   assert.ok(drill.rows.items.every((x) => x.kind === 'task' && x.id && !x.id.startsWith('task:')));
   assert.equal(err(app.getDashboard(wire({ include: 'everything' }), null)).code, 'VALIDATION');
 });
+
+test('My Tasks list: files and links are counted separately (link documents count as links)', () => {
+  const { app, today } = ready();
+  const t = ok(app.saveTask(wire({ title: 'Ujirasa low VITK', dueDate: today, references: [{ label: 'borang', url: 'https://forms.gle/x' }] }), rid())).task;
+  ok(app.addLinkDocument(wire({ url: 'https://docs.google.com/document/d/abc', linkType: 'task', linkId: t.id }), rid()));
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), crypto.randomBytes(40)]);
+  ok(app.uploadDocument(wire({ filename: 'menu.pdf', mimeType: 'application/pdf', size: PDF.length, linkType: 'task', linkId: t.id }), PDF.toString('base64'), rid()));
+  const row = ok(app.listMyTasks(wire({}))).today.find((x) => x.id === t.id);
+  assert.equal(row.attachments, 1, 'one uploaded file');
+  assert.equal(row.linkCount, 2, 'reference link + link saved as a document');
+});

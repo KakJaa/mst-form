@@ -199,6 +199,20 @@ function linkCounts_(ss) {
   return counts;
 }
 
+/** Per record: {files: n, links: n} — link-type documents count as links, uploaded files as files. */
+function linkCountsByKind_(ss) {
+  var isLink = {};
+  loadDocs_(ss).rows.forEach(function (d) { if (!d.archived_at) isLink[d.document_id] = !!d.external_url && !d.drive_file_id; });
+  var out = {};
+  readAll_(openTable_(ss, 'DocumentLinks')).forEach(function (l) {
+    if (l.archived_at || !(l.document_id in isLink)) return;
+    var k = l.entity_type + ':' + l.entity_id;
+    var c = out[k] = out[k] || { files: 0, links: 0 };
+    if (isLink[l.document_id]) c.links += 1; else c.files += 1;
+  });
+  return out;
+}
+
 function addLinkRow_(ss, docId, entityType, entityId) {
   var links = loadLinks_(ss);
   var dup = links.rows.some(function (l) { return !l.archived_at && l.document_id === docId && l.entity_type === entityType && l.entity_id === entityId; });

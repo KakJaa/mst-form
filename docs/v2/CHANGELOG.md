@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2 (1 Dec 2026)
+### Fixed
+- My Tasks and Activities lists: 🔗 now counts **all web links**: reference links plus links saved with "Add link as document". 📄 counts uploaded files only. Before, a link saved as a document showed as a file.
+- The My Tasks list refreshes when you close a task's panel, so new files and links show up straight away.
+
 ## 2.2.1 (1 Dec 2026)
 ### Fixed (Project Planner, task list)
 - The project's **Tasks / Completed / Open / Overdue** numbers are now buttons. Tapping one lists exactly those tasks. "Pending" was renamed **Open (pending + in progress)**, matching how the number is counted.

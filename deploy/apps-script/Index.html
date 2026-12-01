@@ -966,7 +966,7 @@ a.chip { text-decoration: none; }
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.2.1';
+  var CLIENT_VERSION = '2.2.2';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -2595,8 +2595,9 @@ a.chip { text-decoration: none; }
     if (t.status === 'in_progress') meta.appendChild(LP.statusChip('task', 'in_progress'));
     if (t.seriesId) meta.appendChild(el('span', { className: 'muted small' }, [icon('repeat'), 'Repeats']));
     (t.tagIds || []).slice(0, 3).forEach(function (id) { var n = LP.tagName(id); if (n) meta.appendChild(el('span', { className: 'tag-chip', text: '#' + n })); });
-    if (t.attachments) meta.appendChild(el('span', { className: 'muted small' }, [icon('file'), String(t.attachments)]));
-    if (t.references && t.references.length) meta.appendChild(el('span', { className: 'muted small' }, [icon('link'), String(t.references.length)]));
+    var nLinks = t.linkCount !== undefined ? t.linkCount : (t.references || []).length;
+    if (t.attachments) meta.appendChild(el('span', { className: 'muted small', title: t.attachments + ' file' + (t.attachments === 1 ? '' : 's') }, [icon('file'), String(t.attachments)]));
+    if (nLinks) meta.appendChild(el('span', { className: 'muted small', title: nLinks + ' link' + (nLinks === 1 ? '' : 's') }, [icon('link'), String(nLinks)]));
     var main = el('button', { type: 'button', className: 'task-main', 'aria-label': 'Open ' + t.title }, [el('span', { className: 'task-title', text: t.title }), meta]);
     main.addEventListener('click', function () { openDetail(t); });
     return el('li', { className: 'task-row' + (done ? ' is-done' : '') + (t.overdue ? ' is-overdue' : '') + (t.kind === 'project_task' ? ' is-linked' : '') }, [check, main]);
@@ -2717,6 +2718,7 @@ a.chip { text-decoration: none; }
     clear(d.body);
     d.body.appendChild(el('p', { className: 'muted', text: 'Loading…' }));
     d.open(item.title);
+    d.onClose = function () { d.onClose = null; if (LP.state.view === 'tasks') load(); }; // counts of files/links may have changed
     api('getTask', item.id).then(function (t) { renderDetail(d, t); })
       .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not open this task.' })); });
   }
@@ -3037,6 +3039,8 @@ a.chip { text-decoration: none; }
     });
   }
 
+  function fileCount(a) { return (a.attachments || []).filter(function (x) { return !x.isLink; }).length; }
+  function linkCount(a) { return (a.references || []).length + (a.attachments || []).filter(function (x) { return x.isLink; }).length; }
   function dateText(a) {
     var s = LP.fmtDate(a.startDate);
     if (a.endDate) s += ' – ' + LP.fmtDate(a.endDate);
@@ -3090,8 +3094,8 @@ a.chip { text-decoration: none; }
     var head = el('button', { type: 'button', className: 'act-head', 'aria-expanded': open ? 'true' : 'false' }, [
       el('span', { className: 'act-date', text: dateText(a) }), el('span', { className: 'act-title', text: a.title }),
       el('span', { className: 'task-meta' }, [LP.categoryChip(a.categoryId), a.venue ? el('span', { className: 'muted small' }, [icon('pin'), a.venue]) : null,
-        a.attachments.length ? el('span', { className: 'muted small' }, [icon('file'), String(a.attachments.length)]) : null,
-        a.references.length ? el('span', { className: 'muted small' }, [icon('link'), String(a.references.length)]) : null]),
+        fileCount(a) ? el('span', { className: 'muted small' }, [icon('file'), String(fileCount(a))]) : null,
+        linkCount(a) ? el('span', { className: 'muted small' }, [icon('link'), String(linkCount(a))]) : null]),
       icon('chevron', open ? 'rot-down' : '')]);
     head.addEventListener('click', function () { S.expanded[a.id] = !open; render(); });
     var statuses = el('div', { className: 'act-statuses' }, [

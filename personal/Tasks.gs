@@ -445,12 +445,14 @@ function listMyTasks_(ctx, query) {
   loadTags_(ctx.ss).rows.forEach(function (t) { tagName[t.tag_id] = t.name; });
   var catName = {};
   listCategoriesAll_(ctx.ss, true).forEach(function (c) { catName[c.category_id] = c.name; });
-  var counts = linkCounts_(ctx.ss);
+  var counts = linkCountsByKind_(ctx.ss);
   var refIdx = refsIndex_(ctx.ss);
   var map = function (t) {
     var c = toClientTask_(t, now.date, now.time);
-    c.attachments = counts['task:' + t.task_id] || 0;
+    var k = counts['task:' + t.task_id] || { files: 0, links: 0 };
+    c.attachments = k.files;                    // uploaded files only
     c.references = refIdx['task:' + t.task_id] || [];
+    c.linkCount = c.references.length + k.links; // reference links + links saved as documents
     return c;
   };
   var mine = rows.filter(function (t) { return isMyTaskRow_(t) && !t.archived_at && taskMatches_(t, f, tagName, catName); });

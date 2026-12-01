@@ -105,6 +105,8 @@
     });
   }
 
+  function fileCount(a) { return (a.attachments || []).filter(function (x) { return !x.isLink; }).length; }
+  function linkCount(a) { return (a.references || []).length + (a.attachments || []).filter(function (x) { return x.isLink; }).length; }
   function dateText(a) {
     var s = LP.fmtDate(a.startDate);
     if (a.endDate) s += ' – ' + LP.fmtDate(a.endDate);
@@ -158,8 +160,8 @@
     var head = el('button', { type: 'button', className: 'act-head', 'aria-expanded': open ? 'true' : 'false' }, [
       el('span', { className: 'act-date', text: dateText(a) }), el('span', { className: 'act-title', text: a.title }),
       el('span', { className: 'task-meta' }, [LP.categoryChip(a.categoryId), a.venue ? el('span', { className: 'muted small' }, [icon('pin'), a.venue]) : null,
-        a.attachments.length ? el('span', { className: 'muted small' }, [icon('file'), String(a.attachments.length)]) : null,
-        a.references.length ? el('span', { className: 'muted small' }, [icon('link'), String(a.references.length)]) : null]),
+        fileCount(a) ? el('span', { className: 'muted small' }, [icon('file'), String(fileCount(a))]) : null,
+        linkCount(a) ? el('span', { className: 'muted small' }, [icon('link'), String(linkCount(a))]) : null]),
       icon('chevron', open ? 'rot-down' : '')]);
     head.addEventListener('click', function () { S.expanded[a.id] = !open; render(); });
     var statuses = el('div', { className: 'act-statuses' }, [

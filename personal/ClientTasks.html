@@ -152,8 +152,9 @@
     if (t.status === 'in_progress') meta.appendChild(LP.statusChip('task', 'in_progress'));
     if (t.seriesId) meta.appendChild(el('span', { className: 'muted small' }, [icon('repeat'), 'Repeats']));
     (t.tagIds || []).slice(0, 3).forEach(function (id) { var n = LP.tagName(id); if (n) meta.appendChild(el('span', { className: 'tag-chip', text: '#' + n })); });
-    if (t.attachments) meta.appendChild(el('span', { className: 'muted small' }, [icon('file'), String(t.attachments)]));
-    if (t.references && t.references.length) meta.appendChild(el('span', { className: 'muted small' }, [icon('link'), String(t.references.length)]));
+    var nLinks = t.linkCount !== undefined ? t.linkCount : (t.references || []).length;
+    if (t.attachments) meta.appendChild(el('span', { className: 'muted small', title: t.attachments + ' file' + (t.attachments === 1 ? '' : 's') }, [icon('file'), String(t.attachments)]));
+    if (nLinks) meta.appendChild(el('span', { className: 'muted small', title: nLinks + ' link' + (nLinks === 1 ? '' : 's') }, [icon('link'), String(nLinks)]));
     var main = el('button', { type: 'button', className: 'task-main', 'aria-label': 'Open ' + t.title }, [el('span', { className: 'task-title', text: t.title }), meta]);
     main.addEventListener('click', function () { openDetail(t); });
     return el('li', { className: 'task-row' + (done ? ' is-done' : '') + (t.overdue ? ' is-overdue' : '') + (t.kind === 'project_task' ? ' is-linked' : '') }, [check, main]);
@@ -274,6 +275,7 @@
     clear(d.body);
     d.body.appendChild(el('p', { className: 'muted', text: 'Loading…' }));
     d.open(item.title);
+    d.onClose = function () { d.onClose = null; if (LP.state.view === 'tasks') load(); }; // counts of files/links may have changed
     api('getTask', item.id).then(function (t) { renderDetail(d, t); })
       .catch(function (e) { clear(d.body); d.body.appendChild(el('p', { className: 'banner banner-danger', text: e.message || 'Could not open this task.' })); });
   }
