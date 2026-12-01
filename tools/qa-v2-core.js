@@ -56,6 +56,14 @@ const url = 'file://' + path.join(ROOT, 'dist', 'preview', 'index.html') + '?sta
     await p.click('#view-tasks [data-t="add"]');
     await p.waitForSelector('#task-editor-drawer:not([hidden])');
     await p.fill('#task-editor-drawer input[type=text]', 'QA new task');
+    const saveVisible = async (sel) => p.$eval(sel + ' button[type=submit]', (b) => { const r = b.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight + 1; });
+    check(w + ' task editor: Save visible without scrolling', await saveVisible('#task-editor-drawer'));
+    check(w + ' tag suggestions are in page flow (no scroll trap)', (await p.$eval('#task-editor-drawer .tag-suggest', (e) => getComputedStyle(e).position)) === 'static');
+    await p.hover('#task-editor-drawer .tag-suggest');
+    await p.mouse.wheel(0, 4000);
+    await p.waitForTimeout(300);
+    const atBottom = await p.$eval('#task-editor-drawer', (e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 2);
+    check(w + ' mouse wheel over tags scrolls the panel to the bottom', atBottom);
     await p.screenshot({ path: path.join(OUT, 'task-editor-' + w + '.png') });
     await p.click('#task-editor-drawer button[type=submit]');
     await p.waitForSelector('#task-editor-drawer', { state: 'hidden', timeout: 5000 });
@@ -95,6 +103,7 @@ const url = 'file://' + path.join(ROOT, 'dist', 'preview', 'index.html') + '?sta
     await p.click('#view-activities .module-head .btn-primary');
     await p.waitForSelector('#act-editor-drawer:not([hidden])');
     await p.fill('#act-editor-drawer input[type=text] >> nth=0', 'QA leave');
+    check(w + ' activity editor: Save visible without scrolling', await saveVisible('#act-editor-drawer'));
     const leaveId = await p.evaluate(() => window.LP.state.boot.categories.find((c) => c.name === 'On Leave').id);
     await p.selectOption('#act-editor-drawer select >> nth=0', leaveId);
     const hint = await p.textContent('#act-editor-drawer .entry-form > .hint');

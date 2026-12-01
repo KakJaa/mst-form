@@ -610,6 +610,8 @@ a.chip { text-decoration: none; }
 .ref-link { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--accent-text); overflow-wrap: anywhere; }
 .plain-list { margin: 6px 0 0; padding-left: 18px; }
 .tag-picker .chip-list { margin: 4px 0; }
+/* v2 tag suggestions sit in the normal page flow (never a floating box with its own scroll that traps the wheel/finger). */
+.tag-picker .tag-suggest { position: static; max-height: none; overflow: visible; background: transparent; border: 0; box-shadow: none; padding: 0; margin-top: 6px; }
 .filter-group { border: 0; padding: 0; margin: 0; }
 @media (max-width: 420px) {
   .kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }

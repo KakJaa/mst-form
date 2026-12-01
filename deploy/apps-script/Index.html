@@ -610,6 +610,8 @@ a.chip { text-decoration: none; }
 .ref-link { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--accent-text); overflow-wrap: anywhere; }
 .plain-list { margin: 6px 0 0; padding-left: 18px; }
 .tag-picker .chip-list { margin: 4px 0; }
+/* v2 tag suggestions sit in the normal page flow (never a floating box with its own scroll that traps the wheel/finger). */
+.tag-picker .tag-suggest { position: static; max-height: none; overflow: visible; background: transparent; border: 0; box-shadow: none; padding: 0; margin-top: 6px; }
 .filter-group { border: 0; padding: 0; margin: 0; }
 @media (max-width: 420px) {
   .kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
@@ -964,7 +966,7 @@ a.chip { text-decoration: none; }
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.1.0';
+  var CLIENT_VERSION = '2.1.1';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -1474,7 +1476,7 @@ a.chip { text-decoration: none; }
         if (t.archived || chosen.indexOf(t.id) !== -1) return false;
         if (!q) return true;
         return t.name.toLowerCase().indexOf(q) !== -1 || (t.aliases || []).some(function (a) { return a.toLowerCase().indexOf(q) !== -1; });
-      }).slice(0, q ? 8 : 12);
+      }).slice(0, q ? 8 : 6);
       matches.forEach(function (t) {
         var b = el('button', { type: 'button', className: 'chip', role: 'option' }, [icon('plus'), t.name]);
         b.addEventListener('click', function () { chosen.push(t.id); input.value = ''; renderChips(); renderSugg(); input.focus(); });
@@ -1820,7 +1822,7 @@ a.chip { text-decoration: none; }
     var type = select(DOC_TYPES, 'Link');
     var err = errorBox();
     var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save link']);
-    var form = el('form', { className: 'entry-form', novalidate: true }, [field('Web address', url, 'Any web link: Google Drive, website, form, meeting…'), field('Title (optional)', title), field('Type', type), err, save]);
+    var form = el('form', { className: 'entry-form', novalidate: true }, [field('Web address', url, 'Any web link: Google Drive, website, form, meeting…'), field('Title (optional)', title), field('Type', type), err, el('div', { className: 'drawer-foot' }, [save])]);
     var rid = uuid();
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); showErr(err, '');
@@ -1926,7 +1928,7 @@ a.chip { text-decoration: none; }
       field('Title', title), el('div', { className: 'field-row' }, [field('Type', type), field('Document date', date)]),
       el('div', { className: 'field-row' }, [field('Reference no.', ref), field('Sender / organisation', sender)]),
       field('Description', desc), tags.node, receiptBox, field('Notes', notes),
-      linkedText ? el('p', { className: 'muted small', text: linkedText }) : null, err, save, actions
+      linkedText ? el('p', { className: 'muted small', text: linkedText }) : null, err, actions, el('div', { className: 'drawer-foot' }, [save])
     ]);
     var rid = uuid();
     form.addEventListener('submit', function (ev) {
@@ -2012,7 +2014,7 @@ a.chip { text-decoration: none; }
       var iconSel = select(ICONS.map(function (i) { return [i, i]; }), c.icon || 'tag');
       var err = errorBox();
       var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save']);
-      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), el('div', { className: 'field-row' }, [field('Colour', color), field('Icon', iconSel)]), err, save]);
+      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), el('div', { className: 'field-row' }, [field('Colour', color), field('Icon', iconSel)]), err, el('div', { className: 'drawer-foot' }, [save])]);
       var rid = uuid();
       form.addEventListener('submit', function (ev) {
         ev.preventDefault(); showErr(err, '');
@@ -2143,7 +2145,7 @@ a.chip { text-decoration: none; }
       var err = errorBox();
       var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save']);
       var rid = uuid();
-      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), field('Description', desc), err, save]);
+      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), field('Description', desc), err, el('div', { className: 'drawer-foot' }, [save])]);
       form.addEventListener('submit', function (ev) {
         ev.preventDefault(); showErr(err, ''); save.disabled = true;
         api('updateTag', t.id, { name: name.value.trim(), description: desc.value.trim() }, t.version, rid).then(function (r) { e.close(); toast('Tag saved.'); refreshLib(r); })
@@ -2872,7 +2874,9 @@ a.chip { text-decoration: none; }
       LP.field('Priority', prio), editing ? LP.field('Status', status) : null, LP.field('Notes', notes)]);
     if (editing && (t.notes || t.priority !== 'normal' || (t.startDate && t.startDate !== t.dueDate))) more.open = true;
     var err = LP.errorBox();
-    var save = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, [icon('check'), editing ? 'Save changes' : 'Add task']);
+    var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), editing ? 'Save changes' : 'Add task']);
+    var cancelBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Cancel']);
+    cancelBtn.addEventListener('click', function () { d.close(); });
     var form = el('form', { className: 'entry-form', novalidate: true }, [
       LP.field('Title', title), LP.field('Description', desc),
       el('div', { className: 'field-row' }, [LP.field('Due date', due), LP.field('Due time (optional)', dueTime)]),
@@ -2880,7 +2884,7 @@ a.chip { text-decoration: none; }
       cat.node, tags.node, repeatBox, more, refs ? refs.node : null,
       editing ? el('p', { className: 'hint', text: 'Files and links are managed in the task details.' }) : null,
       scope ? LP.field('Apply changes to', scope) : null,
-      err, save]);
+      err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
     form.addEventListener('input', function () { dirty = true; });
@@ -3349,7 +3353,9 @@ a.chip { text-decoration: none; }
       projBox.appendChild(LP.field('Linked project (optional)', proj));
     }).catch(function () { /* projects optional */ });
     var err = LP.errorBox();
-    var save = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, [icon('check'), editing ? 'Save changes' : 'Add activity']);
+    var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), editing ? 'Save changes' : 'Add activity']);
+    var cancelBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Cancel']);
+    cancelBtn.addEventListener('click', function () { d.close(); });
     var form = el('form', { className: 'entry-form', novalidate: true }, [
       LP.field('Title', title), cat.node,
       el('div', { className: 'field-row' }, [LP.field('Date', startD), LP.field('End date (multi-day)', endD)]),
@@ -3359,7 +3365,7 @@ a.chip { text-decoration: none; }
       el('div', { className: 'field-row' }, [LP.field('Attendance', att), LP.field('Completion', comp)]), leaveHint,
       tags.node, projBox, LP.field('Notes', notes), refs ? refs.node : null,
       el('p', { className: 'hint', text: editing ? 'Files and links are managed in the activity details.' : 'After saving, open the activity to attach files.' }),
-      err, save]);
+      err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
     form.addEventListener('input', function () { dirty = true; });

@@ -83,7 +83,7 @@
         if (t.archived || chosen.indexOf(t.id) !== -1) return false;
         if (!q) return true;
         return t.name.toLowerCase().indexOf(q) !== -1 || (t.aliases || []).some(function (a) { return a.toLowerCase().indexOf(q) !== -1; });
-      }).slice(0, q ? 8 : 12);
+      }).slice(0, q ? 8 : 6);
       matches.forEach(function (t) {
         var b = el('button', { type: 'button', className: 'chip', role: 'option' }, [icon('plus'), t.name]);
         b.addEventListener('click', function () { chosen.push(t.id); input.value = ''; renderChips(); renderSugg(); input.focus(); });
@@ -429,7 +429,7 @@
     var type = select(DOC_TYPES, 'Link');
     var err = errorBox();
     var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save link']);
-    var form = el('form', { className: 'entry-form', novalidate: true }, [field('Web address', url, 'Any web link: Google Drive, website, form, meeting…'), field('Title (optional)', title), field('Type', type), err, save]);
+    var form = el('form', { className: 'entry-form', novalidate: true }, [field('Web address', url, 'Any web link: Google Drive, website, form, meeting…'), field('Title (optional)', title), field('Type', type), err, el('div', { className: 'drawer-foot' }, [save])]);
     var rid = uuid();
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); showErr(err, '');
@@ -535,7 +535,7 @@
       field('Title', title), el('div', { className: 'field-row' }, [field('Type', type), field('Document date', date)]),
       el('div', { className: 'field-row' }, [field('Reference no.', ref), field('Sender / organisation', sender)]),
       field('Description', desc), tags.node, receiptBox, field('Notes', notes),
-      linkedText ? el('p', { className: 'muted small', text: linkedText }) : null, err, save, actions
+      linkedText ? el('p', { className: 'muted small', text: linkedText }) : null, err, actions, el('div', { className: 'drawer-foot' }, [save])
     ]);
     var rid = uuid();
     form.addEventListener('submit', function (ev) {
@@ -621,7 +621,7 @@
       var iconSel = select(ICONS.map(function (i) { return [i, i]; }), c.icon || 'tag');
       var err = errorBox();
       var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save']);
-      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), el('div', { className: 'field-row' }, [field('Colour', color), field('Icon', iconSel)]), err, save]);
+      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), el('div', { className: 'field-row' }, [field('Colour', color), field('Icon', iconSel)]), err, el('div', { className: 'drawer-foot' }, [save])]);
       var rid = uuid();
       form.addEventListener('submit', function (ev) {
         ev.preventDefault(); showErr(err, '');
@@ -752,7 +752,7 @@
       var err = errorBox();
       var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), 'Save']);
       var rid = uuid();
-      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), field('Description', desc), err, save]);
+      var form = el('form', { className: 'entry-form', novalidate: true }, [field('Name', name), field('Description', desc), err, el('div', { className: 'drawer-foot' }, [save])]);
       form.addEventListener('submit', function (ev) {
         ev.preventDefault(); showErr(err, ''); save.disabled = true;
         api('updateTag', t.id, { name: name.value.trim(), description: desc.value.trim() }, t.version, rid).then(function (r) { e.close(); toast('Tag saved.'); refreshLib(r); })

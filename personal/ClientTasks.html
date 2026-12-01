@@ -431,7 +431,9 @@
       LP.field('Priority', prio), editing ? LP.field('Status', status) : null, LP.field('Notes', notes)]);
     if (editing && (t.notes || t.priority !== 'normal' || (t.startDate && t.startDate !== t.dueDate))) more.open = true;
     var err = LP.errorBox();
-    var save = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, [icon('check'), editing ? 'Save changes' : 'Add task']);
+    var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), editing ? 'Save changes' : 'Add task']);
+    var cancelBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Cancel']);
+    cancelBtn.addEventListener('click', function () { d.close(); });
     var form = el('form', { className: 'entry-form', novalidate: true }, [
       LP.field('Title', title), LP.field('Description', desc),
       el('div', { className: 'field-row' }, [LP.field('Due date', due), LP.field('Due time (optional)', dueTime)]),
@@ -439,7 +441,7 @@
       cat.node, tags.node, repeatBox, more, refs ? refs.node : null,
       editing ? el('p', { className: 'hint', text: 'Files and links are managed in the task details.' }) : null,
       scope ? LP.field('Apply changes to', scope) : null,
-      err, save]);
+      err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
     form.addEventListener('input', function () { dirty = true; });

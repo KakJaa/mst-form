@@ -421,7 +421,9 @@
       projBox.appendChild(LP.field('Linked project (optional)', proj));
     }).catch(function () { /* projects optional */ });
     var err = LP.errorBox();
-    var save = el('button', { type: 'submit', className: 'btn btn-primary btn-block' }, [icon('check'), editing ? 'Save changes' : 'Add activity']);
+    var save = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('check'), editing ? 'Save changes' : 'Add activity']);
+    var cancelBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Cancel']);
+    cancelBtn.addEventListener('click', function () { d.close(); });
     var form = el('form', { className: 'entry-form', novalidate: true }, [
       LP.field('Title', title), cat.node,
       el('div', { className: 'field-row' }, [LP.field('Date', startD), LP.field('End date (multi-day)', endD)]),
@@ -431,7 +433,7 @@
       el('div', { className: 'field-row' }, [LP.field('Attendance', att), LP.field('Completion', comp)]), leaveHint,
       tags.node, projBox, LP.field('Notes', notes), refs ? refs.node : null,
       el('p', { className: 'hint', text: editing ? 'Files and links are managed in the activity details.' : 'After saving, open the activity to attach files.' }),
-      err, save]);
+      err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
     form.addEventListener('input', function () { dirty = true; });

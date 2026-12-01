@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 (1 Dec 2026)
+### Fixed
+- Edit panels (task, activity, document, category, tag, link): **Cancel / Save stay visible at the bottom** of the panel.
+- The tag suggestion list no longer floats over the panel with its own scroll area, which trapped the mouse wheel so users could not scroll down to Save. Suggestions are now part of the normal page; at most 6 are shown until you type.
+
 ## 2.1.0 — WorkPlanner (30 Nov 2026)
 
 ### Changed
