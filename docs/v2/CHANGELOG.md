@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1 (1 Dec 2026)
+### Fixed (Project Planner, task list)
+- The project's **Tasks / Completed / Open / Overdue** numbers are now buttons. Tapping one lists exactly those tasks. "Pending" was renamed **Open (pending + in progress)**, matching how the number is counted.
+- The **Show** filter gains "Open (pending + in progress)". Previously, choosing "Pending" hid in-progress tasks even though the number counted them.
+- When a search or filter hides tasks, a line shows "X of Y tasks (…)" with a **Show all tasks** button.
+- Search also matches a person's email and the task's tags. The label and placeholder now explain what you can type; the × in the box clears it.
+- The Task column no longer squeezes titles to one letter per line.
+
 ## 2.2.0 (1 Dec 2026)
 ### Changed (owner request)
 - **The Dashboard now counts My Tasks as well as Activities**, using the same filters: category, tags (Any/All), search, period and project.

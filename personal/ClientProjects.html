@@ -20,6 +20,9 @@
 .pj-count { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
 .pj-count b { font-size: 18px; }
 .pj-count span { font-size: 12px; color: var(--text-muted); }
+.pj-count-btn { border: 1px solid transparent; font: inherit; color: var(--text); text-align: left; cursor: pointer; min-height: 56px; }
+.pj-count-btn.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pj-filter-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
 .pj-count.is-bad { background: var(--danger-soft); color: var(--danger); }
 .pj-count.is-bad span { color: var(--danger); }
 .pj-bar { position: relative; height: 10px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
@@ -48,6 +51,8 @@
 .pj-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); }
 .pj-table td select { min-height: 36px; width: auto; }
 .pj-table .pj-num { white-space: nowrap; }
+.pj-table td:first-child, .pj-table th:first-child { min-width: 200px; }
+.pj-table td:first-child .pj-task-title { overflow-wrap: break-word; word-break: normal; }
 .pj-task-title { font-weight: 600; overflow-wrap: anywhere; }
 .pj-task-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
 .pj-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -247,6 +252,15 @@
 
   function countBox(n, lbl, bad) { return el('div', { className: 'pj-count' + (bad && n ? ' is-bad' : '') }, [el('b', { text: String(n) }), el('span', { text: lbl })]); }
 
+  /** Counter on the project page that filters the task list below (keeps numbers and list in agreement). */
+  function countFilter(n, lbl, status, bad, sub) {
+    var on = S.tab === 'tasks' && S.tfilter.status === status && !S.tfilter.search;
+    var b = el('button', { type: 'button', className: 'pj-count pj-count-btn' + (bad && n ? ' is-bad' : '') + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
+      'aria-label': n + ' ' + lbl + (sub ? ' (' + sub + ')' : '') + '. Show these tasks.' }, [el('b', { text: String(n) }), el('span', { text: lbl }), sub ? el('span', { className: 'muted small', text: sub }) : null]);
+    b.addEventListener('click', function () { S.tab = 'tasks'; S.tfilter.status = status; S.tfilter.search = ''; renderDetail(); });
+    return b;
+  }
+
   function projectCard(p) {
     var title = el('button', { type: 'button', className: 'pj-card-title', text: p.name, 'aria-label': 'Open project ' + p.name });
     title.addEventListener('click', function () { openProject(p.id); });
@@ -340,8 +354,9 @@
         p.targetPassed ? el('span', { className: 'pj-flag is-warn' }, [icon('clock'), 'Target date passed (status is not changed automatically)']) : null]),
       p.description ? el('p', { className: 'pre-wrap', text: p.description }) : null,
       progressBar(p.progress, 'Progress of ' + p.name),
-      el('div', { className: 'pj-counts' }, [countBox(c.total, 'Tasks'), countBox(c.completed, 'Completed'), countBox(c.pending, 'Pending'), countBox(c.overdue, 'Overdue', true)]),
-      el('p', { className: 'hint', text: 'Progress = average progress of tasks that are not cancelled, archived or deleted.' })
+      el('div', { className: 'pj-counts' }, [countFilter(c.total, 'Tasks', '', false, 'Show all tasks'), countFilter(c.completed, 'Completed', 'completed'),
+        countFilter(c.pending, 'Open', 'open', false, 'Pending + in progress'), countFilter(c.overdue, 'Overdue', 'overdue', true)]),
+      el('p', { className: 'hint', text: 'Tap a number to list those tasks. Progress = average progress of tasks that are not cancelled, archived or deleted.' })
     ]);
     root.appendChild(el('div', null, [back]));
     root.appendChild(head);
@@ -366,8 +381,12 @@
   function filteredTasks() {
     var f = S.tfilter, q = f.search.toLowerCase();
     var rows = S.data.tasks.filter(function (t) {
-      if (f.status === 'overdue' ? !t.overdue : (f.status && t.status !== f.status)) return false;
-      if (q && [t.title, t.description, t.notes, names(t)].join(' ').toLowerCase().indexOf(q) === -1) return false;
+      if (f.status === 'overdue') { if (!t.overdue) return false; }
+      else if (f.status === 'open') { if (t.status !== 'pending' && t.status !== 'in_progress') return false; }
+      else if (f.status && t.status !== f.status) return false;
+      var hay = [t.title, t.description, t.notes, names(t), (t.assignees || []).map(function (a) { return a.email || ''; }).join(' '),
+        (t.tagIds || []).map(LP.tagName).join(' ')].join(' ').toLowerCase();
+      if (q && hay.indexOf(q) === -1) return false;
       return true;
     });
     var key = {
@@ -393,27 +412,38 @@
 
   function renderTasksTab(panel, editable) {
     var f = S.tfilter;
-    var search = el('input', { type: 'search', placeholder: 'Task or person', value: f.search, maxlength: '100' });
-    var status = select([['', 'All statuses'], ['overdue', 'Overdue']].concat(TASK_STATUSES), f.status);
+    var search = el('input', { type: 'search', placeholder: 'Type a task name, person, note or tag', value: f.search, maxlength: '100', 'aria-label': 'Search tasks' });
+    var status = select([['', 'All tasks'], ['open', 'Open (pending + in progress)'], ['overdue', 'Overdue']].concat(TASK_STATUSES), f.status);
     var sort = select(TASK_SORTS, f.sort);
     var add = btn('Add task', 'btn-primary', 'plus');
     add.disabled = !editable;
     add.addEventListener('click', function () { openTaskEditor(null); });
-    panel.appendChild(el('div', { className: 'pj-toolbar' }, [field('Search tasks', search), field('Status', status), field('Sort', sort), add]));
+    panel.appendChild(el('div', { className: 'pj-toolbar' }, [field('Search (optional)', search), field('Show', status), field('Sort', sort), add]));
     var box = el('div', { 'aria-live': 'polite' });
     panel.appendChild(box);
+    var clearAll = function () { f.search = ''; f.status = ''; renderDetail(); };
     var draw = function () {
       clear(box);
       var rows = filteredTasks();
-      if (!S.data.tasks.length) { box.appendChild(el('div', { className: 'empty' }, [icon('checkbox'), el('p', { text: 'No tasks yet. Add the first task to start tracking progress.' })])); }
-      else if (!rows.length) box.appendChild(el('p', { className: 'muted', text: 'No tasks match.' }));
+      var total = S.data.tasks.length;
+      if (total && (f.search || f.status)) {
+        var what = [f.status ? 'showing: ' + status.options[status.selectedIndex].text : '', f.search ? 'search: “' + f.search + '”' : ''].filter(Boolean).join(' · ');
+        var all = btn('Show all ' + total + ' task' + (total === 1 ? '' : 's'), 'btn-secondary btn-sm');
+        all.addEventListener('click', clearAll);
+        box.appendChild(el('div', { className: 'pj-filter-note' }, [el('span', { className: 'muted small', text: rows.length + ' of ' + total + ' tasks (' + what + ')' }), all]));
+      }
+      if (!total) { box.appendChild(el('div', { className: 'empty' }, [icon('checkbox'), el('p', { text: 'No tasks yet. Add the first task to start tracking progress.' })])); }
+      else if (!rows.length) box.appendChild(el('p', { className: 'muted', text: 'No tasks match the search or “Show” choice above. Tap “Show all tasks” to see every task.' }));
       else if (desktopMql && desktopMql.matches) box.appendChild(taskTable(rows, editable));
       else rows.forEach(function (t) { box.appendChild(taskCard(t, editable)); });
       if (S.data.hiddenTasks.length) box.appendChild(hiddenTasksSection(editable));
     };
     var timer = null;
-    search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { f.search = search.value.trim(); draw(); }, 200); });
-    status.addEventListener('change', function () { f.status = status.value; draw(); });
+    search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () {
+      f.search = search.value.trim(); draw();
+      Array.prototype.forEach.call(document.querySelectorAll('#view-projects .pj-count-btn.is-on'), function (x) { if (f.search) { x.classList.remove('is-on'); x.setAttribute('aria-pressed', 'false'); } });
+    }, 200); });
+    status.addEventListener('change', function () { f.status = status.value; renderDetail(); });
     sort.addEventListener('change', function () { f.sort = sort.value; draw(); });
     draw();
   }
