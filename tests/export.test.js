@@ -139,7 +139,8 @@ test('dashboard export: Summary, By category, By tag, By month, Attendance, Comp
   const book = ctx.world.spreadsheets[file.id];
   assert.deepEqual(book.sheets.map((s) => s.name), ['Summary', 'By category', 'By tag', 'By month', 'Attendance', 'Completion', 'Activities', 'Attachments', 'Reference links']);
   const summary = Object.fromEntries(book.sheets[0].cells.slice(1).map((c) => [c[0], c[1]]));
-  assert.equal(summary['Total activities'], 3);
+  assert.equal(summary['Total records'], 3);
+  assert.equal(summary['Activities'], 3);
   assert.equal(summary['Not attended'], 0, 'leave is not "not attended"');
   assert.equal(summary['Not applicable (attendance)'], 1);
   const byTag = book.sheets[2].cells.slice(1);

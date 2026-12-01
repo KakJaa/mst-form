@@ -1,8 +1,15 @@
 /**
- * WorkPlanner v2 — Dashboard.gs (Module 6: activity-based Dashboard)
- * KPIs and charts are computed ONLY from Activities, through the shared cohort
- * (validateActivityFilters_ / filterActivities_), so Dashboard, Activities,
- * Calendar and Export always agree.
+ * WorkPlanner v2 — Dashboard.gs (Module 6: Dashboard)
+ * KPIs and charts are computed from Activities AND My Tasks (v2.2, owner request),
+ * both passed through the SAME shared cohort filter (validateActivityFilters_ /
+ * filterActivities_), so Dashboard, Activities, Calendar and Export agree.
+ *  - `include`: 'all' (default) | 'activities' | 'tasks'.
+ *  - A task is dated by its due date (else start date). Unscheduled tasks have no
+ *    date, so they are counted only when no date period applies (Year = All);
+ *    otherwise they are reported separately as `undatedTasks`.
+ *  - Tasks have no attendance: attendance KPIs/chart count activities only.
+ *    Task status maps to completion: pending→not started, in progress→in progress,
+ *    completed→completed, cancelled→cancelled.
  *
  * Counting policy (documented, also returned as `policy`):
  *  - Every count is over UNIQUE activity ids. A multi-day activity is counted
@@ -18,8 +25,9 @@
  *    from/to, month or year is given; year 'all' removes the default.
  */
 
-var DASHBOARD_KPIS = Object.freeze(['total', 'attended', 'not_attended', 'scheduled', 'cancelled', 'not_applicable_attendance',
+var DASHBOARD_KPIS = Object.freeze(['total', 'activities', 'tasks', 'tasks_overdue', 'attended', 'not_attended', 'scheduled', 'cancelled', 'not_applicable_attendance',
   'completed', 'incomplete', 'not_started', 'in_progress', 'completion_cancelled', 'not_applicable_completion', 'needs_update']);
+var DASHBOARD_INCLUDE = Object.freeze(['all', 'activities', 'tasks']);
 var DASHBOARD_DRILL_KEYS = Object.freeze(['kpi', 'categoryId', 'tagId', 'startMonth', 'startYear', 'attendance', 'completion', 'page', 'pageSize']);
 var NO_CATEGORY = '__none__';
 var STATUS_LABELS = Object.freeze({
@@ -36,12 +44,15 @@ function dashboardFilters_(input, todayIso) {
     if (!isPlainObject_(input)) fail_(ERR.VALIDATION, 'Filters must be an object.');
     Object.keys(input).forEach(function (k) { p[k] = input[k]; });
   }
+  var include = p.include === undefined || p.include === '' ? 'all' : oneOf_(p.include, DASHBOARD_INCLUDE, 'Show');
+  delete p.include;
   var allYears = p.year === 'all';
   if (allYears) delete p.year;
   var hasWindow = ['date', 'from', 'to', 'month', 'year'].some(function (k) { return p[k] !== undefined && p[k] !== null && p[k] !== ''; });
   if (!hasWindow && !allYears) p.year = todayIso.slice(0, 4);
   var f = validateActivityFilters_(p);
   f.allYears = allYears;
+  f.include = include;
   return f;
 }
 
@@ -67,9 +78,13 @@ function validateDrill_(input) {
 
 /** KPI membership test (pure). */
 function kpiMatches_(kpi, a, todayIso) {
-  var at = a.attendance_status || 'scheduled', co = a.completion_status || 'not_started';
+  var isTask = a._kind === 'task';
+  var at = isTask ? '' : (a.attendance_status || 'scheduled'), co = a.completion_status || 'not_started';
   switch (kpi) {
     case 'total': return true;
+    case 'activities': return !isTask;
+    case 'tasks': return isTask;
+    case 'tasks_overdue': return isTask && !!a._overdue;
     case 'attended': return at === 'attended';
     case 'not_attended': return at === 'not_attended';
     case 'scheduled': return at === 'scheduled';
@@ -82,7 +97,7 @@ function kpiMatches_(kpi, a, todayIso) {
     case 'completion_cancelled': return co === 'cancelled';
     case 'not_applicable_completion': return co === 'not_applicable';
     // Informational only (never "missed"): still scheduled although it has ended.
-    case 'needs_update': return at === 'scheduled' && (a.end_date || a.start_date) < todayIso;
+    case 'needs_update': return !isTask && at === 'scheduled' && (a.end_date || a.start_date) < todayIso;
   }
   return false;
 }
@@ -127,7 +142,7 @@ function applyDrill_(rows, d, catOf, todayIso) {
     if (d.tagId && uniqueList_(parseJsonArray_(a.tag_ids_json)).indexOf(d.tagId) === -1) return false;
     if (d.startMonth && String(a.start_date || '').slice(0, 7) !== d.startMonth) return false;
     if (d.startYear && String(a.start_date || '').slice(0, 4) !== d.startYear) return false;
-    if (d.attendance && (a.attendance_status || 'scheduled') !== d.attendance) return false;
+    if (d.attendance && (a._kind === 'task' || (a.attendance_status || 'scheduled') !== d.attendance)) return false;
     if (d.completion && (a.completion_status || 'not_started') !== d.completion) return false;
     return true;
   });
@@ -145,7 +160,7 @@ function aggregateDashboard_(rows, c) {
   var unique = rows.filter(function (a) { if (seen[a.activity_id]) return false; seen[a.activity_id] = true; return true; });
   unique.forEach(function (a) { DASHBOARD_KPIS.forEach(function (x) { if (kpiMatches_(x, a, c.todayIso)) k[x] += 1; }); });
 
-  var byCat = {}, catOrder = [], byTag = {}, byMonth = {}, byYear = {}, att = {}, comp = {}, hours = {}, untimed = 0;
+  var byCat = {}, catOrder = [], byTag = {}, byMonth = {}, byYear = {}, att = {}, comp = {}, hours = {}, untimed = 0, actCount = 0;
   ATTENDANCE.forEach(function (s) { att[s] = 0; });
   COMPLETION.forEach(function (s) { comp[s] = 0; });
   unique.forEach(function (a) {
@@ -157,8 +172,10 @@ function aggregateDashboard_(rows, c) {
     if (sm) byMonth[sm] = (byMonth[sm] || 0) + 1;
     var sy = sm.slice(0, 4);
     if (sy) byYear[sy] = (byYear[sy] || 0) + 1;
-    att[a.attendance_status || 'scheduled'] = (att[a.attendance_status || 'scheduled'] || 0) + 1;
     comp[a.completion_status || 'not_started'] = (comp[a.completion_status || 'not_started'] || 0) + 1;
+    if (a._kind === 'task') return; // tasks: no attendance, no hours
+    actCount += 1;
+    att[a.attendance_status || 'scheduled'] = (att[a.attendance_status || 'scheduled'] || 0) + 1;
     var mins = timedMinutes_(a);
     if (mins === null) { untimed += 1; return; }
     if (!hours[cid]) hours[cid] = { minutes: 0, count: 0 };
@@ -192,16 +209,16 @@ function aggregateDashboard_(rows, c) {
     var yr = w.from.slice(0, 4);
     var pts = [];
     for (var m = 1; m <= 12; m++) { var key = yr + '-' + pad2_(m); pts.push({ key: key, label: LP_MONTH_SHORT_[m - 1], count: byMonth[key] || 0 }); }
-    trend = { granularity: 'month', label: 'Activities per month in ' + yr + ' (by start month)', points: pts };
+    trend = { granularity: 'month', label: 'Records per month in ' + yr + ' (activities by start month, tasks by due month)', points: pts };
   } else {
     var years = Object.keys(byYear).sort();
     var yPts = [];
     if (years.length) for (var y = +years[0]; y <= +years[years.length - 1]; y++) yPts.push({ key: String(y), label: String(y), count: byYear[String(y)] || 0 });
-    trend = { granularity: 'year', label: 'Activities per year (by start year)', points: yPts };
+    trend = { granularity: 'year', label: 'Records per year (activities by start, tasks by due date)', points: yPts };
   }
 
-  var dist = function (list, counts) {
-    return list.map(function (s) { return { status: s, label: STATUS_LABELS[s] || s, count: counts[s] || 0, pct: pct_(counts[s] || 0, unique.length) }; });
+  var dist = function (list, counts, base) {
+    return list.map(function (s) { return { status: s, label: STATUS_LABELS[s] || s, count: counts[s] || 0, pct: pct_(counts[s] || 0, base) }; });
   };
   var hoursByCategory = Object.keys(hours).map(function (cid) {
     return Object.assign(catInfo(cid), { minutes: hours[cid].minutes, hours: Math.round(hours[cid].minutes / 6) / 10, count: hours[cid].count });
@@ -211,7 +228,7 @@ function aggregateDashboard_(rows, c) {
     kpis: k,
     charts: {
       byCategory: byCategory, byTag: tags, tagCountsOverlap: true, byMonth: byMonthOut, monthBucket: 'start_month',
-      attendance: dist(ATTENDANCE, att), completion: dist(COMPLETION, comp), trend: trend,
+      attendance: dist(ATTENDANCE, att, actCount), completion: dist(COMPLETION, comp, unique.length), trend: trend,
       hoursByCategory: hoursByCategory, untimedCount: untimed
     },
     unique: unique
@@ -221,6 +238,40 @@ function aggregateDashboard_(rows, c) {
 var LP_MONTH_SHORT_ = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
 
 /* ===================== Operation ===================== */
+
+var TASK_TO_COMPLETION_ = Object.freeze({ pending: 'not_started', in_progress: 'in_progress', completed: 'completed', cancelled: 'cancelled', skipped: 'cancelled' });
+
+/**
+ * My Tasks rows shaped like activity rows so the shared cohort filter and the
+ * aggregation treat them identically. Internal key 'task:<id>' keeps ids unique.
+ * Adds the tasks' files/links to a COPY of the activity index under those keys.
+ */
+function dashboardTaskRows_(ss, idx, todayIso) {
+  var rows = [];
+  var nowT = localNow_().time;
+  loadTasks_(ss).rows.forEach(function (t) {
+    if (!isMyTaskRow_(t)) return;
+    var d = t.due_date || t.start_date || '';
+    rows.push({
+      _kind: 'task', _id: t.task_id, _overdue: isOverdue_(t, todayIso, nowT), _status: t.status === 'skipped' ? 'cancelled' : t.status,
+      activity_id: 'task:' + t.task_id, title: t.title, category_id: t.category_id || '', tag_ids_json: t.tag_ids_json || '[]',
+      start_date: d, end_date: d, all_day: true, start_time: '', end_time: t.due_time || '', venue: t.venue || '', organizer: '', role: '',
+      attendance_status: '', completion_status: TASK_TO_COMPLETION_[t.status] || 'not_started',
+      notes: [t.description, t.notes].filter(Boolean).join('\n'), project_id: t.project_id || '',
+      created_at: t.created_at, updated_at: t.updated_at, archived_at: t.archived_at || '', deleted_at: t.deleted_at || ''
+    });
+  });
+  var tIdx = Object.assign({}, idx, { docs: Object.assign({}, idx.docs), refs: Object.assign({}, idx.refs) });
+  var docs = {};
+  loadDocs_(ss).rows.forEach(function (d) { if (!d.archived_at && d.state === 'ready') docs[d.document_id] = d; });
+  loadLinks_(ss).rows.forEach(function (l) {
+    if (l.archived_at || l.entity_type !== 'task' || !docs[l.document_id]) return;
+    var k = 'task:' + l.entity_id;
+    (tIdx.docs[k] = tIdx.docs[k] || []).push(docs[l.document_id]);
+  });
+  Object.keys(idx.refs).forEach(function (k) { if (k.indexOf('task:') === 0) tIdx.refs['activity:' + k] = idx.refs[k]; });
+  return { rows: rows, idx: tIdx };
+}
 
 /** Shared by getDashboard and the dashboard export. */
 function computeDashboard_(ss, filters, drill) {
@@ -232,10 +283,35 @@ function computeDashboard_(ss, filters, drill) {
   listCategoriesAll_(ss, true).forEach(function (c) { cats[c.category_id] = toClientCategory_(c); });
   var canon = canonicalCategoryMap_(ss);
   var catOf = function (id) { var x = id ? (canon[id] || id) : ''; return x; };
-  var cohort = filterActivities_(loadActivities_(ss).rows, f, idx);
+  var cohort = f.include === 'tasks' ? [] : filterActivities_(loadActivities_(ss).rows, f, idx);
+  var undatedTasks = 0;
+  if (f.include !== 'activities' && !f.attendance.length) {
+    var tr = dashboardTaskRows_(ss, idx, today);
+    idx = tr.idx;
+    cohort = cohort.concat(filterActivities_(tr.rows, f, idx));
+    if (activityWindow_(f)) {
+      var noWindow = Object.assign({}, f, { date: '', from: '', to: '', month: '', year: '' });
+      undatedTasks = filterActivities_(tr.rows, noWindow, idx).filter(function (r) { return !r.start_date; }).length;
+    }
+  }
   var agg = aggregateDashboard_(cohort, { cats: cats, catOf: catOf, tagName: idx.tagName, todayIso: today, window: activityWindow_(f), allYears: f.allYears });
+  agg.undatedTasks = undatedTasks;
   var detail = sortActivities_(applyDrill_(agg.unique, d, catOf, today), f.sort, idx);
   return { f: f, d: d, idx: idx, today: today, agg: agg, detail: detail };
+}
+
+/** Client shape for one detail row (activity or task). */
+function toClientDashRow_(a, idx) {
+  if (a._kind !== 'task') return toClientActivity_(a, idx);
+  var docs = idx.docs[a.activity_id] || [];
+  return {
+    kind: 'task', id: a._id, title: a.title, categoryId: a.category_id, tagIds: parseJsonArray_(a.tag_ids_json),
+    startDate: a.start_date, endDate: '', allDay: !a.end_time, startTime: '', endTime: '', dueTime: a.end_time || '',
+    venue: a.venue, attendanceStatus: '', completionStatus: a.completion_status, taskStatus: a._status, overdue: !!a._overdue,
+    projectId: a.project_id, projectName: idx.projectName[a.project_id] || '', notes: a.notes,
+    attachments: docs.map(function (d) { return { id: d.document_id, title: d.title || d.original_filename }; }),
+    references: idx.refs['activity:' + a.activity_id] || []
+  };
 }
 
 function getDashboard_(ctx, filters, drill) {
@@ -252,13 +328,15 @@ function getDashboard_(ctx, filters, drill) {
     charts: r.agg.charts,
     rows: {
       total: r.detail.length, page: r.d.page, pageSize: r.d.pageSize, pages: Math.max(1, Math.ceil(r.detail.length / r.d.pageSize)),
-      items: r.detail.slice(start, start + r.d.pageSize).map(function (a) { return toClientActivity_(a, r.idx); })
+      items: r.detail.slice(start, start + r.d.pageSize).map(function (a) { return toClientDashRow_(a, r.idx); })
     },
+    undatedTasks: r.agg.undatedTasks,
     policy: {
+      records: 'Counts include activities and My Tasks (use "Show" to pick one). Tasks are dated by their due date; unscheduled tasks count only when Year is "All".',
       unique: 'Each activity is counted once, even when it spans several days or months.',
       month: 'Monthly charts group activities by their start month.',
       tags: 'Tag counts overlap — an activity with several tags counts in each.',
-      attendance: 'On Leave (not applicable) is never counted as not attended; future scheduled activities are never counted as missed.',
+      attendance: 'Attendance applies to activities only. On Leave (not applicable) is never counted as not attended; future scheduled activities are never counted as missed.',
       hours: 'Hours include only timed activities that start and end on the same day.'
     }
   };

@@ -338,3 +338,41 @@ test('schema v2 workbook upgrade keeps user categories in use and archives unuse
   assert.equal(boot.categories.filter((c) => c.name === 'Meeting').length, 1, 'no duplicate seeding');
   assert.equal(app.readAll_(t).length, 2, 'no rows removed');
 });
+
+/* ---------------- Dashboard counts My Tasks too (v2.2) ---------------- */
+test('dashboard includes tasks with the same category/tag filters; attendance stays activity-only', () => {
+  const { app, cat } = ready();
+  const ft = cat('Food Tasting').id;
+  const tag = ok(app.createTag(wire({ name: 'Uji rasa' }), rid())).tag;
+  ok(app.saveTask(wire({ title: 'Uji Rasa diet LSD', dueDate: '2027-03-01', categoryId: ft, tagIds: [tag.id] }), rid()));
+  const t2 = ok(app.saveTask(wire({ title: 'Uji rasa HD diet', dueDate: '2027-03-02', categoryId: ft, tagIds: [tag.id] }), rid())).task;
+  ok(app.setTaskStatus(t2.id, 'completed', {}, t2.version, rid()));
+  ok(app.saveTask(wire({ title: 'Undated tasting', unscheduled: true, categoryId: ft, tagIds: [tag.id] }), rid()));
+  ok(app.saveTask(wire({ title: 'Other task', dueDate: '2027-03-03' }), rid()));
+  ok(app.saveActivity(wire({ title: 'Tasting session', categoryId: ft, startDate: '2027-03-05', attendanceStatus: 'attended' }), rid()));
+
+  const d = ok(app.getDashboard(wire({ year: 2027, categories: [ft] }), null));
+  assert.equal(d.kpis.total, 3, '2 dated tasks + 1 activity in Food Tasting');
+  assert.equal(d.kpis.tasks, 2);
+  assert.equal(d.kpis.activities, 1);
+  assert.equal(d.kpis.completed, 1, 'completed task counts as completed');
+  assert.equal(d.kpis.attended, 1);
+  assert.equal(d.undatedTasks, 1, 'unscheduled task reported separately when a period applies');
+  assert.equal(d.charts.byCategory[0].count, 3);
+  assert.equal(d.charts.byTag.find((x) => x.name === 'Uji rasa').count, 2);
+  assert.equal(d.charts.attendance.find((x) => x.status === 'attended').pct, 100, 'attendance % over activities only');
+  // tag filter alone
+  assert.equal(ok(app.getDashboard(wire({ year: 2027, tagIds: [tag.id] }), null)).kpis.total, 2);
+  // Show: activities / tasks
+  assert.equal(ok(app.getDashboard(wire({ year: 2027, categories: [ft], include: 'activities' }), null)).kpis.total, 1);
+  assert.equal(ok(app.getDashboard(wire({ year: 2027, categories: [ft], include: 'tasks' }), null)).kpis.total, 2);
+  // attendance filter implies activities
+  assert.equal(ok(app.getDashboard(wire({ year: 2027, categories: [ft], attendance: ['attended'] }), null)).kpis.total, 1);
+  // all years includes the unscheduled task
+  assert.equal(ok(app.getDashboard(wire({ year: 'all', categories: [ft] }), null)).kpis.total, 4);
+  // drill-down to tasks returns task rows; counts match the card
+  const drill = ok(app.getDashboard(wire({ year: 2027, categories: [ft] }), wire({ kpi: 'tasks' })));
+  assert.equal(drill.rows.total, 2);
+  assert.ok(drill.rows.items.every((x) => x.kind === 'task' && x.id && !x.id.startsWith('task:')));
+  assert.equal(err(app.getDashboard(wire({ include: 'everything' }), null)).code, 'VALIDATION');
+});

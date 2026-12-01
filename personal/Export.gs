@@ -36,25 +36,28 @@ function activityExportTables_(rows, idx) {
     var tags = parseJsonArray_(a.tag_ids_json).map(function (t) { return idx.tagName[t] || ''; }).filter(Boolean);
     var docs = idx.docs[a.activity_id] || [];
     var links = idx.refs['activity:' + a.activity_id] || [];
+    var isTask = a._kind === 'task';
+    var rid = isTask ? a._id : a.activity_id;
     main.push([
-      a.activity_id, a.title, fmtDmy_(a.start_date), fmtDmy_(a.end_date || a.start_date), a.start_time || '', a.end_time || '',
+      rid, a.title, fmtDmy_(a.start_date), fmtDmy_(a.end_date || a.start_date), a.start_time || '', a.end_time || '',
       parseBool_(a.all_day) ? 'Yes' : 'No', idx.catName[a.category_id] || '', tags.join('; '), a.venue || '', a.organizer || '', a.role || '',
-      attendanceLabel_(a.attendance_status || 'scheduled'), attendanceLabel_(a.completion_status || 'not_started'), a.notes || '',
+      isTask ? '' : attendanceLabel_(a.attendance_status || 'scheduled'), attendanceLabel_(a.completion_status || 'not_started'), a.notes || '',
       idx.projectName[a.project_id] || '',
       links.map(function (r) { return r.url; }).filter(Boolean).join(' | '),
-      docs.map(function (d) { return d.original_filename || d.title || ''; }).filter(Boolean).join(' | ')
+      docs.map(function (d) { return d.original_filename || d.title || ''; }).filter(Boolean).join(' | '),
+      isTask ? 'Task' : 'Activity'
     ]);
     docs.forEach(function (d) {
       var isLink = !!d.external_url && !d.drive_file_id;
-      att.push([a.activity_id, a.title, d.title || d.original_filename || '', d.original_filename || '', isLink ? 'Link' : 'File',
+      att.push([rid, a.title, d.title || d.original_filename || '', d.original_filename || '', isLink ? 'Link' : 'File',
         d.document_type || '', d.mime_type || '', d.size_bytes === null || d.size_bytes === undefined ? '' : d.size_bytes,
         isLink && /^https?:\/\//i.test(d.external_url) ? d.external_url : '']);
     });
-    links.forEach(function (r) { refs.push([a.activity_id, a.title, r.label || '', r.url || '', r.description || '']); });
+    links.forEach(function (r) { refs.push([rid, a.title, r.label || '', r.url || '', r.description || '']); });
   });
   return [
     exportTable_('Activities', ['ID', 'Title', 'Start date', 'End date', 'Start time', 'End time', 'All day', 'Category', 'Tags', 'Venue',
-      'Organizer', 'Role', 'Attendance', 'Completion', 'Notes', 'Project', 'Reference URLs', 'Attachment filenames'], main),
+      'Organizer', 'Role', 'Attendance', 'Completion', 'Notes', 'Project', 'Reference URLs', 'Attachment filenames', 'Type'], main),
     exportTable_('Attachments', ['Activity ID', 'Activity title', 'Title', 'Filename', 'Type', 'Document type', 'MIME type', 'Size (bytes)', 'Link URL'], att),
     exportTable_('Reference links', ['Activity ID', 'Activity title', 'Label', 'URL', 'Description'], refs)
   ];
@@ -63,7 +66,7 @@ function activityExportTables_(rows, idx) {
 function dashboardExportTables_(r) {
   var k = r.agg.kpis, ch = r.agg.charts;
   var summary = [
-    ['Total activities', k.total], ['Attended', k.attended], ['Not attended', k.not_attended], ['Scheduled', k.scheduled],
+    ['Total records', k.total], ['Activities', k.activities], ['Tasks', k.tasks], ['Overdue tasks', k.tasks_overdue], ['Attended', k.attended], ['Not attended', k.not_attended], ['Scheduled', k.scheduled],
     ['Cancelled (attendance)', k.cancelled], ['Not applicable (attendance)', k.not_applicable_attendance],
     ['Completed', k.completed], ['Incomplete (not started + in progress)', k.incomplete], ['In progress', k.in_progress],
     ['Not started', k.not_started], ['Cancelled (completion)', k.completion_cancelled], ['Not applicable (completion)', k.not_applicable_completion],

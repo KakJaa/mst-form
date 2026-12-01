@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0 (1 Dec 2026)
+### Changed (owner request)
+- **The Dashboard now counts My Tasks as well as Activities**, using the same filters: category, tags (Any/All), search, period and project.
+  - New **Show** filter: Activities + tasks (default) / Activities only / Tasks only.
+  - New cards: Activities, Tasks, Overdue tasks. "Total" means all records.
+  - Tasks are dated by their due date. Unscheduled tasks have no date, so they count only when Year is "All years"; the page says how many were left out.
+  - Attendance stays activities-only (a task has no attendance). Task status maps to completion: pending → not started, in progress, completed, cancelled.
+  - The detail table shows task rows; tap one to open the task.
+  - Dashboard export includes task rows, with a new "Type" column.
+
 ## 2.1.1 (1 Dec 2026)
 ### Fixed
 - Edit panels (task, activity, document, category, tag, link): **Cancel / Save stay visible at the bottom** of the panel.
