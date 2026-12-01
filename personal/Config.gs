@@ -8,7 +8,7 @@
 var APP = Object.freeze({
   NAME: 'WorkPlanner',
   TAGLINE: 'Make time for what matters.',
-  VERSION: '2.2.2',
+  VERSION: '2.2.3',
   SCHEMA_VERSION: 3,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   LOCALE: 'en-MY',

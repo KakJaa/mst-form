@@ -223,22 +223,35 @@
     }
     var label = el('input', { type: 'text', maxlength: '120', placeholder: 'Label (optional)', 'aria-label': 'Link label' });
     var url = el('input', { type: 'url', inputmode: 'url', maxlength: '500', placeholder: 'https://…', 'aria-label': 'Web address' });
-    var add = btn('Add link', 'btn-secondary btn-sm', 'plus');
+    var add = btn('Save link', 'btn-primary btn-sm', 'check');
     var err = errorBox();
-    add.addEventListener('click', function () {
+    var saving = null;
+    /** Save the typed link. Returns a Promise (null when nothing is typed). */
+    function save(silentIfEmpty) {
       showErr(err, '');
       var u = url.value.trim();
-      if (!u) { showErr(err, 'Enter a web address.'); url.focus(); return; }
+      if (!u) { if (!silentIfEmpty) { showErr(err, 'Paste or type a web address first.'); url.focus(); } return null; }
+      if (saving) return saving;
       if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
       add.disabled = true;
-      runAction('ref:add:' + parentId + ':' + u, function (rid) { return api('addReference', parentType, parentId, { label: label.value.trim(), url: u }, rid); })
-        .then(function (l) { current = l; label.value = ''; url.value = ''; render(); toast('Link saved.'); })
-        .catch(function (e) { showErr(err, e.message || 'Could not save the link.'); })
-        .then(function () { add.disabled = false; });
+      saving = runAction('ref:add:' + parentId + ':' + u, function (rid) { return api('addReference', parentType, parentId, { label: label.value.trim(), url: u }, rid); })
+        .then(function (l) { current = l; label.value = ''; url.value = ''; render(); toast('Link saved.'); return true; })
+        .catch(function (e) { showErr(err, e.message || 'Could not save the link.'); return false; })
+        .then(function (r) { add.disabled = false; saving = null; return r; });
+      return saving;
+    }
+    add.addEventListener('click', function () { save(false); });
+    // Enter saves the link (and never submits a surrounding form).
+    [label, url].forEach(function (inp) {
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); save(false); } });
     });
     box.appendChild(head); box.appendChild(list);
-    box.appendChild(el('div', { className: 'ref-row' }, [label, url, add])); box.appendChild(err);
+    box.appendChild(el('div', { className: 'ref-row' }, [label, url, add]));
+    box.appendChild(el('span', { className: 'hint', text: 'Paste a link, then press Save link (or Enter). A link left in the box is saved automatically when you close this panel.' }));
+    box.appendChild(err);
     render();
+    box.classList.add('has-flush');
+    box._flush = function () { return save(true); };
     box.refresh = function () { api('listReferences', parentType, parentId).then(function (l) { current = l; render(); }).catch(function () { /* keep */ }); };
     return box;
   }
@@ -935,6 +948,12 @@
   LP.categoryPicker = categoryPicker;
   LP.referencesEditor = referencesEditor;
   LP.recordLinks = recordLinks;
+  /** Save any link still typed in a Reference links box inside `root`. Returns a Promise, or null if nothing to save. */
+  LP.flushLinks = function (root) {
+    var jobs = Array.prototype.map.call((root || document).querySelectorAll('.record-links.has-flush'), function (b) { return b._flush ? b._flush() : null; })
+      .filter(Boolean);
+    return jobs.length ? Promise.all(jobs) : null;
+  };
   LP.recordFiles = recordFiles;
   LP.openCategoryManager = openCategoryManager;
   LP.openTagManager = openTagManager;

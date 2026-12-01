@@ -434,11 +434,12 @@
       el('div', { className: 'field-row' }, [LP.field('Organiser', organizer), LP.field('My role', role)]),
       el('div', { className: 'field-row' }, [LP.field('Attendance', att), LP.field('Completion', comp)]), leaveHint,
       tags.node, projBox, LP.field('Notes', notes), refs ? refs.node : null,
-      el('p', { className: 'hint', text: editing ? 'Files and links are managed in the activity details.' : 'After saving, open the activity to attach files.' }),
+      editing ? LP.recordLinks('activity', a.id, a.references || []) : null,
+      editing ? LP.recordFiles('activity', a.id) : el('p', { className: 'hint', text: 'After saving, you can attach files here or in the activity details.' }),
       err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
-    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('.record-links, .record-files')) return; dirty = true; });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); LP.showErr(err, '');
       var payload = {
@@ -466,7 +467,7 @@
         LP.showErr(err, e.code === 'CONFLICT' ? 'This activity was changed elsewhere. Close and reopen it to get the latest version.' : (e.message || 'Could not save. Please retry.') + (e.retryable ? ' Pressing Save again is safe.' : ''));
       }).then(function () { save.disabled = false; });
     });
-    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; };
+    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; if (editing) afterChange(); }; // files/links may have changed
     d.body.appendChild(form);
     d.open(editing ? 'Edit activity' : isCopy ? 'Duplicate activity' : 'Add activity');
   }

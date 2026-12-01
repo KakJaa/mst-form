@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.3 (1 Dec 2026)
+### Fixed
+- Reference links: the button is now a clear **Save link**, and **Enter** also saves. A link left typed in the box is **saved automatically when the panel closes**. If that save fails, the panel stays open and shows the error.
+- **Edit task / Edit activity** now include **Reference links** and **Files & attachments**, so links and files can be managed while editing.
+- Lists refresh after closing an Edit panel.
+
 ## 2.2.2 (1 Dec 2026)
 ### Fixed
 - My Tasks and Activities lists: 🔗 now counts **all web links**: reference links plus links saved with "Add link as document". 📄 counts uploaded files only. Before, a link saved as a document showed as a file.

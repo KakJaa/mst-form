@@ -441,12 +441,13 @@
       el('div', { className: 'field-row' }, [LP.field('Due date', due), LP.field('Due time (optional)', dueTime)]),
       el('label', { className: 'check-row' }, [unsched, el('span', { text: 'No due date (unscheduled)' })]),
       cat.node, tags.node, repeatBox, more, refs ? refs.node : null,
-      editing ? el('p', { className: 'hint', text: 'Files and links are managed in the task details.' }) : null,
+      editing ? LP.recordLinks('task', t.id, t.references || []) : null,
+      editing ? LP.recordFiles('task', t.id) : null,
       scope ? LP.field('Apply changes to', scope) : null,
       err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
-    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('.record-links, .record-files')) return; dirty = true; });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); LP.showErr(err, '');
       var payload = {
@@ -478,7 +479,7 @@
         LP.showErr(err, e.code === 'CONFLICT' ? 'This task was changed elsewhere. Close and reopen it to get the latest version.' : (e.message || 'Could not save. Please retry.') + (e.retryable ? ' Pressing Save again is safe.' : ''));
       }).then(function () { save.disabled = false; });
     });
-    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; };
+    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; if (editing && LP.state.view === 'tasks') load(); }; // files/links may have changed
     d.body.appendChild(form);
     d.open(editing ? 'Edit task' : isCopy ? 'Duplicate task' : 'Add task');
   }

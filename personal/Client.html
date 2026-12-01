@@ -5,7 +5,7 @@
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.2.2';
+  var CLIENT_VERSION = '2.2.3';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -174,6 +174,9 @@
         if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* ignore */ } }, 30);
       },
       close: function () {
+        // Never lose a link the user typed but did not press "Save link" for.
+        var pending = window.LP && LP.flushLinks ? LP.flushLinks(root) : null;
+        if (pending) { pending.then(function (r) { if (r.every(Boolean)) api_.close(); /* on error the panel stays open with the message */ }); return; }
         root.hidden = true; bd.hidden = true;
         openDrawers = openDrawers.filter(function (x) { return x !== id; });
         if (api_.onClose) api_.onClose();

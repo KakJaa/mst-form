@@ -966,7 +966,7 @@ a.chip { text-decoration: none; }
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.2.2';
+  var CLIENT_VERSION = '2.2.3';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -1135,6 +1135,9 @@ a.chip { text-decoration: none; }
         if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* ignore */ } }, 30);
       },
       close: function () {
+        // Never lose a link the user typed but did not press "Save link" for.
+        var pending = window.LP && LP.flushLinks ? LP.flushLinks(root) : null;
+        if (pending) { pending.then(function (r) { if (r.every(Boolean)) api_.close(); /* on error the panel stays open with the message */ }); return; }
         root.hidden = true; bd.hidden = true;
         openDrawers = openDrawers.filter(function (x) { return x !== id; });
         if (api_.onClose) api_.onClose();
@@ -1616,22 +1619,35 @@ a.chip { text-decoration: none; }
     }
     var label = el('input', { type: 'text', maxlength: '120', placeholder: 'Label (optional)', 'aria-label': 'Link label' });
     var url = el('input', { type: 'url', inputmode: 'url', maxlength: '500', placeholder: 'https://…', 'aria-label': 'Web address' });
-    var add = btn('Add link', 'btn-secondary btn-sm', 'plus');
+    var add = btn('Save link', 'btn-primary btn-sm', 'check');
     var err = errorBox();
-    add.addEventListener('click', function () {
+    var saving = null;
+    /** Save the typed link. Returns a Promise (null when nothing is typed). */
+    function save(silentIfEmpty) {
       showErr(err, '');
       var u = url.value.trim();
-      if (!u) { showErr(err, 'Enter a web address.'); url.focus(); return; }
+      if (!u) { if (!silentIfEmpty) { showErr(err, 'Paste or type a web address first.'); url.focus(); } return null; }
+      if (saving) return saving;
       if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
       add.disabled = true;
-      runAction('ref:add:' + parentId + ':' + u, function (rid) { return api('addReference', parentType, parentId, { label: label.value.trim(), url: u }, rid); })
-        .then(function (l) { current = l; label.value = ''; url.value = ''; render(); toast('Link saved.'); })
-        .catch(function (e) { showErr(err, e.message || 'Could not save the link.'); })
-        .then(function () { add.disabled = false; });
+      saving = runAction('ref:add:' + parentId + ':' + u, function (rid) { return api('addReference', parentType, parentId, { label: label.value.trim(), url: u }, rid); })
+        .then(function (l) { current = l; label.value = ''; url.value = ''; render(); toast('Link saved.'); return true; })
+        .catch(function (e) { showErr(err, e.message || 'Could not save the link.'); return false; })
+        .then(function (r) { add.disabled = false; saving = null; return r; });
+      return saving;
+    }
+    add.addEventListener('click', function () { save(false); });
+    // Enter saves the link (and never submits a surrounding form).
+    [label, url].forEach(function (inp) {
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); save(false); } });
     });
     box.appendChild(head); box.appendChild(list);
-    box.appendChild(el('div', { className: 'ref-row' }, [label, url, add])); box.appendChild(err);
+    box.appendChild(el('div', { className: 'ref-row' }, [label, url, add]));
+    box.appendChild(el('span', { className: 'hint', text: 'Paste a link, then press Save link (or Enter). A link left in the box is saved automatically when you close this panel.' }));
+    box.appendChild(err);
     render();
+    box.classList.add('has-flush');
+    box._flush = function () { return save(true); };
     box.refresh = function () { api('listReferences', parentType, parentId).then(function (l) { current = l; render(); }).catch(function () { /* keep */ }); };
     return box;
   }
@@ -2328,6 +2344,12 @@ a.chip { text-decoration: none; }
   LP.categoryPicker = categoryPicker;
   LP.referencesEditor = referencesEditor;
   LP.recordLinks = recordLinks;
+  /** Save any link still typed in a Reference links box inside `root`. Returns a Promise, or null if nothing to save. */
+  LP.flushLinks = function (root) {
+    var jobs = Array.prototype.map.call((root || document).querySelectorAll('.record-links.has-flush'), function (b) { return b._flush ? b._flush() : null; })
+      .filter(Boolean);
+    return jobs.length ? Promise.all(jobs) : null;
+  };
   LP.recordFiles = recordFiles;
   LP.openCategoryManager = openCategoryManager;
   LP.openTagManager = openTagManager;
@@ -2884,12 +2906,13 @@ a.chip { text-decoration: none; }
       el('div', { className: 'field-row' }, [LP.field('Due date', due), LP.field('Due time (optional)', dueTime)]),
       el('label', { className: 'check-row' }, [unsched, el('span', { text: 'No due date (unscheduled)' })]),
       cat.node, tags.node, repeatBox, more, refs ? refs.node : null,
-      editing ? el('p', { className: 'hint', text: 'Files and links are managed in the task details.' }) : null,
+      editing ? LP.recordLinks('task', t.id, t.references || []) : null,
+      editing ? LP.recordFiles('task', t.id) : null,
       scope ? LP.field('Apply changes to', scope) : null,
       err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
-    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('.record-links, .record-files')) return; dirty = true; });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); LP.showErr(err, '');
       var payload = {
@@ -2921,7 +2944,7 @@ a.chip { text-decoration: none; }
         LP.showErr(err, e.code === 'CONFLICT' ? 'This task was changed elsewhere. Close and reopen it to get the latest version.' : (e.message || 'Could not save. Please retry.') + (e.retryable ? ' Pressing Save again is safe.' : ''));
       }).then(function () { save.disabled = false; });
     });
-    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; };
+    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; if (editing && LP.state.view === 'tasks') load(); }; // files/links may have changed
     d.body.appendChild(form);
     d.open(editing ? 'Edit task' : isCopy ? 'Duplicate task' : 'Add task');
   }
@@ -3368,11 +3391,12 @@ a.chip { text-decoration: none; }
       el('div', { className: 'field-row' }, [LP.field('Organiser', organizer), LP.field('My role', role)]),
       el('div', { className: 'field-row' }, [LP.field('Attendance', att), LP.field('Completion', comp)]), leaveHint,
       tags.node, projBox, LP.field('Notes', notes), refs ? refs.node : null,
-      el('p', { className: 'hint', text: editing ? 'Files and links are managed in the activity details.' : 'After saving, open the activity to attach files.' }),
+      editing ? LP.recordLinks('activity', a.id, a.references || []) : null,
+      editing ? LP.recordFiles('activity', a.id) : el('p', { className: 'hint', text: 'After saving, you can attach files here or in the activity details.' }),
       err, el('div', { className: 'drawer-foot' }, [cancelBtn, save])]);
     var rid = uuid();
     var dirty = false;
-    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('.record-links, .record-files')) return; dirty = true; });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); LP.showErr(err, '');
       var payload = {
@@ -3400,7 +3424,7 @@ a.chip { text-decoration: none; }
         LP.showErr(err, e.code === 'CONFLICT' ? 'This activity was changed elsewhere. Close and reopen it to get the latest version.' : (e.message || 'Could not save. Please retry.') + (e.retryable ? ' Pressing Save again is safe.' : ''));
       }).then(function () { save.disabled = false; });
     });
-    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; };
+    d.onClose = function () { if (dirty) toast('Changes not saved.', true); dirty = false; d.onClose = null; if (editing) afterChange(); }; // files/links may have changed
     d.body.appendChild(form);
     d.open(editing ? 'Edit activity' : isCopy ? 'Duplicate activity' : 'Add activity');
   }
