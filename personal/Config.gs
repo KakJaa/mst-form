@@ -8,7 +8,7 @@
 var APP = Object.freeze({
   NAME: 'WorkPlanner',
   TAGLINE: 'Make time for what matters.',
-  VERSION: '2.2.3',
+  VERSION: '2.3.0',
   SCHEMA_VERSION: 3,
   TIMEZONE: 'Asia/Kuala_Lumpur',
   LOCALE: 'en-MY',
@@ -47,6 +47,8 @@ var PROVISION_STATES = Object.freeze({
 });
 
 var THEMES = Object.freeze(['system', 'light', 'dark']);
+/** Layout colour styles (same accent, different colouring of the page blocks). */
+var STYLES = Object.freeze(['classic', 'blocks', 'bold']);
 
 /** Accent presets. Each must pass WCAG AA (4.5:1) against white text — enforced by tests. */
 var ACCENTS = Object.freeze({

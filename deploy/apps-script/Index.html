@@ -623,6 +623,62 @@ a.chip { text-decoration: none; }
   .side-nav.side-secondary { margin-top: 0; }
   .activity-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+/* ================= Layout colour styles (Colours & theme → Layout colours) =================
+   classic = default look. blocks / bold reuse the SAME accent (forest, teal, plum, clay). */
+:root { --tint-rose: #F9E4E2; --tint-peach: #FBEEDC; --tint-sky: #E2EDF8; --tint-lav: #EDE7F5; --tint-sage: #E2EFE4;
+  --side-bg: var(--accent); --side-text: #FFFFFF; --side-muted: rgba(255, 255, 255, .8); --side-active: rgba(255, 255, 255, .18); }
+:root[data-theme="dark"] { --tint-rose: #3B2627; --tint-peach: #3A2F1F; --tint-sky: #1E2E3C; --tint-lav: #2E2839; --tint-sage: #1F3326;
+  --side-bg: var(--accent-soft); --side-text: var(--text); --side-muted: var(--text-muted); --side-active: rgba(255, 255, 255, .08); }
+
+/* ---- Blocks: deep sidebar + every counter / section in its own soft tint ---- */
+[data-style="blocks"] .sidebar { background: var(--side-bg); border-right-color: transparent; }
+[data-style="blocks"] .sidebar .topbar-brand, [data-style="blocks"] .sidebar .nav-btn { color: var(--side-text); }
+[data-style="blocks"] .sidebar .nav-btn { opacity: .92; }
+[data-style="blocks"] .sidebar .nav-btn[aria-current="page"] { background: var(--side-active); color: var(--side-text); opacity: 1; }
+[data-style="blocks"] .sidebar .brand-mark { background: var(--side-active); color: var(--side-text); }
+[data-style="blocks"] .sidebar .side-secondary { border-top-color: var(--side-active); }
+[data-style="blocks"] .sidebar .side-profile { background: var(--side-active); color: var(--side-text); }
+[data-style="blocks"] .sidebar .side-profile .muted { color: var(--side-muted); }
+[data-style="blocks"] .topbar { background: var(--side-bg); color: var(--side-text); }
+[data-style="blocks"] .topbar .brand-mark { background: var(--side-active); color: var(--side-text); }
+[data-style="blocks"] .kpi-row .kpi { border-color: transparent; box-shadow: none; }
+[data-style="blocks"] .kpi-row .kpi-overdue { background: var(--tint-rose); }
+[data-style="blocks"] .kpi-row .kpi-today { background: var(--tint-peach); }
+[data-style="blocks"] .kpi-row .kpi-upcoming { background: var(--tint-sky); }
+[data-style="blocks"] .kpi-row .kpi-unscheduled { background: var(--tint-lav); }
+[data-style="blocks"] .kpi-row .kpi-completed { background: var(--tint-sage); }
+[data-style="blocks"] .kpi-row .kpi .kpi-icon { background: var(--surface); }
+[data-style="blocks"] .kpi-row .kpi.is-alert { box-shadow: inset 0 0 0 2px var(--danger); }
+[data-style="blocks"] .progress-card { background: var(--tint-sage); border-color: transparent; }
+[data-style="blocks"] .section-toggle { border-radius: 12px; padding: 6px 12px; }
+[data-style="blocks"] .sec-overdue .section-toggle { background: var(--tint-rose); }
+[data-style="blocks"] .sec-today .section-toggle { background: var(--tint-peach); }
+[data-style="blocks"] .sec-upcoming .section-toggle { background: var(--tint-sky); }
+[data-style="blocks"] .sec-unscheduled .section-toggle { background: var(--tint-lav); }
+[data-style="blocks"] .sec-completed .section-toggle { background: var(--tint-sage); }
+[data-style="blocks"] .dash-kpis .kpi { border-color: transparent; box-shadow: none; }
+[data-style="blocks"] .dash-kpis .kpi:nth-child(5n+1) { background: var(--tint-sage); }
+[data-style="blocks"] .dash-kpis .kpi:nth-child(5n+2) { background: var(--tint-sky); }
+[data-style="blocks"] .dash-kpis .kpi:nth-child(5n+3) { background: var(--tint-lav); }
+[data-style="blocks"] .dash-kpis .kpi:nth-child(5n+4) { background: var(--tint-peach); }
+[data-style="blocks"] .dash-kpis .kpi:nth-child(5n+5) { background: var(--tint-rose); }
+[data-style="blocks"] .pj-count { background: var(--tint-sky); }
+
+/* ---- Bold header: coloured page-header band + coloured bars ---- */
+[data-style="bold"] .sidebar { background: var(--accent-soft); border-right-color: transparent; }
+[data-style="bold"] .sidebar .nav-btn[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+[data-style="bold"] .module-head, [data-style="bold"] .dash-head, [data-style="bold"] .pj-head {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #000 28%));
+  color: var(--on-accent); padding: 18px 20px; border-radius: 18px; box-shadow: var(--shadow); }
+[data-style="bold"] .module-head h1, [data-style="bold"] .dash-head h1, [data-style="bold"] .pj-head h1 { color: var(--on-accent); }
+[data-style="bold"] .module-head .muted { color: var(--on-accent); opacity: .88; }
+[data-style="bold"] .module-head .btn-primary { background: var(--on-accent); color: var(--accent); }
+[data-style="bold"] .topbar { background: var(--accent); color: var(--on-accent); }
+[data-style="bold"] .topbar .brand-mark { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: var(--on-accent); }
+[data-style="bold"] .bottom-nav { background: var(--accent); border-top-color: transparent; }
+[data-style="bold"] .bottom-nav .nav-btn { color: var(--on-accent); opacity: .85; }
+[data-style="bold"] .bottom-nav .nav-btn[aria-current="page"] { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: var(--on-accent); opacity: 1; }
+[data-style="bold"] .kpi-row .kpi, [data-style="bold"] .dash-kpis .kpi { border-top: 4px solid var(--accent); }
 </style>
 
 </head>
@@ -934,6 +990,12 @@ a.chip { text-decoration: none; }
     </div>
     <div class="field-label">Accent colour</div>
     <div class="radio-row" id="ap-accent" role="radiogroup" aria-label="Accent colour"></div>
+    <div class="field-label">Layout colours</div>
+    <div class="radio-row" id="ap-style" role="radiogroup" aria-label="Layout colours">
+      <label class="radio-pill"><input type="radio" name="ap-style" value="classic"><span>Classic</span></label>
+      <label class="radio-pill"><input type="radio" name="ap-style" value="blocks"><span>Blocks</span></label>
+      <label class="radio-pill"><input type="radio" name="ap-style" value="bold"><span>Bold header</span></label>
+    </div>
     <p class="hint" id="ap-status" role="status">Changes apply instantly and are saved to your account.</p>
   </div>
 
@@ -966,7 +1028,7 @@ a.chip { text-decoration: none; }
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.2.3';
+  var CLIENT_VERSION = '2.3.0';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -1058,8 +1120,12 @@ a.chip { text-decoration: none; }
   /* ---------------- Theme ---------------- */
   var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var themePref = 'system';
-  function applyTheme(theme, accent) {
+  var stylePref = 'classic';
+  /** style is optional: when omitted the current layout style is kept. */
+  function applyTheme(theme, accent, style) {
     themePref = theme || 'system';
+    if (style) stylePref = style;
+    document.documentElement.setAttribute('data-style', stylePref);
     var resolved = themePref === 'system' ? (mql && mql.matches ? 'dark' : 'light') : themePref;
     document.documentElement.setAttribute('data-theme', resolved);
     document.documentElement.setAttribute('data-accent', accent || 'forest');
@@ -1203,7 +1269,7 @@ a.chip { text-decoration: none; }
   /* ---------------- Shell + modules ---------------- */
   function renderChrome(data) {
     var p = data.profile;
-    applyTheme(p.theme, p.accent);
+    applyTheme(p.theme, p.accent, p.style || 'classic');
     setText('[data-initials]', p.initials); setText('[data-display-name]', p.displayName); setText('[data-email]', data.identity.email);
     var m = data.migration || { pending: 0 };
     $('#migration-banner').hidden = !m.pending;
@@ -1259,7 +1325,7 @@ a.chip { text-decoration: none; }
     }).catch(function () { setText('[data-ws="privacy"]', 'Could not check right now'); });
   }
   function closeSettings(revert) {
-    if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
+    if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent, state.boot.profile.style || 'classic');
     $('#settings-backdrop').hidden = true; $('#settings-drawer').hidden = true;
     if (settingsFocus && settingsFocus.focus) settingsFocus.focus();
   }
@@ -1298,8 +1364,9 @@ a.chip { text-decoration: none; }
   function openAppearance() {
     var d = state.boot; if (!d || d.state !== 'ready') return;
     closeMore();
-    ap.saved = { theme: d.profile.theme, accent: d.profile.accent };
+    ap.saved = { theme: d.profile.theme, accent: d.profile.accent, style: d.profile.style || 'classic' };
     $all('input[name="ap-theme"]').forEach(function (r) { r.checked = r.value === d.profile.theme; });
+    $all('input[name="ap-style"]').forEach(function (r) { r.checked = r.value === (d.profile.style || 'classic'); });
     accentPills($('#ap-accent'), 'ap-accent', d.accents, d.profile.accent);
     setText('#ap-status', 'Changes apply instantly and are saved to your account.');
     $('#appearance-backdrop').hidden = false; $('#appearance-panel').hidden = false;
@@ -1307,9 +1374,9 @@ a.chip { text-decoration: none; }
   }
   function closeAppearance() { $('#appearance-backdrop').hidden = true; $('#appearance-panel').hidden = true; }
   function appearanceChanged() {
-    var t = $('input[name="ap-theme"]:checked'), a = $('input[name="ap-accent"]:checked');
-    var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest' };
-    applyTheme(want.theme, want.accent); ap.pending = want; flushAppearance();
+    var t = $('input[name="ap-theme"]:checked'), a = $('input[name="ap-accent"]:checked'), st = $('input[name="ap-style"]:checked');
+    var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest', style: st ? st.value : 'classic' };
+    applyTheme(want.theme, want.accent, want.style); ap.pending = want; flushAppearance();
   }
   function flushAppearance() {
     if (ap.saving || !ap.pending) return;
@@ -1317,14 +1384,15 @@ a.chip { text-decoration: none; }
     var p = state.boot.profile, patch = {};
     if (want.theme !== p.theme) patch.theme = want.theme;
     if (want.accent !== p.accent) patch.accent = want.accent;
+    if (want.style !== (p.style || 'classic')) patch.style = want.style;
     if (!Object.keys(patch).length) return;
     ap.saving = true; setText('#ap-status', 'Saving…');
     var key = 'appearance:' + JSON.stringify(patch) + ':' + p.settingsVersion;
     api('saveSettings', patch, requestIdFor(key), p.settingsVersion).then(function (profile) {
-      settle(key); state.boot.profile = profile; ap.saved = { theme: profile.theme, accent: profile.accent }; setText('#ap-status', 'Saved to your account.');
+      settle(key); state.boot.profile = profile; ap.saved = { theme: profile.theme, accent: profile.accent, style: profile.style }; setText('#ap-status', 'Saved to your account.');
     }).catch(function (err) {
       if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
-      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent);
+      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent, ap.saved.style);
       setText('#ap-status', (err.message || 'Could not save colours.'));
     }).then(function () { ap.saving = false; flushAppearance(); });
   }

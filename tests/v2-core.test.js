@@ -387,3 +387,13 @@ test('My Tasks list: files and links are counted separately (link documents coun
   assert.equal(row.attachments, 1, 'one uploaded file');
   assert.equal(row.linkCount, 2, 'reference link + link saved as a document');
 });
+
+test('layout colour style is a validated per-user setting (classic default)', () => {
+  const { app, boot } = ready();
+  assert.equal(boot.profile.style, 'classic');
+  assert.deepEqual(boot.styles, ['classic', 'blocks', 'bold']);
+  const p = ok(app.saveSettings(wire({ style: 'blocks' }), rid(), boot.profile.settingsVersion));
+  assert.equal(p.style, 'blocks');
+  assert.equal(ok(app.getBootstrap()).profile.style, 'blocks');
+  assert.equal(err(app.saveSettings(wire({ style: 'neon' }), rid(), p.settingsVersion)).code, 'VALIDATION');
+});

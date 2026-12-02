@@ -5,7 +5,7 @@
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.2.3';
+  var CLIENT_VERSION = '2.3.0';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -97,8 +97,12 @@
   /* ---------------- Theme ---------------- */
   var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var themePref = 'system';
-  function applyTheme(theme, accent) {
+  var stylePref = 'classic';
+  /** style is optional: when omitted the current layout style is kept. */
+  function applyTheme(theme, accent, style) {
     themePref = theme || 'system';
+    if (style) stylePref = style;
+    document.documentElement.setAttribute('data-style', stylePref);
     var resolved = themePref === 'system' ? (mql && mql.matches ? 'dark' : 'light') : themePref;
     document.documentElement.setAttribute('data-theme', resolved);
     document.documentElement.setAttribute('data-accent', accent || 'forest');
@@ -242,7 +246,7 @@
   /* ---------------- Shell + modules ---------------- */
   function renderChrome(data) {
     var p = data.profile;
-    applyTheme(p.theme, p.accent);
+    applyTheme(p.theme, p.accent, p.style || 'classic');
     setText('[data-initials]', p.initials); setText('[data-display-name]', p.displayName); setText('[data-email]', data.identity.email);
     var m = data.migration || { pending: 0 };
     $('#migration-banner').hidden = !m.pending;
@@ -298,7 +302,7 @@
     }).catch(function () { setText('[data-ws="privacy"]', 'Could not check right now'); });
   }
   function closeSettings(revert) {
-    if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent);
+    if (revert && state.boot && state.boot.profile) applyTheme(state.boot.profile.theme, state.boot.profile.accent, state.boot.profile.style || 'classic');
     $('#settings-backdrop').hidden = true; $('#settings-drawer').hidden = true;
     if (settingsFocus && settingsFocus.focus) settingsFocus.focus();
   }
@@ -337,8 +341,9 @@
   function openAppearance() {
     var d = state.boot; if (!d || d.state !== 'ready') return;
     closeMore();
-    ap.saved = { theme: d.profile.theme, accent: d.profile.accent };
+    ap.saved = { theme: d.profile.theme, accent: d.profile.accent, style: d.profile.style || 'classic' };
     $all('input[name="ap-theme"]').forEach(function (r) { r.checked = r.value === d.profile.theme; });
+    $all('input[name="ap-style"]').forEach(function (r) { r.checked = r.value === (d.profile.style || 'classic'); });
     accentPills($('#ap-accent'), 'ap-accent', d.accents, d.profile.accent);
     setText('#ap-status', 'Changes apply instantly and are saved to your account.');
     $('#appearance-backdrop').hidden = false; $('#appearance-panel').hidden = false;
@@ -346,9 +351,9 @@
   }
   function closeAppearance() { $('#appearance-backdrop').hidden = true; $('#appearance-panel').hidden = true; }
   function appearanceChanged() {
-    var t = $('input[name="ap-theme"]:checked'), a = $('input[name="ap-accent"]:checked');
-    var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest' };
-    applyTheme(want.theme, want.accent); ap.pending = want; flushAppearance();
+    var t = $('input[name="ap-theme"]:checked'), a = $('input[name="ap-accent"]:checked'), st = $('input[name="ap-style"]:checked');
+    var want = { theme: t ? t.value : 'system', accent: a ? a.value : 'forest', style: st ? st.value : 'classic' };
+    applyTheme(want.theme, want.accent, want.style); ap.pending = want; flushAppearance();
   }
   function flushAppearance() {
     if (ap.saving || !ap.pending) return;
@@ -356,14 +361,15 @@
     var p = state.boot.profile, patch = {};
     if (want.theme !== p.theme) patch.theme = want.theme;
     if (want.accent !== p.accent) patch.accent = want.accent;
+    if (want.style !== (p.style || 'classic')) patch.style = want.style;
     if (!Object.keys(patch).length) return;
     ap.saving = true; setText('#ap-status', 'Saving…');
     var key = 'appearance:' + JSON.stringify(patch) + ':' + p.settingsVersion;
     api('saveSettings', patch, requestIdFor(key), p.settingsVersion).then(function (profile) {
-      settle(key); state.boot.profile = profile; ap.saved = { theme: profile.theme, accent: profile.accent }; setText('#ap-status', 'Saved to your account.');
+      settle(key); state.boot.profile = profile; ap.saved = { theme: profile.theme, accent: profile.accent, style: profile.style }; setText('#ap-status', 'Saved to your account.');
     }).catch(function (err) {
       if (err.code !== 'NETWORK' && err.code !== 'TIMEOUT') settle(key);
-      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent);
+      if (!ap.pending) applyTheme(ap.saved.theme, ap.saved.accent, ap.saved.style);
       setText('#ap-status', (err.message || 'Could not save colours.'));
     }).then(function () { ap.saving = false; flushAppearance(); });
   }

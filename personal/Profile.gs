@@ -4,7 +4,7 @@
  * never proof of identity. Storage IDs never leave the server.
  */
 
-var SETTINGS_FIELDS = Object.freeze(['displayName', 'theme', 'accent', 'selectedYear']);
+var SETTINGS_FIELDS = Object.freeze(['displayName', 'theme', 'accent', 'style', 'selectedYear']);
 
 function localNow_() {
   var now = new Date();
@@ -18,6 +18,7 @@ function profileFromSettings_(settings, identity) {
   var year = parseInt(settings.selected_year, 10);
   var theme = THEMES.indexOf(settings.theme) !== -1 ? settings.theme : 'system';
   var accent = ACCENTS[settings.accent] ? settings.accent : 'forest';
+  var style = STYLES.indexOf(settings.style) !== -1 ? settings.style : 'classic';
   var name = settings.display_name || '';
   return {
     displayName: name,
@@ -25,6 +26,7 @@ function profileFromSettings_(settings, identity) {
     email: identity.email,
     theme: theme,
     accent: accent,
+    style: style,
     selectedYear: isFinite(year) ? year : APP.DEFAULT_YEAR,
     weekStart: settings.week_start || APP.WEEK_START,
     timezone: settings.timezone || APP.TIMEZONE,
@@ -47,6 +49,7 @@ function bootstrapOnboarding_(identity) {
       starterTags: [], categories: DEFAULT_CATEGORIES.map(function (c) { return c.name; })
     },
     accents: ACCENTS,
+    styles: STYLES,
     app: { name: APP.NAME, tagline: APP.TAGLINE, version: APP.VERSION }
   };
 }
@@ -73,6 +76,7 @@ function bootstrapReady_(ctx) {
       taskCount: tasks.filter(isMyTaskRow_).length
     },
     accents: ACCENTS,
+    styles: STYLES,
     app: { name: APP.NAME, tagline: APP.TAGLINE, version: APP.VERSION, edition: 'Work Management Edition' }
   };
 }
@@ -96,6 +100,7 @@ function validateSettingsPatch_(input) {
   if ('displayName' in p) out.display_name = cleanText_(p.displayName, { label: 'Display name', required: true, max: LIMITS.DISPLAY_NAME });
   if ('theme' in p) out.theme = oneOf_(p.theme, THEMES, 'Theme');
   if ('accent' in p) out.accent = oneOf_(p.accent, Object.keys(ACCENTS), 'Accent');
+  if ('style' in p) out.style = oneOf_(p.style, STYLES, 'Layout colours');
   if ('selectedYear' in p) out.selected_year = String(intInRange_(p.selectedYear, APP.MIN_YEAR, APP.MAX_YEAR, 'Planning year'));
   if (!Object.keys(out).length) fail_(ERR.VALIDATION, 'Nothing to save.');
   return out;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0 (2 Dec 2026)
+### Added
+- **Layout colours** in Colours & theme: **Classic** (current look), **Blocks** (deep-colour sidebar; counters and sections each in their own soft tint) and **Bold header** (coloured page header band, coloured top and bottom bars on phones). All three use the chosen accent and support light and dark mode. Saved per user.
+
 ## 2.2.3 (1 Dec 2026)
 ### Fixed
 - Reference links: the button is now a clear **Save link**, and **Enter** also saves. A link left typed in the box is **saved automatically when the panel closes**. If that save fails, the panel stays open and shows the error.
