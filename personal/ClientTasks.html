@@ -47,6 +47,7 @@
     var timer = null;
     search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { S.filters.search = search.value.trim(); load(); }, 300); });
     filterBtn.addEventListener('click', openFilters);
+    document.addEventListener('lp:time-changed', function () { if (LP.state.view === 'tasks') load(); });
   }
   function q(name) { return S.root.querySelector('[data-t="' + name + '"]'); }
 
@@ -151,6 +152,11 @@
     if (t.priority && t.priority !== 'normal') meta.appendChild(el('span', { className: 'prio prio-' + t.priority, text: PRIORITY_LABEL[t.priority] + ' priority' }));
     if (t.status === 'in_progress') meta.appendChild(LP.statusChip('task', 'in_progress'));
     if (t.seriesId) meta.appendChild(el('span', { className: 'muted small' }, [icon('repeat'), 'Repeats']));
+    if (t.time && (t.time.seconds || t.time.running)) {
+      var flag = t.time.adjusted ? ' · adjusted' : t.time.manual ? ' · manual' : '';
+      meta.appendChild(el('span', { className: 'muted small time-meta' + (t.time.running ? ' is-running' : ''), title: 'Time recorded' + flag },
+        [icon('timer'), (t.time.running ? 'running · ' : '') + LP.fmtDuration(t.time.seconds) + flag]));
+    }
     (t.tagIds || []).slice(0, 3).forEach(function (id) { var n = LP.tagName(id); if (n) meta.appendChild(el('span', { className: 'tag-chip', text: '#' + n })); });
     var nLinks = t.linkCount !== undefined ? t.linkCount : (t.references || []).length;
     if (t.attachments) meta.appendChild(el('span', { className: 'muted small', title: t.attachments + ' file' + (t.attachments === 1 ? '' : 's') }, [icon('file'), String(t.attachments)]));
@@ -303,7 +309,7 @@
     edit.addEventListener('click', function () { d.close(); openEditor(t); });
     primary.appendChild(doneBtn); primary.appendChild(edit);
     if (!done && t.status !== 'in_progress') {
-      var start = LP.btn('Start', 'btn-ghost');
+      var start = LP.btn('Mark in progress', 'btn-ghost');
       start.addEventListener('click', function () {
         mutate('task:status:' + t.id + ':' + t.version + ':in_progress', function (rid) { return api('setTaskStatus', t.id, 'in_progress', {}, t.version, rid); }, 'Marked in progress.')
           .then(function (r) { if (r && r.task) renderDetail(d, r.task); });
@@ -312,6 +318,7 @@
     }
     d.body.appendChild(primary);
     // Reschedule
+    if (LP.timerPanel) d.body.appendChild(LP.timerPanel('task', t.id));
     if (!done) d.body.appendChild(rescheduleBox(t, d));
     // Files + links
     d.body.appendChild(LP.recordFiles('task', t.id, { onChange: function () { /* counts refresh on next list load */ } }));
@@ -393,6 +400,7 @@
     });
     row.appendChild(openP);
     d.body.appendChild(row);
+    if (LP.timerPanel) d.body.appendChild(LP.timerPanel('project_task', t.id));
     d.body.appendChild(LP.recordFiles('project_task', t.id));
   }
 

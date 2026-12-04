@@ -53,6 +53,11 @@ var SCHEMA = Object.freeze({
     ['bcc_json', 'j'], ['subject', 's'], ['attachment_refs_json', 'j'], ['link_refs_json', 'j'], ['status', 's'], ['error', 's'],
     ['sent_at', 'ts'], ['request_id', 's']
   ],
+  TimeLogs: [
+    ['log_id', 's'], ['parent_type', 's'], ['parent_id', 's'], ['entry_type', 's'], ['date', 'd'], ['start_time', 's'], ['end_time', 's'],
+    ['started_at', 'ts'], ['ended_at', 'ts'], ['seconds', 'n'], ['ended_by', 's'], ['note', 's'],
+    ['created_at', 'ts'], ['updated_at', 'ts'], ['deleted_at', 'ts'], ['version', 'n']
+  ],
   MigrationLog: [
     ['migration_id', 's'], ['step', 's'], ['record_id', 's'], ['from_module', 's'], ['to_module', 's'], ['detail_json', 'j'], ['at', 'ts']
   ],
@@ -125,7 +130,7 @@ var SCHEMA = Object.freeze({
 
 var SCHEMA_TAB_ORDER = Object.freeze([
   'Tasks', 'Activities', 'Projects', 'ProjectTasks', 'Contacts', 'Categories', 'Tags', 'Goals', 'Recurrence',
-  'Documents', 'DocumentLinks', 'ReferenceLinks', 'EmailLog', 'Reviews', 'Reminders', 'ActivityLog', 'MigrationLog',
+  'Documents', 'DocumentLinks', 'ReferenceLinks', 'EmailLog', 'TimeLogs', 'Reviews', 'Reminders', 'ActivityLog', 'MigrationLog',
   'Operations', 'Settings'
 ]);
 

@@ -82,6 +82,16 @@ function dashboardExportTables_(r) {
     exportTable_('Attendance', ['Status', 'Activities', 'Percent'], ch.attendance.map(function (x) { return [x.label, x.count, x.pct + '%']; })),
     exportTable_('Completion', ['Status', 'Activities', 'Percent'], ch.completion.map(function (x) { return [x.label, x.count, x.pct + '%']; }))
   ];
+  var tm = r.agg.time;
+  if (tm) {
+    var mins = function (s) { return Math.round(s / 6) / 10; };
+    tables.push(exportTable_('Time by category', ['Category', 'Timer (min)', 'Manual (min)', 'Adjusted (min)', 'Total (min)', 'Records timed', 'Average per record (min)'],
+      tm.byCategory.map(function (x) { return [x.name, mins(x.timerSeconds), mins(x.manualSeconds), mins(x.adjustSeconds), mins(x.totalSeconds), x.records, mins(x.averageSeconds)]; })
+        .concat([['All', mins(tm.timerSeconds), mins(tm.manualSeconds), mins(tm.adjustSeconds), mins(tm.totalSeconds), tm.timedRecords,
+          tm.timedRecords ? mins(Math.round(tm.totalSeconds / tm.timedRecords)) : 0]])));
+    tables.push(exportTable_('Time log', ['Type', 'Title', 'Category', 'Entry', 'Date', 'Start', 'End', 'Minutes', 'Note / reason'],
+      dashboardTimeEntries_(r.ss, r.detail, r.idx)));
+  }
   return tables.concat(activityExportTables_(r.detail, r.idx));
 }
 

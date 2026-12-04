@@ -396,6 +396,23 @@ button.hbar { width: 100%; border: 0; background: transparent; color: inherit; f
         click: function (x) { drillTo({ categoryId: x.categoryId }, 'Category: ' + x.name); } }),
       dataTable(['Category', 'Hours', 'Timed activities'], c.hoursByCategory.map(function (x) { return [x.name, x.hours, x.count]; })),
       c.untimedCount ? c.untimedCount + ' all-day, untimed or multi-day ' + (c.untimedCount === 1 ? 'activity is' : 'activities are') + ' not included in hours.' : null));
+    var tm = d.time;
+    if (tm) {
+      var dur = LP.fmtDuration || function (x) { return Math.round(x / 60) + ' m'; };
+      var note = tm.timedRecords
+        ? 'Total ' + dur(tm.totalSeconds) + ' = Timer ' + dur(tm.timerSeconds) + ' + Manual ' + dur(tm.manualSeconds) + ' + Adjusted ' + dur(tm.adjustSeconds) +
+          '. ' + tm.timedRecords + ' record' + (tm.timedRecords === 1 ? '' : 's') + ' timed' +
+          (tm.manualRecords ? ' · ' + tm.manualRecords + ' with manual time' : '') + (tm.adjustedRecords ? ' · ' + tm.adjustedRecords + ' adjusted' : '') +
+          (tm.running ? ' · ' + tm.running + ' timer running now' : '') + '.'
+        : null;
+      u.charts.appendChild(chartCard('Time recorded (time motion)', 'From the Start / Pause / Stop timer, manual entries and adjustments.',
+        hbars(tm.byCategory, { emptyText: 'No time recorded yet. Use ▶ Start in a task or activity.', value: function (x) { return Math.max(0, x.totalSeconds); },
+          text: function (x) { return dur(x.totalSeconds) + (x.adjustSeconds ? ' *' : ''); }, color: function (x) { return x.color; }, icon: function (x) { return x.icon || 'tag'; },
+          click: function (x) { drillTo({ categoryId: x.categoryId }, 'Category: ' + x.name); } }),
+        dataTable(['Category', 'Timer', 'Manual', 'Adjusted', 'Total', 'Records', 'Average'], tm.byCategory.map(function (x) {
+          return [x.name, dur(x.timerSeconds), dur(x.manualSeconds), dur(x.adjustSeconds), dur(x.totalSeconds), x.records, dur(x.averageSeconds)]; })),
+        note ? note + (tm.adjustedRecords ? ' * includes adjusted time.' : '') : null));
+    }
   }
 
   /* ---------------- Detail table ---------------- */

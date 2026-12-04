@@ -110,7 +110,7 @@ async function browse() {
     await page.waitForTimeout(300);
     ok(width + 'px dashboard: no horizontal overflow', (await overflow()) <= 0, 'overflow ' + (await overflow()));
     const charts = await page.$$eval('#view-dashboard .chart-card', (n) => n.length);
-    ok(width + 'px dashboard: 7 chart cards each with a table alternative', charts === 7 && (await page.$$('#view-dashboard .chart-card details.chart-table')).length === 7);
+    ok(width + 'px dashboard: 8 chart cards each with a table alternative', charts === 8 && (await page.$$('#view-dashboard .chart-card details.chart-table')).length === 8);
     const wide = await page.$$eval('#view-dashboard svg.chart', (n) => n.filter((s) => s.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length);
     ok(width + 'px dashboard: charts fit the width', wide === 0);
     const attendedSel = '#view-dashboard .dash-kpis .kpi[aria-label^="Attended:"]';

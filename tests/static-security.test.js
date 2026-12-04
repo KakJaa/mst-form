@@ -37,17 +37,17 @@ test('manifest enables the Drive API advanced service; code never uses DriveApp 
 });
 
 // Snapshot of every publicly callable server function. Adding one must be a deliberate, reviewed change.
-const PUBLIC_ENDPOINTS = ['addLinkDocument', 'addReference', 'applyMigration', 'archiveActivity', 'archiveCategory', 'archiveContact',
+const PUBLIC_ENDPOINTS = ['addLinkDocument', 'addManualTime', 'addReference', 'addTimeAdjustment', 'applyMigration', 'archiveActivity', 'archiveCategory', 'archiveContact',
   'archiveDocument', 'archiveProject', 'archiveProjectTask', 'archiveTag', 'archiveTask', 'createBackup', 'createCategory', 'createTag',
   'deleteActivity', 'deleteActivityPermanently', 'deleteCategory', 'deleteProject', 'deleteProjectPermanently', 'deleteProjectTask', 'deleteProjectTaskPermanently',
-  'deleteTask', 'deleteTaskPermanently', 'doGet', 'ensureMeContact', 'exportData', 'getActivity', 'getBootstrap', 'getCalendarMonth', 'getContact',
-  'getDashboard', 'getDocumentOpenUrl', 'getMigrationReview', 'getOperationStatus', 'getPrivacyStatus', 'getProject', 'getProjectTask', 'getTask', 'linkDocument',
+  'deleteTask', 'deleteTaskPermanently', 'deleteTimeEntry', 'doGet', 'ensureMeContact', 'exportData', 'getActivity', 'getBootstrap', 'getCalendarMonth', 'getContact',
+  'getDashboard', 'getDocumentOpenUrl', 'getMigrationReview', 'getOperationStatus', 'getPrivacyStatus', 'getProject', 'getProjectTask', 'getRunningTimer', 'getTask', 'getTimeLog', 'linkDocument',
   'listActivities', 'listArchivedTasks', 'listAttachments', 'listBackups', 'listCategories', 'listContacts', 'listEmailLog', 'listMyTasks',
-  'listProjects', 'listReferences', 'listTags', 'mergeCategories', 'mergeTags', 'prepareProjectEmail', 'previewRepeat', 'provisionWorkspace',
+  'listProjects', 'listReferences', 'listTags', 'mergeCategories', 'pauseTimer', 'mergeTags', 'prepareProjectEmail', 'previewRepeat', 'provisionWorkspace',
   'reactivateCategory', 'reactivateContact', 'reactivateTag', 'removeReference', 'reorderProjectTasks', 'rescheduleTask',
   'restoreActivity', 'restoreDocument', 'restoreProject', 'restoreProjectTask', 'restoreTask', 'saveActivity', 'saveContact', 'saveProject',
   'saveProjectTask', 'saveSettings', 'saveTask', 'searchDocuments', 'sendProjectEmail', 'setActivityStatus', 'setProjectTaskStatus',
-  'setTaskStatus', 'undeleteActivity', 'undeleteProject', 'undeleteProjectTask', 'undeleteTask', 'unlinkDocument', 'updateCategory',
+  'setTaskStatus', 'startTimer', 'stopTimer', 'undeleteActivity', 'undeleteProject', 'undeleteProjectTask', 'undeleteTask', 'unlinkDocument', 'updateCategory',
   'updateDocument', 'updateReference', 'updateTag', 'uploadDocument'];
 
 function publicFunctions() {

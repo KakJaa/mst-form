@@ -296,8 +296,59 @@ function computeDashboard_(ss, filters, drill) {
   }
   var agg = aggregateDashboard_(cohort, { cats: cats, catOf: catOf, tagName: idx.tagName, todayIso: today, window: activityWindow_(f), allYears: f.allYears });
   agg.undatedTasks = undatedTasks;
+  agg.time = dashboardTime_(ss, agg.unique, cats, catOf);
   var detail = sortActivities_(applyDrill_(agg.unique, d, catOf, today), f.sort, idx);
-  return { f: f, d: d, idx: idx, today: today, agg: agg, detail: detail };
+  return { f: f, d: d, idx: idx, today: today, agg: agg, detail: detail, ss: ss };
+}
+
+/** Time key of a cohort row in TimeLogs. */
+function timeKeyOf_(a) { return a._kind === 'task' ? 'task:' + a._id : 'activity:' + a.activity_id; }
+
+/**
+ * Time motion summary over the cohort. Timer, manual and adjusted time are kept
+ * SEPARATE (truth): totals, by category, number of records with manual/adjusted time.
+ */
+function dashboardTime_(ss, rows, cats, catOf) {
+  var nowMs = timeNow_().getTime();
+  var idx = timeIndex_(ss, nowMs);
+  var sum = { timerSeconds: 0, manualSeconds: 0, adjustSeconds: 0, totalSeconds: 0, timedRecords: 0, manualRecords: 0, adjustedRecords: 0, running: 0, byCategory: [] };
+  var byCat = {};
+  rows.forEach(function (a) {
+    var t = idx[timeKeyOf_(a)];
+    if (!t || (!t.totalSeconds && !t.running && !t.sessions && !t.manual && !t.adjusted)) return;
+    sum.timedRecords += 1;
+    sum.timerSeconds += t.timerSeconds; sum.manualSeconds += t.manualSeconds; sum.adjustSeconds += t.adjustSeconds; sum.totalSeconds += t.totalSeconds;
+    if (t.manual) sum.manualRecords += 1;
+    if (t.adjusted) sum.adjustedRecords += 1;
+    if (t.running) sum.running += 1;
+    var cid = catOf(a.category_id);
+    var c = byCat[cid] = byCat[cid] || { timer: 0, manual: 0, adjust: 0, total: 0, records: 0 };
+    c.timer += t.timerSeconds; c.manual += t.manualSeconds; c.adjust += t.adjustSeconds; c.total += t.totalSeconds; c.records += 1;
+  });
+  sum.byCategory = Object.keys(byCat).map(function (cid) {
+    var cat = cid ? cats[cid] : null;
+    return { categoryId: cid || NO_CATEGORY, name: cat ? cat.name : 'No category', color: cat ? cat.color : '#78909C', icon: cat ? cat.icon : 'tag',
+      timerSeconds: byCat[cid].timer, manualSeconds: byCat[cid].manual, adjustSeconds: byCat[cid].adjust, totalSeconds: byCat[cid].total,
+      records: byCat[cid].records, averageSeconds: byCat[cid].records ? Math.round(byCat[cid].total / byCat[cid].records) : 0 };
+  }).sort(function (a, b) { return b.totalSeconds - a.totalSeconds || (a.name < b.name ? -1 : 1); });
+  return sum;
+}
+
+/** Every time entry for the cohort rows (for export), oldest first. */
+function dashboardTimeEntries_(ss, rows, idx) {
+  var want = {};
+  rows.forEach(function (a) { want[timeKeyOf_(a)] = a; });
+  var nowMs = timeNow_().getTime();
+  return loadTimeLogs_(ss).rows.filter(function (e) { return !e.deleted_at && want[e.parent_type + ':' + e.parent_id]; })
+    .sort(function (x, y) { return (x.started_at || x.date + 'T' + x.start_time) < (y.started_at || y.date + 'T' + y.start_time) ? -1 : 1; })
+    .map(function (e) {
+      var a = want[e.parent_type + ':' + e.parent_id];
+      var secs = e.entry_type === 'timer' && !e.ended_at ? Math.round((nowMs - Date.parse(e.started_at)) / 1000) : Number(e.seconds) || 0;
+      return [a._kind === 'task' ? 'Task' : 'Activity', a.title, idx.catName[a.category_id] || '',
+        { timer: 'Timer', manual: 'Manual', adjustment: 'Adjusted' }[e.entry_type] || e.entry_type,
+        fmtDmy_(e.date), (e.start_time || '').slice(0, 8), e.entry_type === 'timer' && !e.ended_at ? 'running' : (e.end_time || '').slice(0, 8),
+        Math.round(secs / 6) / 10, e.note || ''];
+    });
 }
 
 /** Client shape for one detail row (activity or task). */
@@ -331,13 +382,15 @@ function getDashboard_(ctx, filters, drill) {
       items: r.detail.slice(start, start + r.d.pageSize).map(function (a) { return toClientDashRow_(a, r.idx); })
     },
     undatedTasks: r.agg.undatedTasks,
+    time: r.agg.time,
     policy: {
       records: 'Counts include activities and My Tasks (use "Show" to pick one). Tasks are dated by their due date; unscheduled tasks count only when Year is "All".',
       unique: 'Each activity is counted once, even when it spans several days or months.',
       month: 'Monthly charts group activities by their start month.',
       tags: 'Tag counts overlap — an activity with several tags counts in each.',
       attendance: 'Attendance applies to activities only. On Leave (not applicable) is never counted as not attended; future scheduled activities are never counted as missed.',
-      hours: 'Hours include only timed activities that start and end on the same day.'
+      hours: 'Hours include only timed activities that start and end on the same day.',
+      time: 'Time recorded (time motion) shows Timer, Manual and Adjusted time separately; Total = Timer + Manual + Adjusted.'
     }
   };
 }

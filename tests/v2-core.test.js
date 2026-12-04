@@ -330,7 +330,7 @@ test('schema v2 workbook upgrade keeps user categories in use and archives unuse
   app.updateRecordCells_(t, row._row, { category_id: 'legacy-cat-work' });
   app.writeSettings_(ss, { schema_version: '2' });
   const boot = ok(app.getBootstrap());
-  assert.equal(boot.workspace.schemaVersion, 3);
+  assert.equal(boot.workspace.schemaVersion, 4);
   const work = boot.categories.find((c) => c.id === 'legacy-cat-work');
   const health = boot.categories.find((c) => c.id === 'legacy-cat-health');
   assert.equal(work.archived, false, 'category in use is kept active');

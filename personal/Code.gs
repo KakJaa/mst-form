@@ -29,7 +29,7 @@ function doGet() {
 
 /** HTML partial include for templates: <?!= include_('Styles') ?> */
 function include_(name) {
-  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Settings', 'ClientShared', 'ClientExport', 'ClientTasks',
+  var allowed = ['Styles', 'Icons', 'Client', 'Onboarding', 'Settings', 'ClientShared', 'ClientTime', 'ClientExport', 'ClientTasks',
     'ClientActivities', 'ClientProjects', 'ClientCalendar', 'ClientDashboard'];
   if (allowed.indexOf(name) === -1) throw new Error('Unknown partial');
   return HtmlService.createHtmlOutputFromFile(name).getContent();

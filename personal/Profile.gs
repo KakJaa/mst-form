@@ -61,6 +61,7 @@ function bootstrapReady_(ctx) {
   try { myTasks = listMyTasks_(ctx, {}); } catch (e) { myTasks = null; } // home page data in the same round trip
   return {
     myTasks: myTasks,
+    runningTimer: (function () { try { return runningTimer_(ctx.ss, timeNow_().getTime()); } catch (e) { return null; } })(),
     state: 'ready',
     identity: { email: ctx.identity.email },
     profile: profileFromSettings_(ctx.settings, ctx.identity),

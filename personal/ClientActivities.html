@@ -270,6 +270,7 @@
         el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Attendance' }), statusSelect('attendance', a)]),
         el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Completion' }), statusSelect('completion', a)])]);
       d.body.appendChild(st);
+      if (LP.timerPanel) d.body.appendChild(LP.timerPanel('activity', a.id));
       var row = el('div', { className: 'save-row' });
       var edit = LP.btn('Edit', 'btn-primary', 'edit');
       edit.addEventListener('click', function () { d.close(); openEditor(a); });

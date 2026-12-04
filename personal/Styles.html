@@ -672,4 +672,27 @@ a.chip { text-decoration: none; }
 [data-style="bold"] .bottom-nav .nav-btn { color: var(--on-accent); opacity: .85; }
 [data-style="bold"] .bottom-nav .nav-btn[aria-current="page"] { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: var(--on-accent); opacity: 1; }
 [data-style="bold"] .kpi-row .kpi, [data-style="bold"] .dash-kpis .kpi { border-top: 4px solid var(--accent); }
+/* ================= Time motion study ================= */
+.timer-bar { position: sticky; top: 0; z-index: 25; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 16px; padding: 8px 12px; border-radius: 0 0 14px 14px; background: var(--success-soft); color: var(--text); box-shadow: var(--shadow); }
+.timer-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: pulse 1.4s ease-in-out infinite; flex: none; }
+@keyframes pulse { 50% { opacity: .3; } }
+.timer-title { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 120px; }
+.timer-clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; }
+.timer-actions { display: flex; gap: 6px; }
+@media (min-width: 1024px) { .timer-bar { margin: 0 40px; top: 0; } }
+.time-panel h3 { display: flex; align-items: center; gap: 6px; }
+.time-total { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.time-buttons .btn { min-width: 120px; }
+.time-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.time-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+.time-item strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.time-note { flex-basis: 100%; }
+.time-tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.tag-timer { background: var(--success-soft); color: var(--success); }
+.tag-manual { background: var(--warning-soft); color: var(--warning); }
+.tag-adjustment { background: var(--danger-soft); color: var(--danger); }
+.time-form { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.time-form input[type=time], .time-form input[type=date], .time-form input[type=number] { flex: 1 1 110px; min-width: 0; }
+.time-meta.is-running { color: var(--success); font-weight: 700; }
 </style>

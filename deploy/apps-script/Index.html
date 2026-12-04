@@ -679,6 +679,29 @@ a.chip { text-decoration: none; }
 [data-style="bold"] .bottom-nav .nav-btn { color: var(--on-accent); opacity: .85; }
 [data-style="bold"] .bottom-nav .nav-btn[aria-current="page"] { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: var(--on-accent); opacity: 1; }
 [data-style="bold"] .kpi-row .kpi, [data-style="bold"] .dash-kpis .kpi { border-top: 4px solid var(--accent); }
+/* ================= Time motion study ================= */
+.timer-bar { position: sticky; top: 0; z-index: 25; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 16px; padding: 8px 12px; border-radius: 0 0 14px 14px; background: var(--success-soft); color: var(--text); box-shadow: var(--shadow); }
+.timer-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: pulse 1.4s ease-in-out infinite; flex: none; }
+@keyframes pulse { 50% { opacity: .3; } }
+.timer-title { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 120px; }
+.timer-clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; }
+.timer-actions { display: flex; gap: 6px; }
+@media (min-width: 1024px) { .timer-bar { margin: 0 40px; top: 0; } }
+.time-panel h3 { display: flex; align-items: center; gap: 6px; }
+.time-total { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.time-buttons .btn { min-width: 120px; }
+.time-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.time-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+.time-item strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.time-note { flex-basis: 100%; }
+.time-tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.tag-timer { background: var(--success-soft); color: var(--success); }
+.tag-manual { background: var(--warning-soft); color: var(--warning); }
+.tag-adjustment { background: var(--danger-soft); color: var(--danger); }
+.time-form { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.time-form input[type=time], .time-form input[type=date], .time-form input[type=number] { flex: 1 1 110px; min-width: 0; }
+.time-meta.is-running { color: var(--success); font-weight: 700; }
 </style>
 
 </head>
@@ -746,6 +769,10 @@ a.chip { text-decoration: none; }
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></symbol>
 </svg>
 
   <div id="demo-banner" class="banner banner-demo" role="status" hidden>
@@ -875,6 +902,8 @@ a.chip { text-decoration: none; }
           <div class="banner-actions"><button type="button" class="btn btn-secondary btn-sm" id="migration-open">Review now</button></div>
         </div>
       </div>
+
+      <div id="timer-bar" class="timer-bar" role="status" aria-live="polite" hidden></div>
 
       <main class="main" id="main">
         <section id="view-tasks" class="view module" aria-label="My Tasks"></section>
@@ -1028,7 +1057,7 @@ a.chip { text-decoration: none; }
  * same request ID is reused when retrying the same change. See docs/v2/CLIENT_API.md. */
 (function () {
   'use strict';
-  var CLIENT_VERSION = '2.3.0';
+  var CLIENT_VERSION = '2.4.0';
   var MODULES = ['tasks', 'activities', 'projects', 'calendar', 'dashboard'];
 
   var state = { boot: null, view: 'tasks', pending: {}, modules: {}, inited: {} };
@@ -2435,6 +2464,213 @@ a.chip { text-decoration: none; }
 })();
 </script>
 
+  <script>
+/* WorkPlanner — ClientTime.html (time motion study)
+ * LP.timerPanel(parentType, parentId): Start / Pause / Stop with live clock, sessions,
+ * manual time (labelled "Manual"), adjustments with a required reason (labelled "Adjusted").
+ * LP.timerBar: the one running timer, shown on every page.
+ * Times come from the server clock; this file only displays them. textContent only. */
+(function () {
+  'use strict';
+  var LP = window.LP;
+  if (!LP) return;
+  var el = LP.el, icon = LP.icon, clear = LP.clear, api = LP.api, toast = LP.toast;
+
+  /** 3 h 05 m · 53 m · 45 s (seconds shown only under a minute or for running clocks). */
+  function fmtDur(sec, withSeconds) {
+    sec = Math.round(Number(sec) || 0);
+    var neg = sec < 0; sec = Math.abs(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var out;
+    if (withSeconds) out = (h ? h + ':' : '') + (h ? ('0' + m).slice(-2) : m) + ':' + ('0' + s).slice(-2);
+    else out = h ? h + ' h ' + ('0' + m).slice(-2) + ' m' : m ? m + ' m' : s + ' s';
+    return (neg ? '−' : '') + out;
+  }
+  LP.fmtDuration = fmtDur;
+
+  var ticking = [];       // live clocks: {node, base, since}
+  setInterval(function () {
+    ticking = ticking.filter(function (t) { return document.body.contains(t.node); });
+    ticking.forEach(function (t) { t.node.textContent = fmtDur(t.base + (Date.now() - t.since) / 1000, true); });
+  }, 1000);
+  function liveClock(node, baseSeconds) { node.textContent = fmtDur(baseSeconds, true); ticking.push({ node: node, base: baseSeconds, since: Date.now() }); }
+
+  /* ---------------- Running timer bar (every page) ---------------- */
+  function renderBar(run) {
+    var bar = document.getElementById('timer-bar');
+    if (!bar) return;
+    clear(bar);
+    if (LP.state.boot) LP.state.boot.runningTimer = run || null;
+    if (!run) { bar.hidden = true; return; }
+    var clock = el('span', { className: 'timer-clock' });
+    liveClock(clock, run.sessionSeconds || 0);
+    var pause = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, [icon('pause'), 'Pause']);
+    var stop = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, [icon('stop'), 'Stop']);
+    pause.addEventListener('click', function () { act('pauseTimer', run.parentType, run.parentId, pause); });
+    stop.addEventListener('click', function () { act('stopTimer', run.parentType, run.parentId, stop); });
+    bar.appendChild(el('span', { className: 'timer-dot', 'aria-hidden': 'true' }));
+    bar.appendChild(el('span', { className: 'timer-title', text: (run.title || 'Timer') }));
+    bar.appendChild(clock);
+    bar.appendChild(el('span', { className: 'timer-actions' }, [pause, stop]));
+    bar.hidden = false;
+  }
+  function refreshBar() { return api('getRunningTimer').then(renderBar).catch(function () { /* keep */ }); }
+  LP.timerBar = { render: renderBar, refresh: refreshBar };
+
+  /** Run a timer action; refresh the bar and any open panel for that record. */
+  function act(method, parentType, parentId, button) {
+    if (button) button.disabled = true;
+    return LP.runAction(method + ':' + parentType + ':' + parentId + ':' + Date.now().toString().slice(0, -3), function (rid) { return api(method, parentType, parentId, rid); })
+      .then(function (sum) {
+        toast(method === 'startTimer' ? (sum.pausedOther ? 'Timer started. The other running timer was paused.' : 'Timer started.') : method === 'pauseTimer' ? 'Timer paused.' : 'Timer stopped.');
+        panels.forEach(function (p) { if (p.type === parentType && p.id === parentId) p.render(sum); else if (sum.pausedOther && p.type === sum.pausedOther.parentType && p.id === sum.pausedOther.parentId) p.reload(); });
+        refreshBar();
+        try { document.dispatchEvent(new CustomEvent('lp:time-changed')); } catch (e) { /* old browsers */ }
+        return sum;
+      })
+      .catch(function (e) { toast(e.message || 'Could not update the timer.', true); return null; })
+      .then(function (r) { if (button) button.disabled = false; return r; });
+  }
+
+  /* ---------------- Timer panel (detail / edit panels) ---------------- */
+  var panels = [];
+  function timerPanel(parentType, parentId) {
+    var box = el('section', { className: 'card drawer-section time-panel', 'aria-label': 'Time (time motion study)' });
+    var api_ = { type: parentType, id: parentId, box: box, render: render, reload: load };
+    var moreOpen = false; // keep the manual/adjust section open across redraws
+    panels = panels.filter(function (p) { return document.body.contains(p.box); });
+    panels.push(api_);
+    box.appendChild(el('p', { className: 'muted small', text: 'Loading time…' }));
+    function load() { api('getTimeLog', parentType, parentId).then(render).catch(function (e) { clear(box); box.appendChild(el('p', { className: 'hint', text: e.message || 'Could not load time.' })); }); }
+
+    function render(sum) {
+      clear(box);
+      var t = sum.totals;
+      box.appendChild(el('div', { className: 'section-row' }, [el('h3', null, [icon('timer'), ' Time']), el('span', { className: 'status-chip tone-' + ({ running: 'ok', paused: 'warn', stopped: 'neutral', idle: 'muted' }[sum.state]),
+        text: { running: 'Running', paused: 'Paused', stopped: 'Stopped', idle: 'Not started' }[sum.state] })]));
+      // Big total (live while running)
+      var big = el('div', { className: 'time-total' });
+      if (t.running) liveClock(big, t.totalSeconds); else big.textContent = fmtDur(t.totalSeconds, false);
+      box.appendChild(big);
+      var parts = [['Timer', t.running ? 'running' : t.timerSeconds]];
+      if (t.manual) parts.push(['Manual', t.manualSeconds]);
+      if (t.adjusted) parts.push(['Adjusted', t.adjustSeconds]);
+      box.appendChild(el('p', { className: 'muted small', text: parts.map(function (p) { return p[0] + ' ' + (typeof p[1] === 'string' ? p[1] : fmtDur(p[1], false)); }).join(' · ') + (t.sessions ? ' · ' + t.sessions + ' session' + (t.sessions === 1 ? '' : 's') : '') }));
+      // Buttons
+      var row = el('div', { className: 'save-row time-buttons' });
+      if (sum.state === 'running') {
+        var pause = el('button', { type: 'button', className: 'btn btn-secondary' }, [icon('pause'), 'Pause']);
+        var stop = el('button', { type: 'button', className: 'btn btn-danger' }, [icon('stop'), 'Stop']);
+        pause.addEventListener('click', function () { act('pauseTimer', parentType, parentId, pause); });
+        stop.addEventListener('click', function () { act('stopTimer', parentType, parentId, stop); });
+        row.appendChild(pause); row.appendChild(stop);
+      } else {
+        var start = el('button', { type: 'button', className: 'btn btn-primary' }, [icon('play'), sum.state === 'idle' ? 'Start' : 'Resume']);
+        start.addEventListener('click', function () { act('startTimer', parentType, parentId, start); });
+        row.appendChild(start);
+        if (sum.state === 'paused') {
+          var stop2 = el('button', { type: 'button', className: 'btn btn-secondary' }, [icon('stop'), 'Stop (finished)']);
+          stop2.addEventListener('click', function () { act('stopTimer', parentType, parentId, stop2); });
+          row.appendChild(stop2);
+        }
+      }
+      box.appendChild(row);
+      // Sessions
+      if (sum.entries.length) {
+        var list = el('ul', { className: 'time-list' });
+        sum.entries.forEach(function (e) {
+          var label = e.type === 'timer' ? 'Timer' : e.type === 'manual' ? 'Manual' : 'Adjusted';
+          var when = e.type === 'adjustment' ? LP.fmtDate(e.date) : LP.fmtDate(e.date) + ' ' + (e.startTime || '').slice(0, 5) + '–' + (e.running ? 'now' : (e.endTime || '').slice(0, 5));
+          var amount = el('strong', { text: e.running ? 'running' : fmtDur(e.seconds, false) });
+          var item = el('li', { className: 'time-item type-' + e.type }, [
+            el('span', { className: 'time-tag tag-' + e.type, text: label }), el('span', { className: 'time-when', text: when }), amount,
+            e.note ? el('span', { className: 'muted small time-note', text: e.note }) : null]);
+          if (e.type !== 'timer') {
+            var rm = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', 'aria-label': 'Remove this ' + label.toLowerCase() + ' entry' }, ['Remove']);
+            rm.addEventListener('click', function () {
+              LP.confirm('Remove this ' + label.toLowerCase() + ' entry (' + fmtDur(e.seconds, false) + ')? It stays in the audit log.', { okText: 'Remove', danger: true }).then(function (ok) {
+                if (!ok) return;
+                LP.runAction('time:rm:' + e.id, function (rid) { return api('deleteTimeEntry', e.id, rid); })
+                  .then(function (s) { toast('Entry removed.'); render(s); changed(); })
+                  .catch(function (x) { toast(x.message || 'Could not remove.', true); });
+              });
+            });
+            item.appendChild(rm);
+          }
+          list.appendChild(item);
+        });
+        box.appendChild(list);
+      }
+      box.appendChild(el('p', { className: 'hint', text: 'Timer sessions are recorded by the server clock and cannot be changed. Manual entries and adjustments are labelled in every report.' }));
+      // Manual time + adjust
+      var more = el('details', { className: 'more-fields' }, [el('summary', { text: 'Add manual time or adjust total' })]);
+      more.open = moreOpen;
+      more.addEventListener('toggle', function () { moreOpen = more.open; });
+      more.appendChild(manualForm());
+      more.appendChild(adjustForm(t.totalSeconds));
+      box.appendChild(more);
+    }
+
+    function changed() { refreshBar(); try { document.dispatchEvent(new CustomEvent('lp:time-changed')); } catch (e) { /* ignore */ } }
+
+    function manualForm() {
+      var date = el('input', { type: 'date', value: LP.state.boot.today, 'aria-label': 'Date' });
+      var st = el('input', { type: 'time', 'aria-label': 'Start time' });
+      var et = el('input', { type: 'time', 'aria-label': 'End time' });
+      var note = el('input', { type: 'text', maxlength: '300', placeholder: 'Note (optional)', 'aria-label': 'Note' });
+      var add = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, [icon('plus'), 'Add manual time']);
+      var err = LP.errorBox();
+      add.addEventListener('click', function () {
+        LP.showErr(err, '');
+        if (!st.value || !et.value) { LP.showErr(err, 'Enter both start and end time.'); return; }
+        add.disabled = true;
+        LP.runAction('time:man:' + parentId + ':' + date.value + st.value + et.value, function (rid) {
+          return api('addManualTime', parentType, parentId, { date: date.value, startTime: st.value, endTime: et.value, note: note.value.trim() }, rid);
+        }).then(function (s) { toast('Manual time added (labelled "Manual").'); render(s); changed(); })
+          .catch(function (x) { LP.showErr(err, x.message || 'Could not add.'); })
+          .then(function () { add.disabled = false; });
+      });
+      return el('div', { className: 'time-form' }, [el('span', { className: 'field-label', text: 'Manual time (for someone who forgot the timer)' }),
+        el('div', { className: 'ref-row' }, [date, st, et]), el('div', { className: 'ref-row' }, [note, add]), err]);
+    }
+
+    function adjustForm(total) {
+      var sign = LP.select([['-', 'Remove (−)'], ['+', 'Add (+)']], '-');
+      var mins = el('input', { type: 'number', min: '1', max: '1440', inputmode: 'numeric', placeholder: 'Minutes', 'aria-label': 'Minutes' });
+      var reason = el('input', { type: 'text', maxlength: '300', placeholder: 'Reason (required), e.g. forgot to press Stop', 'aria-label': 'Reason' });
+      var add = el('button', { type: 'button', className: 'btn btn-secondary btn-sm' }, ['Save adjustment']);
+      var err = LP.errorBox();
+      add.addEventListener('click', function () {
+        LP.showErr(err, '');
+        var m = parseInt(mins.value, 10);
+        if (!(m > 0)) { LP.showErr(err, 'Enter the minutes.'); return; }
+        if (!reason.value.trim()) { LP.showErr(err, 'A reason is required so reports stay truthful.'); return; }
+        var val = sign.value === '-' ? -m : m;
+        if (total + val * 60 < 0) { LP.showErr(err, 'The total cannot go below zero.'); return; }
+        add.disabled = true;
+        LP.runAction('time:adj:' + parentId + ':' + val + ':' + reason.value.trim(), function (rid) {
+          return api('addTimeAdjustment', parentType, parentId, { minutes: val, reason: reason.value.trim() }, rid);
+        }).then(function (s) { toast('Adjustment saved (shown as "Adjusted").'); render(s); changed(); })
+          .catch(function (x) { LP.showErr(err, x.message || 'Could not save.'); })
+          .then(function () { add.disabled = false; });
+      });
+      return el('div', { className: 'time-form' }, [el('span', { className: 'field-label', text: 'Adjust total (recorded time is kept)' }),
+        el('div', { className: 'ref-row' }, [sign, mins]), el('div', { className: 'ref-row' }, [reason, add]), err]);
+    }
+
+    load();
+    return box;
+  }
+  LP.timerPanel = timerPanel;
+
+  // Show the running timer as soon as the app opens; keep it fresh when returning to the tab.
+  var wait = setInterval(function () {
+    if (LP.state.boot && LP.state.boot.state === 'ready') { clearInterval(wait); renderBar(LP.state.boot.runningTimer); }
+  }, 300);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && LP.state.boot && LP.state.boot.state === 'ready') refreshBar(); });
+})();
+</script>
+
   <style>
 /* WorkPlanner v2 — export menu */
 .export-menu { position: relative; display: inline-block; }
@@ -2580,6 +2816,7 @@ a.chip { text-decoration: none; }
     var timer = null;
     search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { S.filters.search = search.value.trim(); load(); }, 300); });
     filterBtn.addEventListener('click', openFilters);
+    document.addEventListener('lp:time-changed', function () { if (LP.state.view === 'tasks') load(); });
   }
   function q(name) { return S.root.querySelector('[data-t="' + name + '"]'); }
 
@@ -2684,6 +2921,11 @@ a.chip { text-decoration: none; }
     if (t.priority && t.priority !== 'normal') meta.appendChild(el('span', { className: 'prio prio-' + t.priority, text: PRIORITY_LABEL[t.priority] + ' priority' }));
     if (t.status === 'in_progress') meta.appendChild(LP.statusChip('task', 'in_progress'));
     if (t.seriesId) meta.appendChild(el('span', { className: 'muted small' }, [icon('repeat'), 'Repeats']));
+    if (t.time && (t.time.seconds || t.time.running)) {
+      var flag = t.time.adjusted ? ' · adjusted' : t.time.manual ? ' · manual' : '';
+      meta.appendChild(el('span', { className: 'muted small time-meta' + (t.time.running ? ' is-running' : ''), title: 'Time recorded' + flag },
+        [icon('timer'), (t.time.running ? 'running · ' : '') + LP.fmtDuration(t.time.seconds) + flag]));
+    }
     (t.tagIds || []).slice(0, 3).forEach(function (id) { var n = LP.tagName(id); if (n) meta.appendChild(el('span', { className: 'tag-chip', text: '#' + n })); });
     var nLinks = t.linkCount !== undefined ? t.linkCount : (t.references || []).length;
     if (t.attachments) meta.appendChild(el('span', { className: 'muted small', title: t.attachments + ' file' + (t.attachments === 1 ? '' : 's') }, [icon('file'), String(t.attachments)]));
@@ -2836,7 +3078,7 @@ a.chip { text-decoration: none; }
     edit.addEventListener('click', function () { d.close(); openEditor(t); });
     primary.appendChild(doneBtn); primary.appendChild(edit);
     if (!done && t.status !== 'in_progress') {
-      var start = LP.btn('Start', 'btn-ghost');
+      var start = LP.btn('Mark in progress', 'btn-ghost');
       start.addEventListener('click', function () {
         mutate('task:status:' + t.id + ':' + t.version + ':in_progress', function (rid) { return api('setTaskStatus', t.id, 'in_progress', {}, t.version, rid); }, 'Marked in progress.')
           .then(function (r) { if (r && r.task) renderDetail(d, r.task); });
@@ -2845,6 +3087,7 @@ a.chip { text-decoration: none; }
     }
     d.body.appendChild(primary);
     // Reschedule
+    if (LP.timerPanel) d.body.appendChild(LP.timerPanel('task', t.id));
     if (!done) d.body.appendChild(rescheduleBox(t, d));
     // Files + links
     d.body.appendChild(LP.recordFiles('task', t.id, { onChange: function () { /* counts refresh on next list load */ } }));
@@ -2926,6 +3169,7 @@ a.chip { text-decoration: none; }
     });
     row.appendChild(openP);
     d.body.appendChild(row);
+    if (LP.timerPanel) d.body.appendChild(LP.timerPanel('project_task', t.id));
     d.body.appendChild(LP.recordFiles('project_task', t.id));
   }
 
@@ -3295,6 +3539,7 @@ a.chip { text-decoration: none; }
         el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Attendance' }), statusSelect('attendance', a)]),
         el('label', { className: 'mini-field' }, [el('span', { className: 'muted small', text: 'Completion' }), statusSelect('completion', a)])]);
       d.body.appendChild(st);
+      if (LP.timerPanel) d.body.appendChild(LP.timerPanel('activity', a.id));
       var row = el('div', { className: 'save-row' });
       var edit = LP.btn('Edit', 'btn-primary', 'edit');
       edit.addEventListener('click', function () { d.close(); openEditor(a); });
@@ -5513,6 +5758,23 @@ button.hbar { width: 100%; border: 0; background: transparent; color: inherit; f
         click: function (x) { drillTo({ categoryId: x.categoryId }, 'Category: ' + x.name); } }),
       dataTable(['Category', 'Hours', 'Timed activities'], c.hoursByCategory.map(function (x) { return [x.name, x.hours, x.count]; })),
       c.untimedCount ? c.untimedCount + ' all-day, untimed or multi-day ' + (c.untimedCount === 1 ? 'activity is' : 'activities are') + ' not included in hours.' : null));
+    var tm = d.time;
+    if (tm) {
+      var dur = LP.fmtDuration || function (x) { return Math.round(x / 60) + ' m'; };
+      var note = tm.timedRecords
+        ? 'Total ' + dur(tm.totalSeconds) + ' = Timer ' + dur(tm.timerSeconds) + ' + Manual ' + dur(tm.manualSeconds) + ' + Adjusted ' + dur(tm.adjustSeconds) +
+          '. ' + tm.timedRecords + ' record' + (tm.timedRecords === 1 ? '' : 's') + ' timed' +
+          (tm.manualRecords ? ' · ' + tm.manualRecords + ' with manual time' : '') + (tm.adjustedRecords ? ' · ' + tm.adjustedRecords + ' adjusted' : '') +
+          (tm.running ? ' · ' + tm.running + ' timer running now' : '') + '.'
+        : null;
+      u.charts.appendChild(chartCard('Time recorded (time motion)', 'From the Start / Pause / Stop timer, manual entries and adjustments.',
+        hbars(tm.byCategory, { emptyText: 'No time recorded yet. Use ▶ Start in a task or activity.', value: function (x) { return Math.max(0, x.totalSeconds); },
+          text: function (x) { return dur(x.totalSeconds) + (x.adjustSeconds ? ' *' : ''); }, color: function (x) { return x.color; }, icon: function (x) { return x.icon || 'tag'; },
+          click: function (x) { drillTo({ categoryId: x.categoryId }, 'Category: ' + x.name); } }),
+        dataTable(['Category', 'Timer', 'Manual', 'Adjusted', 'Total', 'Records', 'Average'], tm.byCategory.map(function (x) {
+          return [x.name, dur(x.timerSeconds), dur(x.manualSeconds), dur(x.adjustSeconds), dur(x.totalSeconds), x.records, dur(x.averageSeconds)]; })),
+        note ? note + (tm.adjustedRecords ? ' * includes adjusted time.' : '') : null));
+    }
   }
 
   /* ---------------- Detail table ---------------- */

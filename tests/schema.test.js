@@ -47,7 +47,7 @@ test('ensureSchema_ creates all tabs once and removes only the blank default she
   const { app } = loadApp();
   const ss = newSpreadsheet(app);
   const r1 = plain(app.ensureSchema_(ss));
-  assert.equal(r1.created.length, 19);
+  assert.equal(r1.created.length, 20);
   assert.equal(r1.removedBlankDefaultSheet, true);
   const names = ss.getSheets().map((s) => s.getName()).sort();
   assert.deepEqual(names, plain(app.SCHEMA_TAB_ORDER).slice().sort());

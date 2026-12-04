@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.0 (4 Dec 2026): Time motion study
+### Added
+- **Timer on every task, activity and project task:** ▶ Start / ⏸ Pause / ⏹ Stop, with several sessions per record.
+  - Times come from the **server clock** in Asia/Kuala_Lumpur, not the user's device.
+  - Only **one timer runs at a time**: starting another pauses the running one.
+  - A **running-timer bar** with a live clock and Pause/Stop shows on every page.
+- **Manual time** (date + start + end + note) for people who forgot the timer. Always labelled **Manual**.
+- **Adjust total** (+/− minutes) needs a **reason** and is labelled **Adjusted**.
+  - Recorded timer sessions can never be edited or deleted, so the true record is kept.
+  - Manual entries and adjustments can be removed; they stay in the Sheet and the audit log.
+- **My Tasks list** shows ⏱ time per task, marked "manual" or "adjusted" when applicable.
+- **Dashboard:** new **Time recorded (time motion)** chart by category, with a table of Timer / Manual / Adjusted / Total / records / average per record. It follows the same filters.
+- **Dashboard export:** new sheets **Time by category** and **Time log**, which lists every session with type (Timer / Manual / Adjusted), date, start, end, minutes and the reason.
+- New **TimeLogs** tab (schema v4). Existing workbooks get it automatically the next time they open the app; it is additive only.
+### Changed
+- The task button "Start" (set status to In progress) is renamed **Mark in progress**, so it isn't confused with the timer's Start.
+
 ## 2.3.0 (2 Dec 2026)
 ### Added
 - **Layout colours** in Colours & theme: **Classic** (current look), **Blocks** (deep-colour sidebar; counters and sections each in their own soft tint) and **Bold header** (coloured page header band, coloured top and bottom bars on phones). All three use the chosen accent and support light and dark mode. Saved per user.

@@ -679,6 +679,29 @@ a.chip { text-decoration: none; }
 [data-style="bold"] .bottom-nav .nav-btn { color: var(--on-accent); opacity: .85; }
 [data-style="bold"] .bottom-nav .nav-btn[aria-current="page"] { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: var(--on-accent); opacity: 1; }
 [data-style="bold"] .kpi-row .kpi, [data-style="bold"] .dash-kpis .kpi { border-top: 4px solid var(--accent); }
+/* ================= Time motion study ================= */
+.timer-bar { position: sticky; top: 0; z-index: 25; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 16px; padding: 8px 12px; border-radius: 0 0 14px 14px; background: var(--success-soft); color: var(--text); box-shadow: var(--shadow); }
+.timer-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: pulse 1.4s ease-in-out infinite; flex: none; }
+@keyframes pulse { 50% { opacity: .3; } }
+.timer-title { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 120px; }
+.timer-clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; }
+.timer-actions { display: flex; gap: 6px; }
+@media (min-width: 1024px) { .timer-bar { margin: 0 40px; top: 0; } }
+.time-panel h3 { display: flex; align-items: center; gap: 6px; }
+.time-total { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.time-buttons .btn { min-width: 120px; }
+.time-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.time-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+.time-item strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.time-note { flex-basis: 100%; }
+.time-tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.tag-timer { background: var(--success-soft); color: var(--success); }
+.tag-manual { background: var(--warning-soft); color: var(--warning); }
+.tag-adjustment { background: var(--danger-soft); color: var(--danger); }
+.time-form { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.time-form input[type=time], .time-form input[type=date], .time-form input[type=number] { flex: 1 1 110px; min-width: 0; }
+.time-meta.is-running { color: var(--success); font-weight: 700; }
 </style>
 
 </head>
@@ -746,6 +769,10 @@ a.chip { text-decoration: none; }
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></symbol>
 </svg>
 
   <!-- Safe denial page. No data, no storage access. Values are HTML-escaped by printing scriptlets. -->

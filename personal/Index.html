@@ -81,6 +81,8 @@
         </div>
       </div>
 
+      <div id="timer-bar" class="timer-bar" role="status" aria-live="polite" hidden></div>
+
       <main class="main" id="main">
         <section id="view-tasks" class="view module" aria-label="My Tasks"></section>
         <section id="view-activities" class="view module" aria-label="Activities" hidden></section>
@@ -148,6 +150,7 @@
 
   <?!= include_('Client') ?>
   <?!= include_('ClientShared') ?>
+  <?!= include_('ClientTime') ?>
   <?!= include_('ClientExport') ?>
   <?!= include_('ClientTasks') ?>
   <?!= include_('ClientActivities') ?>

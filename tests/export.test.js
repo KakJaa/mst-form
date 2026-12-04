@@ -137,7 +137,7 @@ test('dashboard export: Summary, By category, By tag, By month, Attendance, Comp
   assert.equal(r.ok, true, JSON.stringify(r.error));
   const file = Object.values(ctx.world.files).find((f) => f.name === r.data.name);
   const book = ctx.world.spreadsheets[file.id];
-  assert.deepEqual(book.sheets.map((s) => s.name), ['Summary', 'By category', 'By tag', 'By month', 'Attendance', 'Completion', 'Activities', 'Attachments', 'Reference links']);
+  assert.deepEqual(book.sheets.map((s) => s.name), ['Summary', 'By category', 'By tag', 'By month', 'Attendance', 'Completion', 'Time by category', 'Time log', 'Activities', 'Attachments', 'Reference links']);
   const summary = Object.fromEntries(book.sheets[0].cells.slice(1).map((c) => [c[0], c[1]]));
   assert.equal(summary['Total records'], 3);
   assert.equal(summary['Activities'], 3);
@@ -145,7 +145,7 @@ test('dashboard export: Summary, By category, By tag, By month, Attendance, Comp
   assert.equal(summary['Not applicable (attendance)'], 1);
   const byTag = book.sheets[2].cells.slice(1);
   assert.deepEqual(byTag.map((c) => [c[0], c[1]]).sort(), [['Alpha', 1], ['Bravo', 1]]);
-  assert.equal(book.sheets[6].cells.length, 4, 'header + 3 activity records');
+  assert.equal(book.sheets.find((x) => x.name === 'Activities').cells.length, 4, 'header + 3 activity records');
   const tables = ctx.app.dashboardExportTables_(ctx.app.computeDashboard_(ctx.app.requireWorkspace_().ss, { year: 2027 }, null));
   const month = tables.find((t) => t.name === 'By month');
   assert.equal(month.rows.length, 12);

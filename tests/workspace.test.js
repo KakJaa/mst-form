@@ -31,7 +31,7 @@ test('provisioning creates one private workbook + folders and seeds once', () =>
   assert.equal(res.data.categories[0].name, 'Briefing', 'alphabetical');
   assert.equal(res.data.categories.find((c) => c.name === 'Meeting').color, '#597DBA');
   assert.equal(res.data.tags.length, 0, 'new users start with an empty tag library');
-  assert.equal(res.data.workspace.schemaVersion, 3);
+  assert.equal(res.data.workspace.schemaVersion, 4);
   assert.equal(wire(app.getPrivacyStatus()).data.workbookSharing, 'private');
   assert.equal(world.calls.createSpreadsheet, 1);
   assert.equal(world.calls.createFolder, 2);
@@ -226,7 +226,7 @@ test('existing v1 workspace with data is upgraded to schema v3 additively on nex
   app.writeSettings_(ss, { schema_version: '1' });
   const boot = wire(app.getBootstrap());
   assert.equal(boot.ok, true, JSON.stringify(boot.error));
-  assert.equal(boot.data.workspace.schemaVersion, 3);
+  assert.equal(boot.data.workspace.schemaVersion, 4);
   assert.ok(app.openTable_(ss, 'Recurrence').index.generated_through >= 0);
   assert.equal(boot.data.workspace.taskCount, 1, 'existing data kept');
 });

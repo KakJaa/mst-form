@@ -446,6 +446,7 @@ function listMyTasks_(ctx, query) {
   var catName = {};
   listCategoriesAll_(ctx.ss, true).forEach(function (c) { catName[c.category_id] = c.name; });
   var counts = linkCountsByKind_(ctx.ss);
+  var tIdx = timeIndex_(ctx.ss, timeNow_().getTime());
   var refIdx = refsIndex_(ctx.ss);
   var map = function (t) {
     var c = toClientTask_(t, now.date, now.time);
@@ -453,6 +454,8 @@ function listMyTasks_(ctx, query) {
     c.attachments = k.files;                    // uploaded files only
     c.references = refIdx['task:' + t.task_id] || [];
     c.linkCount = c.references.length + k.links; // reference links + links saved as documents
+    var tm = tIdx['task:' + t.task_id];
+    c.time = tm ? { seconds: tm.totalSeconds, running: !!tm.running, adjusted: tm.adjusted, manual: tm.manual } : null;
     return c;
   };
   var mine = rows.filter(function (t) { return isMyTaskRow_(t) && !t.archived_at && taskMatches_(t, f, tagName, catName); });
