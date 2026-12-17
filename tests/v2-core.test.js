@@ -397,3 +397,34 @@ test('layout colour style is a validated per-user setting (classic default)', ()
   assert.equal(ok(app.getBootstrap()).profile.style, 'blocks');
   assert.equal(err(app.saveSettings(wire({ style: 'neon' }), rid(), p.settingsVersion)).code, 'VALIDATION');
 });
+
+test('move a task to Activities: same id, details, links, files and time follow; leaves My Tasks; shows in Calendar', () => {
+  const { app, cat } = ready();
+  const tag = ok(app.createTag(wire({ name: 'Uji rasa' }), rid())).tag;
+  const t = ok(app.saveTask(wire({ title: 'Uji rasa HD diet', dueDate: '2027-03-10', dueTime: '10:00', categoryId: cat('Food Tasting').id,
+    tagIds: [tag.id], description: 'Menu baru', references: [{ label: 'borang', url: 'https://forms.gle/x' }] }), rid())).task;
+  ok(app.addLinkDocument(wire({ url: 'https://docs.google.com/document/d/abc', linkType: 'task', linkId: t.id }), rid()));
+  ok(app.addManualTime('task', t.id, wire({ date: '2027-03-10', startTime: '10:00', endTime: '10:30' }), rid()));
+  assert.equal(err(app.convertTaskToActivity(t.id, wire({ startTime: '11:00', endTime: '10:00' }), t.version, rid())).code, 'VALIDATION');
+  assert.equal(err(app.convertTaskToActivity(t.id, wire({}), 99, rid())).code, 'CONFLICT', 'stale version');
+  const a = ok(app.convertTaskToActivity(t.id, wire({ startTime: '10:00', endTime: '11:30' }), t.version, rid())).activity;
+  assert.equal(a.id, t.id, 'same id');
+  assert.equal(a.title, 'Uji rasa HD diet');
+  assert.equal(a.startDate, '2027-03-10');
+  assert.equal(a.startTime, '10:00');
+  assert.equal(a.categoryId, cat('Food Tasting').id);
+  assert.deepEqual(a.tagIds, [tag.id]);
+  assert.equal(a.attendanceStatus, 'scheduled');
+  assert.equal(a.references.length, 1);
+  assert.equal(a.attachments.length, 1, 'link document follows');
+  assert.equal(ok(app.getTimeLog('activity', t.id)).totals.manualSeconds, 1800, 'time sessions follow');
+  const mt = ok(app.listMyTasks(wire({})));
+  assert.ok(![].concat(mt.overdue, mt.today, mt.upcoming, mt.unscheduled, mt.completed).some((x) => x.id === t.id), 'left My Tasks');
+  const cal = ok(app.getCalendarMonth('2027-03', {}, {}));
+  assert.ok(cal.items.some((x) => x.id === t.id), 'appears in the Calendar');
+  assert.equal(err(app.convertTaskToActivity(t.id, wire({}), t.version + 1, rid())).code, 'NOT_FOUND', 'cannot move twice');
+  // unscheduled task needs a date
+  const u = ok(app.saveTask(wire({ title: 'Someday', unscheduled: true }), rid())).task;
+  assert.equal(err(app.convertTaskToActivity(u.id, wire({}), u.version, rid())).code, 'VALIDATION');
+  assert.equal(ok(app.convertTaskToActivity(u.id, wire({ date: '2027-04-01', allDay: true }), u.version, rid())).activity.allDay, true);
+});

@@ -350,9 +350,56 @@
           .then(function (r) { if (r) d.close(); });
       });
     });
-    [dup, cancel, arch, del].forEach(function (b) { sec.appendChild(b); });
+    var move = LP.btn('Move to Activities', 'btn-secondary', 'calendar');
+    move.addEventListener('click', function () { openMoveToActivity(t, d); });
+    [move, dup, cancel, arch, del].forEach(function (b) { sec.appendChild(b); });
     d.body.appendChild(sec);
   }
+  /** Turn a task into an activity (appears in Calendar and Activities). Same id; links, files and time move with it. */
+  function openMoveToActivity(t, detail) {
+    var m = LP.drawer('task-move-drawer', 'Move to Activities');
+    clear(m.body);
+    var date = el('input', { type: 'date', value: t.dueDate || today() });
+    var allDay = el('input', { type: 'checkbox' }); allDay.checked = !t.dueTime;
+    var st = el('input', { type: 'time', value: t.dueTime || '' });
+    var et = el('input', { type: 'time' });
+    var times = el('div', { className: 'field-row' }, [LP.field('Start time', st), LP.field('End time (optional)', et)]);
+    var sync = function () { times.hidden = allDay.checked; };
+    allDay.addEventListener('change', sync); sync();
+    var err = LP.errorBox();
+    var go = el('button', { type: 'submit', className: 'btn btn-primary' }, [icon('calendar'), 'Move to Activities']);
+    var cancelBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, ['Cancel']);
+    cancelBtn.addEventListener('click', function () { m.close(); });
+    var form = el('form', { className: 'entry-form', novalidate: true }, [
+      el('div', { className: 'banner banner-info' }, [icon('info'), el('p', { text: '“' + t.title + '” becomes an activity: it shows in Activities, the Calendar and the Dashboard, and leaves My Tasks. Its category, tags, notes, links, files and recorded time move with it.' })]),
+      LP.field('Activity date', date), el('label', { className: 'check-row' }, [allDay, el('span', { text: 'All day' })]), times,
+      err, el('div', { className: 'drawer-foot' }, [cancelBtn, go])]);
+    var rid = uuid();
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); LP.showErr(err, '');
+      if (!date.value) { LP.showErr(err, 'Choose the activity date.'); return; }
+      var payload = { date: date.value, allDay: allDay.checked };
+      if (!allDay.checked) { payload.startTime = st.value; payload.endTime = et.value; }
+      go.disabled = true;
+      api('convertTaskToActivity', t.id, payload, t.version, rid).then(function (r) {
+        m.close(); if (detail) detail.close();
+        toast('Moved to Activities.');
+        load();
+        try { document.dispatchEvent(new CustomEvent('lp:activity-changed')); } catch (e) { /* ignore */ }
+        LP.confirm('“' + t.title + '” is now an activity. Open it in Activities?', { okText: 'Open' }).then(function (ok) {
+          if (!ok) return;
+          LP.navigate('activities');
+          if (LP.openActivityDetail && r && r.activity) LP.openActivityDetail(r.activity);
+        });
+      }).catch(function (e) {
+        if (e.code !== 'NETWORK' && e.code !== 'TIMEOUT') rid = uuid();
+        LP.showErr(err, e.code === 'CONFLICT' ? 'This task was changed elsewhere. Close and reopen it, then try again.' : (e.message || 'Could not move the task.'));
+      }).then(function () { go.disabled = false; });
+    });
+    m.body.appendChild(form);
+    m.open('Move to Activities');
+  }
+
   function rescheduleBox(t, d) {
     var td = today();
     var box = el('section', { className: 'card drawer-section' }, [el('h3', { text: 'Reschedule' })]);

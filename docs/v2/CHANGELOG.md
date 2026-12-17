@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0 (17 Dec 2026)
+### Added
+- **Move to Activities** button in a task's panel. It turns a task into an activity, which then shows in **Activities, the Calendar and the Dashboard** and leaves My Tasks.
+  - You choose the date and time, or all day.
+  - The activity keeps the **same ID**. Title, category, tags, description and notes, reference links, attached files and recorded time move with it.
+  - Status maps: completed → attended + completed; cancelled → cancelled; otherwise scheduled.
+  - The original task row stays in the Sheet (`migrated_to = activity`) and the move is written to the audit log and MigrationLog.
+
 ## 2.4.0 (4 Dec 2026): Time motion study
 ### Added
 - **Timer on every task, activity and project task:** ▶ Start / ⏸ Pause / ⏹ Stop, with several sessions per record.

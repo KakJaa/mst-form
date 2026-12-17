@@ -330,6 +330,60 @@ function receiptSummaryFor_(ss, type, id) {
 }
 
 /* ---------- Public endpoints ---------- */
+/**
+ * Move a My Task to Activities (owner request): the activity keeps the SAME id,
+ * title, category, tags, notes, reference links, attached files and time-motion
+ * sessions. The task row is kept in the Sheet (migrated_to='activity') so nothing
+ * is lost; it simply leaves My Tasks. input: {date, startTime, endTime, allDay}.
+ */
+var TASK_TO_ATTENDANCE_ = Object.freeze({ completed: 'attended', cancelled: 'cancelled', skipped: 'cancelled' });
+function convertTaskToActivity_(ctx, taskId, input, expectedVersion, requestId) {
+  var p = whitelist_(input || {}, ['date', 'startTime', 'endTime', 'allDay'], 'Move to Activities');
+  var date = optionalDate_(p.date, 'Date');
+  var st = p.allDay === true ? '' : optionalTime_(p.startTime, 'Start time');
+  var et = p.allDay === true ? '' : optionalTime_(p.endTime, 'End time');
+  if (et && !st) fail_(ERR.VALIDATION, 'Add a start time before the end time.');
+  if (st && et && et <= st) fail_(ERR.VALIDATION, 'End time must be after start time.');
+  var ref = withUserLock_(function () {
+    return runJournaled_(ctx.ss, requestId, 'convertTaskToActivity', { id: taskId, d: date, s: st, e: et, v: expectedVersion }, function () {
+      var data = loadTasks_(ctx.ss);
+      var row = findTask_(data.rows, taskId);
+      if (!isMyTaskRow_(row)) fail_(ERR.NOT_FOUND, 'Task not found.');
+      if (row.archived_at) fail_(ERR.VALIDATION, 'Restore this task before moving it.');
+      checkVersion_(row, expectedVersion);
+      var day = date || row.due_date || row.start_date;
+      if (!day) fail_(ERR.VALIDATION, 'Choose the activity date.');
+      var acts = loadActivities_(ctx.ss);
+      if (acts.rows.some(function (a) { return a.activity_id === taskId; })) fail_(ERR.CONFLICT, 'This task was already moved to Activities.');
+      var now = nowIso_();
+      var status = row.status === 'skipped' ? 'cancelled' : row.status;
+      appendRecords_(acts.table, [{
+        activity_id: taskId, title: row.title, category_id: row.category_id || '', tag_ids_json: row.tag_ids_json || '[]',
+        start_date: day, end_date: day, all_day: !st && !et, start_time: st || '', end_time: et || '', venue: row.venue || '', organizer: '', role: '',
+        attendance_status: TASK_TO_ATTENDANCE_[status] || 'scheduled', completion_status: TASK_TO_COMPLETION_[status] || 'not_started',
+        notes: [row.description, row.notes].filter(Boolean).join('\n'), project_id: row.project_id || '', legacy_task_id: taskId,
+        created_at: row.created_at || now, updated_at: now, archived_at: '', deleted_at: '', version: 1
+      }]);
+      // Reference links, files and time sessions follow the record.
+      var refs = loadRefs_(ctx.ss).rows.filter(function (r) { return !r.archived_at && r.parent_type === 'task' && r.parent_id === taskId; })
+        .map(function (r) { return { label: r.label, url: r.url, description: r.description }; });
+      addRefsInternal_(ctx.ss, 'activity', taskId, refs);
+      loadLinks_(ctx.ss).rows.forEach(function (l) {
+        if (!l.archived_at && l.entity_type === 'task' && l.entity_id === taskId) addLinkRow_(ctx.ss, l.document_id, 'activity', taskId);
+      });
+      var tl = loadTimeLogs_(ctx.ss);
+      tl.rows.forEach(function (e) {
+        if (e.parent_type === 'task' && e.parent_id === taskId) updateRecordCells_(tl.table, e._row, { parent_type: 'activity', updated_at: now });
+      });
+      applyTaskChange_(data.table, row, { migrated_to: 'activity', activity_id: taskId });
+      auditLog_(ctx.ss, 'task', taskId, 'moved_to_activity', null, { date: day }, requestId);
+      migrationLog_(ctx.ss, 'convert', taskId, 'task', 'activity', { title: row.title });
+      return { entityId: taskId, result: { id: taskId } };
+    });
+  });
+  return activityResult_(ctx.ss, ref.id);
+}
+
 function listActivities(filters) { return respond_(null, function () { return listActivities_(requireWorkspace_(), filters); }); }
 function getActivity(id) { return respond_(null, function () { return getActivity_(requireWorkspace_(), id); }); }
 function saveActivity(payload, requestId, activityId, expectedVersion) {
@@ -343,3 +397,6 @@ function restoreActivity(id, ev, rid) { return respond_(rid, function () { retur
 function deleteActivity(id, ev, rid) { return respond_(rid, function () { return setActivityLifecycle_(requireWorkspace_(), id, 'delete', ev, rid); }); }
 function undeleteActivity(id, ev, rid) { return respond_(rid, function () { return setActivityLifecycle_(requireWorkspace_(), id, 'undelete', ev, rid); }); }
 function deleteActivityPermanently(id, ev, rid) { return respond_(rid, function () { return deleteActivityPermanently_(requireWorkspace_(), id, ev, rid); }); }
+function convertTaskToActivity(taskId, payload, expectedVersion, requestId) {
+  return respond_(requestId, function () { return convertTaskToActivity_(requireWorkspace_(), taskId, payload, expectedVersion, requestId); });
+}
